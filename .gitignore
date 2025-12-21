@@ -18,11 +18,13 @@ src-tauri/gen/schemas
 src-tauri/gen/android/build
 src-tauri/gen/android/.gradle
 src-tauri/gen/android/local.properties
+src-tauri/gen/android/keystore.properties
 src-tauri/gen/ios/build
 src-tauri/gen/ios/Pods
 
 # Custom Build Artifacts
 releases/
+android-keystore/
 
 # OS / IDEs
 .DS_Store
