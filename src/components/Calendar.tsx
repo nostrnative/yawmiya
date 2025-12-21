@@ -34,6 +34,7 @@ export default function Calendar() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<ParsedEvent | null>(null);
 
   // Form State
   const [newEventTitle, setNewEventTitle] = useState('');
@@ -117,7 +118,7 @@ export default function Calendar() {
       end: endDateTime ? Math.floor(endDateTime.getTime() / 1000) : undefined,
       location: newEventLoc,
       is_all_day: !newEventStart,
-      identifier: crypto.randomUUID(),
+      identifier: editingEvent ? editingEvent.identifier : crypto.randomUUID(),
     };
 
     // Note: Our Rust API currently expects structured 'CalendarEventRequest' struct.
@@ -137,6 +138,7 @@ export default function Calendar() {
     try {
       await invoke('publish_calendar_event', { nsec, relays, eventData });
       setShowCreateModal(false);
+      setEditingEvent(null);
       fetchEvents();
       // Reset form
       setNewEventTitle('');
@@ -149,6 +151,31 @@ export default function Calendar() {
       console.error('Failed to publish', e);
       alert('Failed to publish event: ' + e);
     }
+  };
+
+  const handleEditEvent = (event: ParsedEvent) => {
+    setEditingEvent(event);
+    setNewEventTitle(event.title);
+    setNewEventDesc(event.description);
+    setNewEventLoc(event.location || '');
+    setNewEventReminder(event.reminderMinutes?.toString() || '0');
+
+    const startDate = new Date(event.start * 1000);
+    setSelectedDate(startDate);
+
+    if (event.isAllDay) {
+      setNewEventStart('');
+      setNewEventEnd('');
+    } else {
+      setNewEventStart(format(startDate, 'HH:mm'));
+      if (event.end) {
+        setNewEventEnd(format(new Date(event.end * 1000), 'HH:mm'));
+      } else {
+        setNewEventEnd('');
+      }
+    }
+
+    setShowCreateModal(true);
   };
 
   const handleDeleteEvent = async (id: string, e: React.MouseEvent) => {
@@ -286,6 +313,10 @@ export default function Calendar() {
                 {dayEvents.map((event) => (
                   <div
                     key={event.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEditEvent(event);
+                    }}
                     className='group relative truncate rounded border border-transparent bg-indigo-100 p-1.5 text-xs text-indigo-700 hover:border-indigo-300 dark:bg-indigo-900/30 dark:text-indigo-300'
                   >
                     <div className='flex items-center gap-1 font-semibold'>
@@ -319,7 +350,8 @@ export default function Calendar() {
         <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm'>
           <div className='w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900'>
             <h3 className='mb-4 text-lg font-bold'>
-              Add Event - {format(selectedDate, 'MMM d, yyyy')}
+              {editingEvent ? 'Edit Event' : 'Add Event'} -{' '}
+              {format(selectedDate, 'MMM d, yyyy')}
             </h3>
 
             <div className='space-y-3'>
@@ -393,7 +425,10 @@ export default function Calendar() {
 
             <div className='mt-6 flex justify-end gap-2'>
               <button
-                onClick={() => setShowCreateModal(false)}
+                onClick={() => {
+                  setShowCreateModal(false);
+                  setEditingEvent(null);
+                }}
                 className='rounded px-4 py-2 text-zinc-600 hover:bg-zinc-100'
               >
                 Cancel
