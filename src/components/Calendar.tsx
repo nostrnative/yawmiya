@@ -11,6 +11,7 @@ import {
   subMonths,
   isToday,
   startOfDay,
+  isSameDay,
 } from 'date-fns';
 import {
   ChevronLeft,
@@ -341,13 +342,13 @@ export default function Calendar() {
               key={day.toString()}
               onClick={() => handleOpenCreateModal(day)}
               className={cn(
-                'min-h-[100px] cursor-pointer border-r border-b border-zinc-200 p-2 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900',
+                'min-h-[100px] cursor-pointer border-r border-b border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900',
                 !isSameMonth(day, monthStart) &&
                   'bg-zinc-50/50 text-zinc-400 dark:bg-zinc-900/50',
                 idx % 7 === 0 && 'border-l' // Left border for first column
               )}
             >
-              <div className='mb-1 flex items-start justify-between'>
+              <div className='mb-1 flex items-start justify-between p-2'>
                 <span
                   className={cn(
                     'flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium',
@@ -359,35 +360,50 @@ export default function Calendar() {
               </div>
 
               <div className='space-y-1'>
-                {dayEvents.map((event) => (
-                  <div
-                    key={event.id}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEditEvent(event);
-                    }}
-                    className='group relative truncate rounded border border-transparent bg-indigo-100 p-1.5 text-xs text-indigo-700 hover:border-indigo-300 dark:bg-indigo-900/30 dark:text-indigo-300'
-                  >
-                    <div className='flex items-center gap-1 font-semibold'>
-                      {event.reminderMinutes && event.reminderMinutes > 0 && (
-                        <Bell className='h-3 w-3 text-indigo-500' />
-                      )}
-                      {event.title}
-                    </div>
-                    {event.start && !event.isAllDay && (
-                      <div className='text-[10px] opacity-75'>
-                        {format(new Date(event.start * 1000), 'HH:mm')}
-                      </div>
-                    )}
+                {dayEvents.map((event) => {
+                  const eventStart = new Date(event.start * 1000);
+                  const isStartDay = isSameDay(day, eventStart);
+                  const eventEnd = event.end
+                    ? new Date(event.end * 1000)
+                    : eventStart;
+                  const isEndDay = isSameDay(day, eventEnd);
 
-                    <button
-                      onClick={(e) => handleDeleteEvent(event.id, e)}
-                      className='absolute top-1 right-1 text-red-500 opacity-0 group-hover:opacity-100 hover:text-red-700'
+                  return (
+                    <div
+                      key={event.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEditEvent(event);
+                      }}
+                      className={cn(
+                        'group relative truncate border border-transparent bg-indigo-100 p-1.5 text-xs text-indigo-700 hover:border-indigo-300 dark:bg-indigo-900/30 dark:text-indigo-300',
+                        isStartDay && 'ml-1 rounded-l',
+                        isEndDay && 'mr-1 rounded-r',
+                        !isStartDay && 'border-r-0 border-l-0',
+                        !isEndDay && 'border-r-0 border-l-0'
+                      )}
                     >
-                      <Trash2 className='h-3 w-3' />
-                    </button>
-                  </div>
-                ))}
+                      <div className='flex items-center gap-1 font-semibold'>
+                        {event.reminderMinutes && event.reminderMinutes > 0 && (
+                          <Bell className='h-3 w-3 text-indigo-500' />
+                        )}
+                        {event.title}
+                      </div>
+                      {event.start && !event.isAllDay && isStartDay && (
+                        <div className='text-[10px] opacity-75'>
+                          {format(eventStart, 'HH:mm')}
+                        </div>
+                      )}
+
+                      <button
+                        onClick={(e) => handleDeleteEvent(event.id, e)}
+                        className='absolute top-1 right-1 text-red-500 opacity-0 group-hover:opacity-100 hover:text-red-700'
+                      >
+                        <Trash2 className='h-3 w-3' />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );
