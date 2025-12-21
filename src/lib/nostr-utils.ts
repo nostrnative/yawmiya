@@ -10,6 +10,7 @@ export interface ParsedEvent {
   isAllDay: boolean;
   identifier: string;
   reminderMinutes?: number;
+  createdAt: number;
 }
 
 export function parseNostrEvent(event: NostrEvent): ParsedEvent {
@@ -37,8 +38,16 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     start,
     end,
     location,
-    isAllDay: event.kind === 31922,
+    isAllDay:
+      event.kind === 31922 ||
+      (!!end && end - start >= 86400 && isMidnight(start)),
     identifier,
     reminderMinutes,
+    createdAt: event.created_at,
   };
+}
+
+function isMidnight(timestamp: number): boolean {
+  const date = new Date(timestamp * 1000);
+  return date.getHours() === 0 && date.getMinutes() === 0;
 }

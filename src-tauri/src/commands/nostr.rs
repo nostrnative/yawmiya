@@ -10,7 +10,7 @@ pub struct CalendarEventRequest {
     pub start: i64,
     pub end: Option<i64>,
     pub location: Option<String>,
-    pub is_all_day: bool, // true = 31922, false = 31923
+    // pub is_all_day: bool, // Removed: We strictly use Kind 31923 (Time-Based)
     pub identifier: String, // d-tag
     pub reminder_minutes: Option<i64>,
 }
@@ -90,11 +90,8 @@ pub async fn publish_calendar_event(
     let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
     let client = get_client(&keys, &relays).await?;
 
-    let kind = if event_data.is_all_day {
-        Kind::from(31922)
-    } else {
-        Kind::from(31923)
-    };
+    // Always use Kind 31923 (Time-Based Calendar Event) per NIP-52
+    let kind = Kind::from(31923);
 
     let mut tags = vec![
         Tag::identifier(&event_data.identifier),

@@ -6,8 +6,8 @@ export interface CalendarEventRequest {
   start: number;
   end?: number;
   location?: string;
-  is_all_day: boolean;
   identifier: string;
+  reminder_minutes?: number; // Add this to match backend struct
 }
 
 export interface NostrEvent {

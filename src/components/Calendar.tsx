@@ -7,10 +7,10 @@ import {
   endOfWeek,
   eachDayOfInterval,
   isSameMonth,
-  isSameDay,
   addMonths,
   subMonths,
   isToday,
+  startOfDay,
 } from 'date-fns';
 import {
   ChevronLeft,
@@ -39,7 +39,9 @@ export default function Calendar() {
   // Form State
   const [newEventTitle, setNewEventTitle] = useState('');
   const [newEventDesc, setNewEventDesc] = useState('');
+  const [newEventStartDate, setNewEventStartDate] = useState('');
   const [newEventStart, setNewEventStart] = useState('');
+  const [newEventEndDate, setNewEventEndDate] = useState('');
   const [newEventEnd, setNewEventEnd] = useState('');
   const [newEventLoc, setNewEventLoc] = useState('');
   const [newEventReminder, setNewEventReminder] = useState('0');
@@ -92,61 +94,100 @@ export default function Calendar() {
     try {
       const rawEvents = await nostrApi.fetchEvents(pubkey, relays);
       const parsed = rawEvents.map(parseNostrEvent);
-      setEvents(parsed);
+      // Deduplicate: Keep only the latest event for each identifier
+      const uniqueEventsMap = parsed.reduce(
+        (acc, event) => {
+          if (
+            !acc[event.identifier] ||
+            event.createdAt > acc[event.identifier].createdAt
+          ) {
+            acc[event.identifier] = event;
+          }
+          return acc;
+        },
+        {} as Record<string, ParsedEvent>
+      );
+
+      setEvents(Object.values(uniqueEventsMap));
     } catch (e) {
       console.error('Failed to fetch events', e);
     }
   };
 
+  const resetForm = () => {
+    setNewEventTitle('');
+    setNewEventDesc('');
+    setNewEventStartDate('');
+    setNewEventStart('');
+    setNewEventEndDate('');
+    setNewEventEnd('');
+    setNewEventLoc('');
+    setNewEventReminder('0');
+    setEditingEvent(null);
+  };
+
+  const handleOpenCreateModal = (date: Date) => {
+    resetForm();
+    setSelectedDate(date);
+    setNewEventStartDate(format(date, 'yyyy-MM-dd'));
+    setNewEventEndDate(format(date, 'yyyy-MM-dd'));
+    setShowCreateModal(true);
+  };
+
   const handleCreateEvent = async () => {
-    if (!nsec || !newEventTitle || !selectedDate) return;
-
-    const startDateTime = new Date(
-      newEventStart
-        ? `${format(selectedDate, 'yyyy-MM-dd')}T${newEventStart}`
-        : selectedDate
-    );
-    const endDateTime = newEventEnd
-      ? new Date(`${format(selectedDate, 'yyyy-MM-dd')}T${newEventEnd}`)
-      : undefined;
-
-    // Build base event
-    const eventData: any = {
-      title: newEventTitle,
-      description: newEventDesc,
-      start: Math.floor(startDateTime.getTime() / 1000),
-      end: endDateTime ? Math.floor(endDateTime.getTime() / 1000) : undefined,
-      location: newEventLoc,
-      is_all_day: !newEventStart,
-      identifier: editingEvent ? editingEvent.identifier : crypto.randomUUID(),
-    };
-
-    // Note: Our Rust API currently expects structured 'CalendarEventRequest' struct.
-    // It doesn't support arbitrary tags easily unless we modify it or pack it.
-    // However, I can't easily modify the struct fields dynamically without changing Rust struct.
-    // WAIT: I didn't update the Rust struct `CalendarEventRequest` to accept reminders.
-    // I need to update the Rust struct or pass it as description? No, update parsing.
-    // Actually, I can't change Rust struct easily in this one Edit.
-    // STRATEGY CHECK: The Rust `publish_calendar_event` function strictly explicitly builds tags.
-    // I MUST update `nostr.rs` again to accept `reminder_minutes` if I want to save it.
-    // Or I can misuse a field, but that's bad.
-    // I will assume I will update Rust next.
-
-    // Let's pass it in a way that I will add to Rust in a moment.
-    (eventData as any).reminder_minutes = parseInt(newEventReminder);
+    if (!nsec || !newEventTitle || !newEventStartDate) return;
 
     try {
+      const startDateTime = new Date(
+        newEventStart
+          ? `${newEventStartDate}T${newEventStart}`
+          : `${newEventStartDate}T00:00:00`
+      );
+
+      let endDateTime: Date | undefined;
+      // If end date is provided
+      if (newEventEndDate) {
+        if (newEventEnd) {
+          endDateTime = new Date(`${newEventEndDate}T${newEventEnd}`);
+        } else {
+          // Date provided but no time.
+          // If All Day -> Start of the day (since start is also start of day)
+          // Actually, if we want it to include that day, and strict inequality is used...
+          // But our display logic uses startOfDay.
+          // Let's rely on Time.
+          if (!newEventStart) {
+            // All-day: usually means inclusive of that date.
+            // If we set it to T00:00:00, then startOfDay(end) == that day.
+            // Range check day >= start && day <= end works.
+            endDateTime = new Date(`${newEventEndDate}T00:00:00`);
+          } else {
+            // Not all day, but no end time?
+            // "Until End of EndDate"
+            endDateTime = new Date(`${newEventEndDate}T23:59:59`);
+          }
+        }
+      }
+
+      // Build base event
+      const eventData: any = {
+        title: newEventTitle,
+        description: newEventDesc,
+        start: Math.floor(startDateTime.getTime() / 1000),
+        end: endDateTime ? Math.floor(endDateTime.getTime() / 1000) : undefined,
+        location: newEventLoc,
+        is_all_day: !newEventStart,
+        identifier: editingEvent
+          ? editingEvent.identifier
+          : crypto.randomUUID(),
+      };
+
+      // Let's pass it in a way that I will add to Rust in a moment.
+      (eventData as any).reminder_minutes = parseInt(newEventReminder);
+
       await invoke('publish_calendar_event', { nsec, relays, eventData });
       setShowCreateModal(false);
-      setEditingEvent(null);
+      resetForm();
       fetchEvents();
-      // Reset form
-      setNewEventTitle('');
-      setNewEventDesc('');
-      setNewEventStart('');
-      setNewEventEnd('');
-      setNewEventLoc('');
-      setNewEventReminder('0');
     } catch (e) {
       console.error('Failed to publish', e);
       alert('Failed to publish event: ' + e);
@@ -162,15 +203,26 @@ export default function Calendar() {
 
     const startDate = new Date(event.start * 1000);
     setSelectedDate(startDate);
+    setNewEventStartDate(format(startDate, 'yyyy-MM-dd'));
 
     if (event.isAllDay) {
       setNewEventStart('');
       setNewEventEnd('');
+      // For all day, start date is important. End date?
+      // Typically single day or range.
+      if (event.end) {
+        setNewEventEndDate(format(new Date(event.end * 1000), 'yyyy-MM-dd'));
+      } else {
+        setNewEventEndDate(format(startDate, 'yyyy-MM-dd'));
+      }
     } else {
       setNewEventStart(format(startDate, 'HH:mm'));
       if (event.end) {
-        setNewEventEnd(format(new Date(event.end * 1000), 'HH:mm'));
+        const endDate = new Date(event.end * 1000);
+        setNewEventEndDate(format(endDate, 'yyyy-MM-dd'));
+        setNewEventEnd(format(endDate, 'HH:mm'));
       } else {
+        setNewEventEndDate(format(startDate, 'yyyy-MM-dd'));
         setNewEventEnd('');
       }
     }
@@ -254,10 +306,7 @@ export default function Calendar() {
             <SettingsIcon className='h-6 w-6' />
           </button>
           <button
-            onClick={() => {
-              setSelectedDate(new Date());
-              setShowCreateModal(true);
-            }}
+            onClick={() => handleOpenCreateModal(new Date())}
             className='flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-white shadow transition hover:bg-indigo-700'
           >
             <Plus className='h-5 w-5' />
@@ -281,16 +330,16 @@ export default function Calendar() {
       {/* Grid Body */}
       <div className='grid flex-1 grid-cols-7 grid-rows-5 lg:grid-rows-6'>
         {days.map((day, idx) => {
-          const dayEvents = events.filter((e) =>
-            isSameDay(new Date(e.start * 1000), day)
-          );
+          const dayEvents = events.filter((e) => {
+            const start = startOfDay(new Date(e.start * 1000));
+            const end = e.end ? startOfDay(new Date(e.end * 1000)) : start;
+            // Check if day is within [start, end]
+            return day >= start && day <= end;
+          });
           return (
             <div
               key={day.toString()}
-              onClick={() => {
-                setSelectedDate(day);
-                setShowCreateModal(true);
-              }}
+              onClick={() => handleOpenCreateModal(day)}
               className={cn(
                 'min-h-[100px] cursor-pointer border-r border-b border-zinc-200 p-2 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900',
                 !isSameMonth(day, monthStart) &&
@@ -373,6 +422,15 @@ export default function Calendar() {
 
               <div className='flex gap-2'>
                 <div className='flex-1'>
+                  <label className='text-xs text-zinc-500'>Start Date</label>
+                  <input
+                    type='date'
+                    value={newEventStartDate}
+                    onChange={(e) => setNewEventStartDate(e.target.value)}
+                    className='w-full rounded border p-2 dark:border-zinc-700 dark:bg-zinc-800'
+                  />
+                </div>
+                <div className='flex-1'>
                   <label className='text-xs text-zinc-500'>
                     Start Time (Optional)
                   </label>
@@ -380,6 +438,18 @@ export default function Calendar() {
                     type='time'
                     value={newEventStart}
                     onChange={(e) => setNewEventStart(e.target.value)}
+                    className='w-full rounded border p-2 dark:border-zinc-700 dark:bg-zinc-800'
+                  />
+                </div>
+              </div>
+
+              <div className='flex gap-2'>
+                <div className='flex-1'>
+                  <label className='text-xs text-zinc-500'>End Date</label>
+                  <input
+                    type='date'
+                    value={newEventEndDate}
+                    onChange={(e) => setNewEventEndDate(e.target.value)}
                     className='w-full rounded border p-2 dark:border-zinc-700 dark:bg-zinc-800'
                   />
                 </div>
@@ -427,7 +497,7 @@ export default function Calendar() {
               <button
                 onClick={() => {
                   setShowCreateModal(false);
-                  setEditingEvent(null);
+                  resetForm();
                 }}
                 className='rounded px-4 py-2 text-zinc-600 hover:bg-zinc-100'
               >
