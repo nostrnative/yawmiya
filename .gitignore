@@ -1,0 +1,38 @@
+# Node / Frontend
+node_modules
+dist
+dist-ssr
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.env
+.env.local
+.env.*.local
+
+# Rust / Tauri
+src-tauri/target
+src-tauri/gen/schemas
+# We keep src-tauri/gen/android and ios as they contain the platform projects
+# But we ignore their build artifacts (covered by their own .gitignores usually, but adding strict checks here)
+src-tauri/gen/android/build
+src-tauri/gen/android/.gradle
+src-tauri/gen/android/local.properties
+src-tauri/gen/ios/build
+src-tauri/gen/ios/Pods
+
+# Custom Build Artifacts
+releases/
+
+# OS / IDEs
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+src-tauri/gen/android
+AGENTS.md
