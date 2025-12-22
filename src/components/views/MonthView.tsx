@@ -98,6 +98,7 @@ export default function MonthView({
   events,
   onDateClick,
   onEventClick,
+  onViewSwitch,
 }: ViewProps) {
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(monthStart);
@@ -221,6 +222,18 @@ export default function MonthView({
                 >
                   {format(day, 'd')}
                 </span>
+                {dayEvents.length > 2 && (
+                  <button
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onViewSwitch?.('day', day);
+                    }}
+                    className='z-10 rounded-md bg-zinc-100/80 px-1 py-0.5 text-[10px] font-medium text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                  >
+                    +{dayEvents.length - 2}
+                  </button>
+                )}
               </div>
 
               <div className='relative space-y-0.5 px-1 sm:space-y-1 sm:px-0'>
@@ -233,7 +246,7 @@ export default function MonthView({
                   .sort(
                     (a, b) => (a.layout?.level || 0) - (b.layout?.level || 0)
                   )
-                  .slice(0, 3)
+                  .slice(0, 2)
                   .map(({ event, layout }) => {
                     const eventStart = startOfDay(new Date(event.start * 1000));
                     const eventEnd = event.end
@@ -302,19 +315,6 @@ export default function MonthView({
                       </div>
                     );
                   })}
-                {dayEvents.length > 3 && (
-                  <div
-                    className='px-1 text-[10px] font-medium text-zinc-500 sm:px-1.5 sm:text-xs'
-                    style={{
-                      position: 'absolute',
-                      top: `${3 * 20}px`,
-                      left: 0,
-                      right: 0,
-                    }}
-                  >
-                    +{dayEvents.length - 3} more
-                  </div>
-                )}
               </div>
             </div>
           );

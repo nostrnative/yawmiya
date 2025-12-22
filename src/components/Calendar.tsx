@@ -37,6 +37,7 @@ export interface ViewProps {
   events: ParsedEvent[];
   onDateClick: (date: Date, endDate?: Date) => void;
   onEventClick: (event: ParsedEvent) => void;
+  onViewSwitch?: (view: 'month' | 'week' | 'day', date?: Date) => void;
 }
 
 export default function Calendar() {
@@ -44,6 +45,13 @@ export default function Calendar() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [events, setEvents] = useState<ParsedEvent[]>([]);
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');
+
+  const handleViewSwitch = (newView: 'month' | 'week' | 'day', date?: Date) => {
+    setView(newView);
+    if (date) {
+      setCurrentDate(date);
+    }
+  };
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -490,6 +498,7 @@ export default function Calendar() {
           events={events}
           onDateClick={handleOpenCreateModal}
           onEventClick={handleEditEvent}
+          onViewSwitch={handleViewSwitch}
         />
       )}
       {view === 'week' && (
@@ -498,6 +507,7 @@ export default function Calendar() {
           events={events}
           onDateClick={handleOpenCreateModal}
           onEventClick={handleEditEvent}
+          onViewSwitch={handleViewSwitch}
         />
       )}
       {view === 'day' && (
@@ -506,6 +516,7 @@ export default function Calendar() {
           events={events}
           onDateClick={handleOpenCreateModal}
           onEventClick={handleEditEvent}
+          onViewSwitch={handleViewSwitch}
         />
       )}
 
