@@ -218,10 +218,14 @@ export default function WeekView({
               const dayEventsRaw = events.filter((e) => {
                 if (e.isAllDay) return false;
                 const start = new Date(e.start * 1000);
-                // Default duration 1h if end missing
-                const end = e.end
+                let end = e.end
                   ? new Date(e.end * 1000)
                   : addMinutes(start, 60);
+
+                // Ensure minimal duration for overlap check
+                if (start.getTime() === end.getTime()) {
+                  end = addMinutes(start, 15);
+                }
 
                 // Check overlap: Start < DayEnd && End > DayStart
                 return start < dayEnd && end > dayStart;
@@ -230,9 +234,14 @@ export default function WeekView({
               // 2. Clamp events to day boundaries and prepare for layout
               const layoutEvents: DayEventLayout[] = dayEventsRaw.map((e) => {
                 const actualStart = new Date(e.start * 1000);
-                const actualEnd = e.end
+                let actualEnd = e.end
                   ? new Date(e.end * 1000)
                   : addMinutes(actualStart, 60);
+
+                // Ensure minimal duration for visualization
+                if (actualEnd.getTime() <= actualStart.getTime()) {
+                  actualEnd = addMinutes(actualStart, 15);
+                }
 
                 const visualStart =
                   actualStart < dayStart ? dayStart : actualStart;
