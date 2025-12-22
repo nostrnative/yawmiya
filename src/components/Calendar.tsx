@@ -695,7 +695,7 @@ export default function Calendar() {
       {showCreateModal && selectedDate && (
         <div className='fixed inset-0 z-50 bg-black/50 backdrop-blur-sm'>
           {/* Mobile Modal (Full Screen) */}
-          <div className='flex h-full flex-col bg-white sm:hidden dark:bg-zinc-900'>
+          <div className='flex h-full flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:hidden dark:bg-zinc-900'>
             {/* Mobile Header */}
             <div className='flex items-center justify-between border-b border-zinc-200 p-4 dark:border-zinc-800'>
               <button

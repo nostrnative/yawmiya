@@ -9,7 +9,7 @@ function AppContent() {
   const { nsec } = useAppStore();
 
   return (
-    <main className='h-screen w-screen overflow-hidden bg-white font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>
+    <main className='h-screen w-screen overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>
       {nsec ? (
         <Calendar />
       ) : (
