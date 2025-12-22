@@ -13,7 +13,9 @@ pub fn run() {
             commands::nostr::generate_new_nsec,
             commands::nostr::fetch_calendar_events,
             commands::nostr::publish_calendar_event,
-            commands::nostr::delete_calendar_event
+            commands::nostr::delete_calendar_event,
+            commands::nostr::fetch_contact_list,
+            commands::nostr::send_direct_message
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

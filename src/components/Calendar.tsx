@@ -19,12 +19,14 @@ import {
   Settings as SettingsIcon,
   Menu,
   X,
+  Send,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { nostrApi } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent } from '@/lib/nostr-utils';
 import { cn } from '@/lib/utils';
 import Settings from './Settings';
+import SendReminderModal from './SendReminderModal';
 import MonthView from './views/MonthView';
 import WeekView from './views/WeekView';
 import DayView from './views/DayView';
@@ -45,6 +47,7 @@ export default function Calendar() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showReminderModal, setShowReminderModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<ParsedEvent | null>(null);
 
   // Form State
@@ -633,12 +636,21 @@ export default function Calendar() {
                   </select>
                 </div>
                 {editingEvent && (
-                  <button
-                    onClick={() => handleDeleteEvent(editingEvent.id)}
-                    className='w-full rounded-lg border border-red-200 bg-red-50 p-3 font-medium text-red-600 dark:border-red-900/30 dark:bg-red-900/20 dark:text-red-400'
-                  >
-                    Delete Event
-                  </button>
+                  <div className='flex gap-2'>
+                    <button
+                      onClick={() => handleDeleteEvent(editingEvent.id)}
+                      className='flex-1 rounded-lg border border-red-200 bg-red-50 p-3 font-medium text-red-600 dark:border-red-900/30 dark:bg-red-900/20 dark:text-red-400'
+                    >
+                      Delete
+                    </button>
+                    <button
+                      onClick={() => setShowReminderModal(true)}
+                      className='flex flex-1 items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 font-medium text-indigo-600 dark:border-indigo-900/30 dark:bg-indigo-900/20 dark:text-indigo-400'
+                    >
+                      <Send className='h-4 w-4' />
+                      Reminder
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -757,13 +769,22 @@ export default function Calendar() {
                 <div className='mt-8 flex items-center justify-between'>
                   <div>
                     {editingEvent && (
-                      <button
-                        onClick={() => handleDeleteEvent(editingEvent.id)}
-                        className='flex items-center gap-2 rounded-lg px-4 py-2 font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
-                      >
-                        <Trash2 className='h-4 w-4' />
-                        <span>Delete</span>
-                      </button>
+                      <div className='flex items-center gap-2'>
+                        <button
+                          onClick={() => handleDeleteEvent(editingEvent.id)}
+                          className='flex items-center gap-2 rounded-lg px-4 py-2 font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
+                        >
+                          <Trash2 className='h-4 w-4' />
+                          <span>Delete</span>
+                        </button>
+                        <button
+                          onClick={() => setShowReminderModal(true)}
+                          className='flex items-center gap-2 rounded-lg px-4 py-2 font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/20'
+                        >
+                          <Send className='h-4 w-4' />
+                          <span>Send Reminder</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                   <div className='flex gap-3'>
@@ -789,6 +810,13 @@ export default function Calendar() {
             </div>
           </div>
         </div>
+      )}
+
+      {showReminderModal && editingEvent && (
+        <SendReminderModal
+          event={editingEvent}
+          onClose={() => setShowReminderModal(false)}
+        />
       )}
     </div>
   );

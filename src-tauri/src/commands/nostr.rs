@@ -16,6 +16,12 @@ pub struct CalendarEventRequest {
 }
 
 #[derive(serde::Serialize)]
+pub struct Contact {
+    pub pubkey: String,
+    pub alias: Option<String>,
+}
+
+#[derive(serde::Serialize)]
 pub struct EventResponse {
     pub id: String,
     pub pubkey: String,
@@ -45,6 +51,84 @@ pub async fn generate_new_nsec() -> String {
 pub async fn verify_nsec(nsec: String) -> Result<String, String> {
     let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
     Ok(keys.public_key().to_hex())
+}
+
+#[tauri::command]
+pub async fn fetch_contact_list(
+    pubkey: String,
+    relays: Vec<String>,
+) -> Result<Vec<Contact>, String> {
+    let public_key = PublicKey::from_str(&pubkey).map_err(|e| e.to_string())?;
+    let ephemeral_keys = Keys::generate();
+    let client = get_client(&ephemeral_keys, &relays).await?;
+
+    let filter = Filter::new()
+        .author(public_key)
+        .kind(Kind::ContactList)
+        .limit(1);
+
+    let events = client
+        .fetch_events(filter, Duration::from_secs(10))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Get the most recent event
+    if let Some(event) = events.first() {
+        let contacts: Vec<Contact> = event
+            .tags
+            .iter()
+            .filter_map(|tag| {
+                let t = tag.clone().to_vec();
+                if t.len() >= 2 && t[0] == "p" {
+                    let pubkey = t[1].clone();
+                    let alias = if t.len() >= 4 {
+                        Some(t[3].clone())
+                    } else {
+                        None
+                    };
+                    Some(Contact { pubkey, alias })
+                } else {
+                    None
+                }
+            })
+            .collect();
+        Ok(contacts)
+    } else {
+        Ok(Vec::new()) // No contact list found
+    }
+}
+
+#[tauri::command]
+pub async fn send_direct_message(
+    nsec: String,
+    receiver_pubkey: String,
+    message: String,
+    relays: Vec<String>,
+) -> Result<String, String> {
+    let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
+    let r_pubkey = PublicKey::from_str(&receiver_pubkey).map_err(|e| e.to_string())?;
+    let client = get_client(&keys, &relays).await?;
+
+    // Encrypt content (NIP-04)
+    // Accessing built-in NIP-04 support from nostr_sdk
+    let secret = keys.secret_key();
+    let encrypted_content =
+        nostr::nips::nip04::encrypt(secret, &r_pubkey, &message).map_err(|e| e.to_string())?;
+
+    let kind = Kind::from(4);
+    let tags = vec![Tag::custom(
+        TagKind::Custom(Cow::Borrowed("p")),
+        vec![r_pubkey.to_hex()],
+    )];
+
+    let event_builder = EventBuilder::new(kind, encrypted_content).tags(tags);
+
+    let event_id = client
+        .send_event_builder(event_builder)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(event_id.to_hex())
 }
 
 #[tauri::command]
@@ -113,12 +197,18 @@ pub async fn publish_calendar_event(
     }
 
     if let Some(loc) = event_data.location {
-         tags.push(Tag::custom(TagKind::Custom(Cow::Borrowed("location")), vec![loc]));
+        tags.push(Tag::custom(
+            TagKind::Custom(Cow::Borrowed("location")),
+            vec![loc],
+        ));
     }
 
     if let Some(reminder) = event_data.reminder_minutes {
         if reminder > 0 {
-             tags.push(Tag::custom(TagKind::Custom(Cow::Borrowed("reminder")), vec![reminder.to_string()]));
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("reminder")),
+                vec![reminder.to_string()],
+            ));
         }
     }
 

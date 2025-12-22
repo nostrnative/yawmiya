@@ -19,6 +19,11 @@ export interface NostrEvent {
   content: string;
 }
 
+export interface Contact {
+  pubkey: string;
+  alias?: string | null;
+}
+
 export const nostrApi = {
   verifyNsec: async (nsec: string): Promise<string> => {
     return await invoke('verify_nsec', { nsec });
@@ -49,5 +54,26 @@ export const nostrApi = {
     eventId: string
   ): Promise<string> => {
     return await invoke('delete_calendar_event', { nsec, relays, eventId });
+  },
+
+  fetchContactList: async (
+    pubkey: string,
+    relays: string[]
+  ): Promise<Contact[]> => {
+    return await invoke('fetch_contact_list', { pubkey, relays });
+  },
+
+  sendDirectMessage: async (
+    nsec: string,
+    receiverPubkey: string,
+    message: string,
+    relays: string[]
+  ): Promise<string> => {
+    return await invoke('send_direct_message', {
+      nsec,
+      receiverPubkey,
+      message,
+      relays,
+    });
   },
 };
