@@ -1,16 +1,12 @@
 import { useState, useEffect } from 'react';
 import {
   format,
-  startOfMonth,
-  endOfMonth,
-  startOfWeek,
-  endOfWeek,
-  eachDayOfInterval,
-  isSameMonth,
   addMonths,
   subMonths,
-  isToday,
-  startOfDay,
+  addWeeks,
+  subWeeks,
+  addDays,
+  subDays,
   isSameDay,
 } from 'date-fns';
 import {
@@ -18,7 +14,6 @@ import {
   ChevronRight,
   Plus,
   Trash2,
-  Bell,
   Settings as SettingsIcon,
   Menu,
   X,
@@ -28,159 +23,23 @@ import { nostrApi } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent } from '@/lib/nostr-utils';
 import { cn } from '@/lib/utils';
 import Settings from './Settings';
+import MonthView from './views/MonthView';
+import WeekView from './views/WeekView';
+import DayView from './views/DayView';
 import { invoke } from '@tauri-apps/api/core';
 
-// Color palette for events
-const EVENT_COLORS = [
-  {
-    bg: 'bg-blue-100',
-    text: 'text-blue-700',
-    border: 'border-blue-300',
-    darkBg: 'dark:bg-blue-900/30',
-    darkText: 'dark:text-blue-300',
-  },
-  {
-    bg: 'bg-green-100',
-    text: 'text-green-700',
-    border: 'border-green-300',
-    darkBg: 'dark:bg-green-900/30',
-    darkText: 'dark:text-green-300',
-  },
-  {
-    bg: 'bg-purple-100',
-    text: 'text-purple-700',
-    border: 'border-purple-300',
-    darkBg: 'dark:bg-purple-900/30',
-    darkText: 'dark:text-purple-300',
-  },
-  {
-    bg: 'bg-red-100',
-    text: 'text-red-700',
-    border: 'border-red-300',
-    darkBg: 'dark:bg-red-900/30',
-    darkText: 'dark:text-red-300',
-  },
-  {
-    bg: 'bg-orange-100',
-    text: 'text-orange-700',
-    border: 'border-orange-300',
-    darkBg: 'dark:bg-orange-900/30',
-    darkText: 'dark:text-orange-300',
-  },
-  {
-    bg: 'bg-teal-100',
-    text: 'text-teal-700',
-    border: 'border-teal-300',
-    darkBg: 'dark:bg-teal-900/30',
-    darkText: 'dark:text-teal-300',
-  },
-  {
-    bg: 'bg-pink-100',
-    text: 'text-pink-700',
-    border: 'border-pink-300',
-    darkBg: 'dark:bg-pink-900/30',
-    darkText: 'dark:text-pink-300',
-  },
-  {
-    bg: 'bg-indigo-100',
-    text: 'text-indigo-700',
-    border: 'border-indigo-300',
-    darkBg: 'dark:bg-indigo-900/30',
-    darkText: 'dark:text-indigo-300',
-  },
-];
-
-// Generate consistent color for an event based on its ID
-function getEventColor(eventId: string) {
-  let hash = 0;
-  for (let i = 0; i < eventId.length; i++) {
-    const char = eventId.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash = hash & hash; // Convert to 32-bit integer
-  }
-  const index = Math.abs(hash) % EVENT_COLORS.length;
-  return EVENT_COLORS[index];
-}
-
-// Event layout calculation for consistent multi-day positioning
-function calculateEventLayout(events: ParsedEvent[], days: Date[]) {
-  const eventLayout = new Map<string, { level: number; color: any }>();
-  const dayEventLevels = new Map<string, Set<number>>();
-
-  // Initialize day tracking
-  days.forEach((day) => {
-    dayEventLevels.set(day.toDateString(), new Set());
-  });
-
-  // Sort events by start date, then by duration (longer events first)
-  const sortedEvents = [...events].sort((a, b) => {
-    const aStart = new Date(a.start * 1000).getTime();
-    const bStart = new Date(b.start * 1000).getTime();
-    if (aStart !== bStart) return aStart - bStart;
-
-    const aDuration = (a.end || a.start) - a.start;
-    const bDuration = (b.end || b.start) - b.start;
-    return bDuration - aDuration;
-  });
-
-  // Assign levels to events
-  sortedEvents.forEach((event) => {
-    const eventStart = startOfDay(new Date(event.start * 1000));
-    const eventEnd = event.end
-      ? startOfDay(new Date(event.end * 1000))
-      : eventStart;
-    const color = getEventColor(event.id);
-
-    // Find the lowest available level across all days of this event
-    let level = 0;
-    let levelFound = false;
-
-    while (!levelFound) {
-      let levelAvailable = true;
-
-      // Check if this level is available on all days of the event
-      for (
-        let d = new Date(eventStart);
-        d <= eventEnd;
-        d.setDate(d.getDate() + 1)
-      ) {
-        const dayKey = d.toDateString();
-        const dayLevels = dayEventLevels.get(dayKey);
-        if (dayLevels && dayLevels.has(level)) {
-          levelAvailable = false;
-          break;
-        }
-      }
-
-      if (levelAvailable) {
-        // Reserve this level for all days of the event
-        for (
-          let d = new Date(eventStart);
-          d <= eventEnd;
-          d.setDate(d.getDate() + 1)
-        ) {
-          const dayKey = d.toDateString();
-          const dayLevels = dayEventLevels.get(dayKey);
-          if (dayLevels) {
-            dayLevels.add(level);
-          }
-        }
-        levelFound = true;
-      } else {
-        level++;
-      }
-    }
-
-    eventLayout.set(event.id, { level, color });
-  });
-
-  return eventLayout;
+export interface ViewProps {
+  currentDate: Date;
+  events: ParsedEvent[];
+  onDateClick: (date: Date, endDate?: Date) => void;
+  onEventClick: (event: ParsedEvent) => void;
 }
 
 export default function Calendar() {
   const { pubkey, relays, nsec, notificationsEnabled } = useAppStore();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [events, setEvents] = useState<ParsedEvent[]>([]);
+  const [view, setView] = useState<'month' | 'week' | 'day'>('month');
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -276,11 +135,28 @@ export default function Calendar() {
     setEditingEvent(null);
   };
 
-  const handleOpenCreateModal = (date: Date) => {
+  const handleOpenCreateModal = (date: Date, endDate?: Date) => {
     resetForm();
     setSelectedDate(date);
     setNewEventStartDate(format(date, 'yyyy-MM-dd'));
-    setNewEventEndDate(format(date, 'yyyy-MM-dd'));
+
+    // Logic for setting time/date based on input args
+    if (endDate) {
+      // Determine if we are setting just time on same day, or date range
+      if (isSameDay(date, endDate)) {
+        // Same day -> probably time range (Week/Day view)
+        setNewEventStart(format(date, 'HH:mm'));
+        setNewEventEnd(format(endDate, 'HH:mm'));
+        setNewEventEndDate(format(date, 'yyyy-MM-dd'));
+      } else {
+        // Different days -> date range (Month view)
+        setNewEventEndDate(format(endDate, 'yyyy-MM-dd'));
+        // Default to all day if no time specific logic passed (Month view)
+      }
+    } else {
+      setNewEventEndDate(format(date, 'yyyy-MM-dd'));
+    }
+
     setShowCreateModal(true);
   };
 
@@ -380,6 +256,26 @@ export default function Calendar() {
     setShowCreateModal(true);
   };
 
+  const handleNavigate = (direction: 'prev' | 'next') => {
+    if (view === 'month') {
+      setCurrentDate(
+        direction === 'next'
+          ? addMonths(currentDate, 1)
+          : subMonths(currentDate, 1)
+      );
+    } else if (view === 'week') {
+      setCurrentDate(
+        direction === 'next'
+          ? addWeeks(currentDate, 1)
+          : subWeeks(currentDate, 1)
+      );
+    } else {
+      setCurrentDate(
+        direction === 'next' ? addDays(currentDate, 1) : subDays(currentDate, 1)
+      );
+    }
+  };
+
   const handleDeleteEvent = async (id: string) => {
     if (!confirm('Delete this event?') || !nsec) return;
     try {
@@ -391,17 +287,6 @@ export default function Calendar() {
       console.error(err);
     }
   };
-
-  const monthStart = startOfMonth(currentDate);
-  const monthEnd = endOfMonth(monthStart);
-  const startDate = startOfWeek(monthStart);
-  const endDate = endOfWeek(monthEnd);
-
-  const days = eachDayOfInterval({ start: startDate, end: endDate });
-  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-  // Calculate event layout for consistent positioning
-  const eventLayout = calculateEventLayout(events, days);
 
   if (showSettingsModal) {
     return (
@@ -441,13 +326,13 @@ export default function Calendar() {
 
           <div className='flex items-center gap-2'>
             <button
-              onClick={() => setCurrentDate(subMonths(currentDate, 1))}
+              onClick={() => handleNavigate('prev')}
               className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
             >
               <ChevronLeft className='h-5 w-5' />
             </button>
             <button
-              onClick={() => setCurrentDate(addMonths(currentDate, 1))}
+              onClick={() => handleNavigate('next')}
               className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
             >
               <ChevronRight className='h-5 w-5' />
@@ -469,6 +354,23 @@ export default function Calendar() {
           >
             Today
           </button>
+          {/* Mobile View Switcher */}
+          <div className='flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900'>
+            {(['month', 'week', 'day'] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => setView(v)}
+                className={cn(
+                  'rounded-md px-2 py-1 text-xs font-medium capitalize',
+                  view === v
+                    ? 'bg-white text-black shadow-sm dark:bg-zinc-800 dark:text-white'
+                    : 'text-zinc-500'
+                )}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
           <button
             onClick={() => handleOpenCreateModal(new Date())}
             className='flex touch-manipulation items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm'
@@ -493,7 +395,7 @@ export default function Calendar() {
             </div>
             <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
               <button
-                onClick={() => setCurrentDate(subMonths(currentDate, 1))}
+                onClick={() => handleNavigate('prev')}
                 className='rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               >
                 <ChevronLeft className='h-4 w-4' />
@@ -505,10 +407,46 @@ export default function Calendar() {
                 Today
               </button>
               <button
-                onClick={() => setCurrentDate(addMonths(currentDate, 1))}
+                onClick={() => handleNavigate('next')}
                 className='rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               >
                 <ChevronRight className='h-4 w-4' />
+              </button>
+            </div>
+
+            <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
+              <button
+                onClick={() => setView('month')}
+                className={cn(
+                  'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                  view === 'month'
+                    ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+                )}
+              >
+                Month
+              </button>
+              <button
+                onClick={() => setView('week')}
+                className={cn(
+                  'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                  view === 'week'
+                    ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+                )}
+              >
+                Week
+              </button>
+              <button
+                onClick={() => setView('day')}
+                className={cn(
+                  'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                  view === 'day'
+                    ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+                )}
+              >
+                Day
               </button>
             </div>
           </div>
@@ -531,168 +469,30 @@ export default function Calendar() {
         </div>
       </div>
 
-      {/* Grid Header */}
-      <div className='grid grid-cols-7 border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
-        {weekDays.map((day) => (
-          <div
-            key={day}
-            className='py-3 text-center text-xs font-semibold text-zinc-500 uppercase sm:py-2'
-          >
-            <span className='hidden sm:inline'>{day}</span>
-            <span className='sm:hidden'>{day.slice(0, 1)}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Grid Body */}
-      <div className='grid flex-1 auto-rows-fr grid-cols-7 sm:grid-rows-5 lg:grid-rows-6'>
-        {days.map((day, idx) => {
-          const dayEvents = events.filter((e) => {
-            const eventStart = startOfDay(new Date(e.start * 1000));
-            const eventEnd = e.end
-              ? startOfDay(new Date(e.end * 1000))
-              : eventStart;
-            const currentDay = startOfDay(day);
-
-            // Check if current day is within [start, end] range (inclusive)
-            return currentDay >= eventStart && currentDay <= eventEnd;
-          });
-          return (
-            <div
-              key={day.toString()}
-              onClick={() => handleOpenCreateModal(day)}
-              className={cn(
-                'min-h-[80] cursor-pointer touch-manipulation border-r border-b border-zinc-200 transition-colors hover:bg-zinc-50 active:bg-zinc-100 sm:min-h-[100px] dark:border-zinc-800 dark:hover:bg-zinc-900 dark:active:bg-zinc-800',
-                !isSameMonth(day, monthStart) &&
-                  'bg-zinc-50/30 text-zinc-400 dark:bg-zinc-900/30',
-                idx % 7 === 0 && 'border-l'
-              )}
-            >
-              <div className='mb-1 flex items-start justify-between p-1 sm:p-2'>
-                <span
-                  className={cn(
-                    'flex h-6 w-6 min-w-0 touch-manipulation items-center justify-center rounded-full text-xs font-medium sm:h-7 sm:w-7 sm:text-sm',
-                    isToday(day) && 'bg-indigo-600 text-white',
-                    !isSameMonth(day, monthStart) &&
-                      !isToday(day) &&
-                      'text-zinc-400'
-                  )}
-                >
-                  {format(day, 'd')}
-                </span>
-              </div>
-
-              <div className='relative space-y-0.5 px-1 sm:space-y-1 sm:px-0'>
-                {/* Sort events by their assigned level */}
-                {dayEvents
-                  .map((event) => ({
-                    event,
-                    layout: eventLayout.get(event.id),
-                  }))
-                  .sort(
-                    (a, b) => (a.layout?.level || 0) - (b.layout?.level || 0)
-                  )
-                  .slice(0, 3)
-                  .map(({ event, layout }) => {
-                    const eventStart = startOfDay(new Date(event.start * 1000));
-                    const eventEnd = event.end
-                      ? startOfDay(new Date(event.end * 1000))
-                      : eventStart;
-                    const currentDay = startOfDay(day);
-
-                    const isStartDay = isSameDay(currentDay, eventStart);
-                    const isEndDay = isSameDay(currentDay, eventEnd);
-                    const isMultiDay = !isSameDay(eventStart, eventEnd);
-
-                    const color = layout?.color || getEventColor(event.id);
-                    const level = layout?.level || 0;
-
-                    return (
-                      <div
-                        key={event.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleEditEvent(event);
-                        }}
-                        style={{
-                          position: 'absolute',
-                          top: `${level * 20}px`, // Stack events vertically based on level
-                          left: 0,
-                          right: 0,
-                          zIndex: 10 - level, // Higher level events appear below
-                        }}
-                        className={cn(
-                          'group relative touch-manipulation border border-transparent',
-                          color.bg,
-                          color.text,
-                          color.darkBg,
-                          color.darkText,
-                          'p-1 text-xs sm:p-1.5',
-                          'hover:opacity-90 active:opacity-80',
-                          `hover:${color.border}`,
-                          // Single day event - fully rounded
-                          !isMultiDay && 'mx-0.5 rounded sm:mx-1',
-                          // Multi-day event styling
-                          isMultiDay && [
-                            // Start day - rounded left, extends to right edge
-                            isStartDay && '-mr-px ml-0.5 rounded-l sm:ml-1',
-                            // End day - rounded right, extends from left edge
-                            isEndDay && 'mr-0.5 -ml-px rounded-r sm:mr-1',
-                            // Middle day - no rounding, extends full width
-                            !isStartDay && !isEndDay && '-mx-px rounded-none',
-                          ]
-                        )}
-                      >
-                        <div className='flex items-center gap-0.5 truncate font-medium sm:gap-1'>
-                          {/* Only show icon and title on start day for multi-day events */}
-                          {(isStartDay || !isMultiDay) && (
-                            <>
-                              {event.reminderMinutes &&
-                                event.reminderMinutes > 0 && (
-                                  <Bell className='h-2.5 w-2.5 flex-shrink-0 opacity-70 sm:h-3 sm:w-3' />
-                                )}
-                              <span className='truncate text-[10px] font-medium sm:text-xs'>
-                                {event.title}
-                              </span>
-                            </>
-                          )}
-                          {/* For middle and end days of multi-day events, just show a continuation */}
-                          {isMultiDay && !isStartDay && (
-                            <span className='truncate text-[10px] font-medium opacity-75 sm:text-xs'>
-                              {isEndDay
-                                ? `${event.title} (ends)`
-                                : `${event.title}`}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Show time only on start day for timed events */}
-                        {event.start && !event.isAllDay && isStartDay && (
-                          <div className='hidden text-[9px] font-medium opacity-75 sm:block sm:text-[10px]'>
-                            {format(new Date(event.start * 1000), 'HH:mm')}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                {dayEvents.length > 3 && (
-                  <div
-                    className='px-1 text-[10px] font-medium text-zinc-500 sm:px-1.5 sm:text-xs'
-                    style={{
-                      position: 'absolute',
-                      top: `${3 * 20}px`,
-                      left: 0,
-                      right: 0,
-                    }}
-                  >
-                    +{dayEvents.length - 3} more
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {view === 'month' && (
+        <MonthView
+          currentDate={currentDate}
+          events={events}
+          onDateClick={handleOpenCreateModal}
+          onEventClick={handleEditEvent}
+        />
+      )}
+      {view === 'week' && (
+        <WeekView
+          currentDate={currentDate}
+          events={events}
+          onDateClick={handleOpenCreateModal}
+          onEventClick={handleEditEvent}
+        />
+      )}
+      {view === 'day' && (
+        <DayView
+          currentDate={currentDate}
+          events={events}
+          onDateClick={handleOpenCreateModal}
+          onEventClick={handleEditEvent}
+        />
+      )}
 
       {/* Modal - Mobile First */}
       {showCreateModal && selectedDate && (

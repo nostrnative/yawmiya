@@ -1,0 +1,223 @@
+import { useState, useRef } from 'react';
+import {
+  format,
+  isToday,
+  isSameDay,
+  getHours,
+  getMinutes,
+  addMinutes,
+  setHours,
+  startOfDay,
+} from 'date-fns';
+import { cn, getEventColor } from '@/lib/utils';
+import { ViewProps } from '../Calendar';
+
+export default function DayView({
+  currentDate,
+  events,
+  onEventClick,
+  onDateClick,
+}: ViewProps) {
+  const days = [currentDate];
+  const hours = Array.from({ length: 24 }, (_, i) => i);
+  const PIXELS_PER_MINUTE = 1;
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const [dragStart, setDragStart] = useState<{
+    day: Date;
+    minute: number;
+  } | null>(null);
+  const [currentDrag, setCurrentDrag] = useState<{
+    day: Date;
+    minute: number;
+  } | null>(null);
+
+  const getMinuteFromY = (y: number) => {
+    return Math.floor(y / PIXELS_PER_MINUTE);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent, day: Date) => {
+    if (e.button !== 0) return;
+
+    const minute = getMinuteFromY(e.nativeEvent.offsetY);
+    setDragStart({ day, minute });
+    setCurrentDrag({ day, minute });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent, day: Date) => {
+    if (dragStart) {
+      if (isSameDay(day, dragStart.day)) {
+        const minute = getMinuteFromY(e.nativeEvent.offsetY);
+        setCurrentDrag({ day, minute });
+      }
+    }
+  };
+
+  const handleMouseUp = () => {
+    if (dragStart && currentDrag) {
+      if (isSameDay(dragStart.day, currentDrag.day)) {
+        let startMin = Math.min(dragStart.minute, currentDrag.minute);
+        let endMin = Math.max(dragStart.minute, currentDrag.minute);
+
+        startMin = Math.floor(startMin / 15) * 15;
+        endMin = Math.ceil(endMin / 15) * 15;
+        if (endMin <= startMin) endMin = startMin + 30;
+
+        const baseDate = startOfDay(dragStart.day);
+        const startDate = addMinutes(baseDate, startMin);
+        const endDate = addMinutes(baseDate, endMin);
+
+        onDateClick(startDate, endDate);
+      }
+    }
+    setDragStart(null);
+    setCurrentDrag(null);
+  };
+
+  return (
+    <div
+      className='flex flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950'
+      onMouseUp={handleMouseUp}
+      onMouseLeave={() => setDragStart(null)}
+    >
+      {/* Header */}
+      <div className='flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
+        <div className='w-16 flex-shrink-0 border-r border-zinc-200 dark:border-zinc-800' />
+        <div className='flex-1'>
+          {days.map((day) => (
+            <div
+              key={day.toString()}
+              className='py-3 text-center sm:py-2'
+              onClick={() => onDateClick(day)}
+            >
+              <div
+                className={cn(
+                  'text-xs font-semibold uppercase',
+                  isToday(day)
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-zinc-500'
+                )}
+              >
+                {format(day, 'EEEE')}
+              </div>
+              <div
+                className={cn(
+                  'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium',
+                  isToday(day)
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-zinc-900 dark:text-zinc-100'
+                )}
+              >
+                {format(day, 'd')}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Grid */}
+      <div className='flex flex-1 overflow-y-auto' ref={containerRef}>
+        <div className='relative flex min-h-[1440px] w-full'>
+          <div className='w-16 flex-shrink-0 border-r border-zinc-200 bg-zinc-50/30 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30'>
+            {hours.map((hour) => (
+              <div
+                key={hour}
+                className='relative h-[60px] border-b border-transparent pr-2 text-right'
+              >
+                <span className='absolute -top-2 right-2 hidden sm:block'>
+                  {format(setHours(new Date(), hour), 'HH:mm')}
+                </span>
+                <span className='absolute -top-2 right-2 sm:hidden'>
+                  {hour}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className='grid flex-1 grid-cols-1 divide-x divide-zinc-200 dark:divide-zinc-800'>
+            {days.map((day) => {
+              const dayEvents = events.filter((e) => {
+                const eventDate = new Date(e.start * 1000);
+                return isSameDay(day, eventDate) && !e.isAllDay;
+              });
+
+              // Drag selection visual
+              const isDragDay = dragStart && isSameDay(dragStart.day, day);
+              let selectionStyle = {};
+              if (isDragDay && currentDrag) {
+                const s = Math.min(dragStart.minute, currentDrag.minute);
+                const e = Math.max(dragStart.minute, currentDrag.minute);
+                selectionStyle = {
+                  top: `${s * PIXELS_PER_MINUTE}px`,
+                  height: `${(e - s) * PIXELS_PER_MINUTE}px`,
+                  display: 'block',
+                };
+              }
+
+              return (
+                <div
+                  key={day.toString()}
+                  className='relative cursor-crosshair bg-white dark:bg-zinc-950/50'
+                  onMouseDown={(e) => handleMouseDown(e, day)}
+                  onMouseMove={(e) => handleMouseMove(e, day)}
+                >
+                  {hours.map((hour) => (
+                    <div
+                      key={hour}
+                      className='pointer-events-none h-[60px] border-b border-zinc-100 dark:border-zinc-800/50'
+                    />
+                  ))}
+
+                  {/* Selection Overlay */}
+                  {isDragDay && (
+                    <div
+                      className='pointer-events-none absolute right-0 left-0 z-10 bg-indigo-500/20'
+                      style={selectionStyle}
+                    />
+                  )}
+
+                  {dayEvents.map((event) => {
+                    const start = new Date(event.start * 1000);
+                    const startMin = getHours(start) * 60 + getMinutes(start);
+                    let duration = event.end
+                      ? (event.end - event.start) / 60
+                      : 60;
+                    if (duration < 30) duration = 30;
+
+                    const color = getEventColor(event.id);
+
+                    return (
+                      <div
+                        key={event.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEventClick(event);
+                        }}
+                        className={cn(
+                          'absolute z-20 mx-1 cursor-pointer overflow-hidden rounded border border-white/20 p-1 text-xs shadow-sm hover:opacity-90',
+                          color.bg,
+                          color.text,
+                          color.darkBg,
+                          color.darkText
+                        )}
+                        style={{
+                          top: `${startMin * PIXELS_PER_MINUTE}px`,
+                          height: `${duration * PIXELS_PER_MINUTE}px`,
+                          left: 0,
+                          right: 0,
+                        }}
+                      >
+                        <div className='font-semibold'>{event.title}</div>
+                        <div>{format(start, 'HH:mm')}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
