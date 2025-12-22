@@ -380,11 +380,12 @@ export default function Calendar() {
     setShowCreateModal(true);
   };
 
-  const handleDeleteEvent = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDeleteEvent = async (id: string) => {
     if (!confirm('Delete this event?') || !nsec) return;
     try {
       await nostrApi.deleteEvent(nsec, relays, id);
+      setShowCreateModal(false);
+      resetForm();
       fetchEvents();
     } catch (err) {
       console.error(err);
@@ -659,16 +660,6 @@ export default function Calendar() {
                             {format(new Date(event.start * 1000), 'HH:mm')}
                           </div>
                         )}
-
-                        {/* Delete button - only show on start day or single day events */}
-                        {(isStartDay || !isMultiDay) && (
-                          <button
-                            onClick={(e) => handleDeleteEvent(event.id, e)}
-                            className='absolute top-0.5 right-0.5 touch-manipulation p-0.5 text-red-500 opacity-0 group-hover:opacity-100 hover:text-red-700 sm:top-1 sm:right-1 sm:p-1'
-                          >
-                            <Trash2 className='h-2.5 w-2.5 sm:h-3 sm:w-3' />
-                          </button>
-                        )}
                       </div>
                     );
                   })}
@@ -817,6 +808,14 @@ export default function Calendar() {
                     <option value='1440'>1 day before</option>
                   </select>
                 </div>
+                {editingEvent && (
+                  <button
+                    onClick={() => handleDeleteEvent(editingEvent.id)}
+                    className='w-full rounded-lg border border-red-200 bg-red-50 p-3 font-medium text-red-600 dark:border-red-900/30 dark:bg-red-900/20 dark:text-red-400'
+                  >
+                    Delete Event
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -931,23 +930,36 @@ export default function Calendar() {
                   </div>
                 </div>
 
-                <div className='mt-8 flex justify-end gap-3'>
-                  <button
-                    onClick={() => {
-                      setShowCreateModal(false);
-                      resetForm();
-                    }}
-                    className='rounded-lg px-4 py-2 font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleCreateEvent}
-                    disabled={!newEventTitle.trim()}
-                    className='rounded-lg bg-indigo-600 px-6 py-2 font-medium text-white hover:bg-indigo-700 disabled:bg-zinc-300 disabled:text-zinc-500'
-                  >
-                    {editingEvent ? 'Save Changes' : 'Create Event'}
-                  </button>
+                <div className='mt-8 flex items-center justify-between'>
+                  <div>
+                    {editingEvent && (
+                      <button
+                        onClick={() => handleDeleteEvent(editingEvent.id)}
+                        className='flex items-center gap-2 rounded-lg px-4 py-2 font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
+                      >
+                        <Trash2 className='h-4 w-4' />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className='flex gap-3'>
+                    <button
+                      onClick={() => {
+                        setShowCreateModal(false);
+                        resetForm();
+                      }}
+                      className='rounded-lg px-4 py-2 font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleCreateEvent}
+                      disabled={!newEventTitle.trim()}
+                      className='rounded-lg bg-indigo-600 px-6 py-2 font-medium text-white hover:bg-indigo-700 disabled:bg-zinc-300 disabled:text-zinc-500'
+                    >
+                      {editingEvent ? 'Save Changes' : 'Create Event'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
