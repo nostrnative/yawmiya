@@ -3,14 +3,79 @@ import {
   format,
   isToday,
   isSameDay,
-  getHours,
-  getMinutes,
   addMinutes,
   setHours,
   startOfDay,
+  endOfDay,
+  differenceInMinutes,
 } from 'date-fns';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
+import { ParsedEvent } from '@/lib/nostr-utils';
+
+interface DayEventLayout {
+  event: ParsedEvent;
+  visualStart: Date;
+  visualEnd: Date;
+  startMin: number;
+  endMin: number;
+  col: number;
+  width: number;
+  left: number;
+}
+
+function packEvents(events: DayEventLayout[]) {
+  // Sort by start time, then duration
+  const sorted = [...events].sort((a, b) => {
+    if (a.startMin !== b.startMin) return a.startMin - b.startMin;
+    return b.endMin - a.endMin; // Longer events first if start same
+  });
+
+  const groups: DayEventLayout[][] = [];
+  let currentGroup: DayEventLayout[] = [];
+  let groupEnd = -1;
+
+  for (const event of sorted) {
+    if (currentGroup.length === 0 || event.startMin < groupEnd) {
+      currentGroup.push(event);
+      groupEnd = Math.max(groupEnd, event.endMin);
+    } else {
+      groups.push(currentGroup);
+      currentGroup = [event];
+      groupEnd = event.endMin;
+    }
+  }
+  if (currentGroup.length > 0) groups.push(currentGroup);
+
+  // Layout each group
+  for (const group of groups) {
+    const groupColumns: number[] = [];
+
+    for (const event of group) {
+      let placed = false;
+      for (let i = 0; i < groupColumns.length; i++) {
+        if (groupColumns[i] <= event.startMin) {
+          event.col = i;
+          groupColumns[i] = event.endMin;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        event.col = groupColumns.length;
+        groupColumns.push(event.endMin);
+      }
+    }
+
+    const width = 100 / groupColumns.length;
+    for (const event of group) {
+      event.left = event.col * width;
+      event.width = width;
+    }
+  }
+
+  return sorted;
+}
 
 export default function DayView({
   currentDate,
@@ -137,10 +202,50 @@ export default function DayView({
 
           <div className='grid flex-1 grid-cols-1 divide-x divide-zinc-200 dark:divide-zinc-800'>
             {days.map((day) => {
-              const dayEvents = events.filter((e) => {
-                const eventDate = new Date(e.start * 1000);
-                return isSameDay(day, eventDate) && !e.isAllDay;
+              const dayStart = startOfDay(day);
+              const dayEnd = endOfDay(day);
+
+              // 1. Filter and prepare events for this day
+              const dayEventsRaw = events.filter((e) => {
+                if (e.isAllDay) return false;
+                const start = new Date(e.start * 1000);
+                const end = e.end
+                  ? new Date(e.end * 1000)
+                  : addMinutes(start, 60);
+
+                // Check overlap: Start < DayEnd && End > DayStart
+                return start < dayEnd && end > dayStart;
               });
+
+              // 2. Clamp events to day boundaries and prepare for layout
+              const layoutEvents: DayEventLayout[] = dayEventsRaw.map((e) => {
+                const actualStart = new Date(e.start * 1000);
+                const actualEnd = e.end
+                  ? new Date(e.end * 1000)
+                  : addMinutes(actualStart, 60);
+
+                const visualStart =
+                  actualStart < dayStart ? dayStart : actualStart;
+                const visualEnd = actualEnd > dayEnd ? dayEnd : actualEnd;
+
+                const startMin = differenceInMinutes(visualStart, dayStart);
+                let duration = differenceInMinutes(visualEnd, visualStart);
+                if (duration < 15) duration = 15;
+
+                return {
+                  event: e,
+                  visualStart,
+                  visualEnd,
+                  startMin,
+                  endMin: startMin + duration,
+                  col: 0,
+                  width: 100,
+                  left: 0,
+                };
+              });
+
+              // 3. Compute layout
+              const positionedEvents = packEvents(layoutEvents);
 
               // Drag selection visual
               const isDragDay = dragStart && isSameDay(dragStart.day, day);
@@ -181,42 +286,44 @@ export default function DayView({
                     />
                   )}
 
-                  {dayEvents.map((event) => {
-                    const start = new Date(event.start * 1000);
-                    const startMin = getHours(start) * 60 + getMinutes(start);
-                    let duration = event.end
-                      ? (event.end - event.start) / 60
-                      : 60;
-                    if (duration < 30) duration = 30;
+                  {positionedEvents.map(
+                    ({ event, startMin, endMin, left, width }) => {
+                      const duration = endMin - startMin;
+                      const color = getEventColor(event.id);
+                      const formattedTime = format(
+                        new Date(event.start * 1000),
+                        'HH:mm'
+                      );
 
-                    const color = getEventColor(event.id);
-
-                    return (
-                      <div
-                        key={event.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEventClick(event);
-                        }}
-                        className={cn(
-                          'absolute z-20 mx-1 cursor-pointer overflow-hidden rounded border border-white/20 p-1 text-xs shadow-sm hover:opacity-90',
-                          color.bg,
-                          color.text,
-                          color.darkBg,
-                          color.darkText
-                        )}
-                        style={{
-                          top: `${startMin * PIXELS_PER_MINUTE}px`,
-                          height: `${duration * PIXELS_PER_MINUTE}px`,
-                          left: 0,
-                          right: 0,
-                        }}
-                      >
-                        <div className='font-semibold'>{event.title}</div>
-                        <div>{format(start, 'HH:mm')}</div>
-                      </div>
-                    );
-                  })}
+                      return (
+                        <div
+                          key={event.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEventClick(event);
+                          }}
+                          className={cn(
+                            'absolute z-20 mx-1 cursor-pointer overflow-hidden rounded border border-white/20 p-1 text-xs shadow-sm hover:opacity-90',
+                            color.bg,
+                            color.text,
+                            color.darkBg,
+                            color.darkText
+                          )}
+                          style={{
+                            top: `${startMin * PIXELS_PER_MINUTE}px`,
+                            height: `${duration * PIXELS_PER_MINUTE}px`,
+                            left: `${left}%`,
+                            width: `${width}%`,
+                          }}
+                        >
+                          <div className='truncate font-semibold'>
+                            {event.title}
+                          </div>
+                          <div className='truncate'>{formattedTime}</div>
+                        </div>
+                      );
+                    }
+                  )}
                 </div>
               );
             })}
