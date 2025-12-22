@@ -8,6 +8,8 @@ import {
   addDays,
   subDays,
   isSameDay,
+  getHours,
+  getMinutes,
 } from 'date-fns';
 import {
   ChevronLeft,
@@ -151,7 +153,17 @@ export default function Calendar() {
       } else {
         // Different days -> date range (Month view)
         setNewEventEndDate(format(endDate, 'yyyy-MM-dd'));
-        // Default to all day if no time specific logic passed (Month view)
+
+        // If times are not 00:00 (midnight), presume specific time range (Week view drag)
+        if (
+          getHours(date) !== 0 ||
+          getMinutes(date) !== 0 ||
+          getHours(endDate) !== 0 ||
+          getMinutes(endDate) !== 0
+        ) {
+          setNewEventStart(format(date, 'HH:mm'));
+          setNewEventEnd(format(endDate, 'HH:mm'));
+        }
       }
     } else {
       setNewEventEndDate(format(date, 'yyyy-MM-dd'));

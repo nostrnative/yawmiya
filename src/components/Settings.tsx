@@ -96,7 +96,7 @@ export default function Settings() {
             <div className='flex items-center justify-between rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
               <div className='overflow-hidden'>
                 <p className='text-sm text-zinc-500'>Public Key</p>
-                <code className='text-xs text-zinc-800 dark:text-zinc-200'>
+                <code className='truncate text-xs text-zinc-800 dark:text-zinc-200'>
                   {useAppStore.getState().pubkey}
                 </code>
               </div>

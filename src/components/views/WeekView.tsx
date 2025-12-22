@@ -11,6 +11,7 @@ import {
   addMinutes,
   setHours,
   startOfDay,
+  differenceInMinutes,
 } from 'date-fns';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -55,29 +56,31 @@ export default function WeekView({
 
   const handleMouseMove = (e: React.MouseEvent, day: Date) => {
     if (dragStart) {
-      if (isSameDay(day, dragStart.day)) {
-        const minute = getMinuteFromY(e.nativeEvent.offsetY);
-        setCurrentDrag({ day, minute });
-      }
+      const minute = getMinuteFromY(e.nativeEvent.offsetY);
+      setCurrentDrag({ day, minute });
     }
   };
 
   const handleMouseUp = () => {
     if (dragStart && currentDrag) {
-      if (isSameDay(dragStart.day, currentDrag.day)) {
-        let startMin = Math.min(dragStart.minute, currentDrag.minute);
-        let endMin = Math.max(dragStart.minute, currentDrag.minute);
+      const startBase = startOfDay(dragStart.day);
+      const endBase = startOfDay(currentDrag.day);
 
-        startMin = Math.floor(startMin / 15) * 15;
-        endMin = Math.ceil(endMin / 15) * 15;
-        if (endMin <= startMin) endMin = startMin + 30;
+      let startDate = addMinutes(startBase, dragStart.minute);
+      let endDate = addMinutes(endBase, currentDrag.minute);
 
-        const baseDate = startOfDay(dragStart.day);
-        const startDate = addMinutes(baseDate, startMin);
-        const endDate = addMinutes(baseDate, endMin);
-
-        onDateClick(startDate, endDate);
+      if (startDate > endDate) {
+        const temp = startDate;
+        startDate = endDate;
+        endDate = temp;
       }
+
+      // Ensure minimal duration of 30 mins
+      if (differenceInMinutes(endDate, startDate) < 30) {
+        endDate = addMinutes(startDate, 30);
+      }
+
+      onDateClick(startDate, endDate);
     }
     setDragStart(null);
     setCurrentDrag(null);
@@ -151,16 +154,41 @@ export default function WeekView({
               });
 
               // Drag selection visual
-              const isDragDay = dragStart && isSameDay(dragStart.day, day);
-              let selectionStyle = {};
-              if (isDragDay && currentDrag) {
-                const s = Math.min(dragStart.minute, currentDrag.minute);
-                const e = Math.max(dragStart.minute, currentDrag.minute);
-                selectionStyle = {
-                  top: `${s * PIXELS_PER_MINUTE}px`,
-                  height: `${(e - s) * PIXELS_PER_MINUTE}px`,
-                  display: 'block',
-                };
+              let isDragDay = false;
+              let selectionStyle: React.CSSProperties = {};
+
+              if (dragStart && currentDrag) {
+                const startBase = startOfDay(dragStart.day);
+                const endBase = startOfDay(currentDrag.day);
+                let sDate = addMinutes(startBase, dragStart.minute);
+                let eDate = addMinutes(endBase, currentDrag.minute);
+
+                if (sDate > eDate) {
+                  const temp = sDate;
+                  sDate = eDate;
+                  eDate = temp;
+                }
+
+                const currentDayStart = startOfDay(day);
+                const nextDayStart = addDays(currentDayStart, 1);
+
+                if (sDate < nextDayStart && eDate > currentDayStart) {
+                  isDragDay = true;
+                  const startMin =
+                    sDate < currentDayStart
+                      ? 0
+                      : differenceInMinutes(sDate, currentDayStart);
+                  const endMin =
+                    eDate > nextDayStart
+                      ? 1440
+                      : differenceInMinutes(eDate, currentDayStart);
+
+                  selectionStyle = {
+                    top: `${startMin * PIXELS_PER_MINUTE}px`,
+                    height: `${(endMin - startMin) * PIXELS_PER_MINUTE}px`,
+                    display: 'block',
+                  };
+                }
               }
 
               return (
