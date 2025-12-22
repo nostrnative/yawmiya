@@ -33,7 +33,8 @@ export default function DayView({
   } | null>(null);
 
   const getMinuteFromY = (y: number) => {
-    return Math.floor(y / PIXELS_PER_MINUTE);
+    const raw = y / PIXELS_PER_MINUTE;
+    return Math.round(raw / 15) * 15;
   };
 
   const handleMouseDown = (e: React.MouseEvent, day: Date) => {
@@ -164,8 +165,12 @@ export default function DayView({
                   {hours.map((hour) => (
                     <div
                       key={hour}
-                      className='pointer-events-none h-[60px] border-b border-zinc-100 dark:border-zinc-800/50'
-                    />
+                      className='pointer-events-none relative h-[60px] border-b border-zinc-100 dark:border-zinc-800/50'
+                    >
+                      <div className='absolute top-[15px] right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20' />
+                      <div className='absolute top-[30px] right-0 left-0 border-t border-dashed border-zinc-100/60 dark:border-zinc-800/30' />
+                      <div className='absolute top-[45px] right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20' />
+                    </div>
                   ))}
 
                   {/* Selection Overlay */}
