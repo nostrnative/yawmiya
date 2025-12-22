@@ -153,7 +153,6 @@ export default function Calendar() {
     setSelectedDate(date);
     setNewEventStartDate(format(date, 'yyyy-MM-dd'));
 
-    // Logic for setting time/date based on input args
     if (endDate) {
       // Determine if we are setting just time on same day, or date range
       if (isSameDay(date, endDate)) {
@@ -162,10 +161,13 @@ export default function Calendar() {
         setNewEventEnd(format(endDate, 'HH:mm'));
         setNewEventEndDate(format(date, 'yyyy-MM-dd'));
       } else {
-        // Different days -> date range (Month view)
+        // Different days -> date range (Month view) or crossing midnight
         setNewEventEndDate(format(endDate, 'yyyy-MM-dd'));
 
-        // If times are not 00:00 (midnight), presume specific time range (Week view drag)
+        // If times are not 00:00 (midnight), presume specific time range
+        // or check if it's strictly a "date only" selection from Month view
+        // In MonthView, we typically pass startOfDay(date) and startOfDay(endDate)
+        // so hours/minutes are 0.
         if (
           getHours(date) !== 0 ||
           getMinutes(date) !== 0 ||
@@ -174,10 +176,16 @@ export default function Calendar() {
         ) {
           setNewEventStart(format(date, 'HH:mm'));
           setNewEventEnd(format(endDate, 'HH:mm'));
+        } else {
+          // All day date range
+          setNewEventStart('');
+          setNewEventEnd('');
         }
       }
     } else {
       setNewEventEndDate(format(date, 'yyyy-MM-dd'));
+      setNewEventStart('');
+      setNewEventEnd('');
     }
 
     setShowCreateModal(true);

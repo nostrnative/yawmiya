@@ -10,6 +10,7 @@ import {
   startOfDay,
   differenceInMinutes,
   endOfDay,
+  isSameDay,
 } from 'date-fns';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -95,65 +96,112 @@ export default function WeekView({
   const PIXELS_PER_MINUTE = 1;
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [dragStart, setDragStart] = useState<{
+  const [selection, setSelection] = useState<{
     day: Date;
-    minute: number;
+    startMin: number;
+    endMin: number;
   } | null>(null);
-  const [currentDrag, setCurrentDrag] = useState<{
-    day: Date;
-    minute: number;
-  } | null>(null);
+  const [resizeState, setResizeState] = useState<'start' | 'end' | null>(null);
 
   const getMinuteFromY = (y: number) => {
     const raw = y / PIXELS_PER_MINUTE;
     return Math.round(raw / 15) * 15;
   };
 
-  const handleMouseDown = (e: React.MouseEvent, day: Date) => {
-    if (e.button !== 0) return;
+  const handleGridClick = (e: React.MouseEvent, day: Date) => {
+    // Only trigger if not resizing and valid button
+    if (resizeState || e.button !== 0) return;
 
     const minute = getMinuteFromY(e.nativeEvent.offsetY);
-    setDragStart({ day, minute });
-    setCurrentDrag({ day, minute });
+    // Default 1 hour duration
+    setSelection({
+      day,
+      startMin: minute,
+      endMin: Math.min(minute + 60, 1440),
+    });
   };
 
-  const handleMouseMove = (e: React.MouseEvent, day: Date) => {
-    if (dragStart) {
-      const minute = getMinuteFromY(e.nativeEvent.offsetY);
-      setCurrentDrag({ day, minute });
-    }
+  const handleResizeStart = (e: React.PointerEvent, type: 'start' | 'end') => {
+    e.stopPropagation();
+    setResizeState(type);
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handleMouseUp = () => {
-    if (dragStart && currentDrag) {
-      const startBase = startOfDay(dragStart.day);
-      const endBase = startOfDay(currentDrag.day);
+  const handleResizeMove = (e: React.PointerEvent) => {
+    if (!resizeState || !selection) return;
 
-      let startDate = addMinutes(startBase, dragStart.minute);
-      let endDate = addMinutes(endBase, currentDrag.minute);
+    const containerRec = containerRef.current?.getBoundingClientRect();
+    if (!containerRec) return;
 
-      if (startDate > endDate) {
-        const temp = startDate;
-        startDate = endDate;
-        endDate = temp;
+    // Calculate minute relative to container top (accounting for scroll is handled by offset usually,
+    // but here we need clientY relative to the scrollable container's visual top)
+    // Actually, simple offsetY on the container works if we were capturing on container.
+    // Since we captured on the handle, we need global logic or relative calc.
+    // Simplest: use containerRef to map clientY to relative Y.
+
+    // Y position inside the scrolling container content:
+    // clientY - rect.top + scrollTop
+    const currentY =
+      e.clientY - containerRec.top + containerRef.current!.scrollTop;
+    const newMinute = Math.min(Math.max(getMinuteFromY(currentY), 0), 1440);
+
+    setSelection((prev) => {
+      if (!prev) return null;
+      let { startMin, endMin } = prev;
+
+      if (resizeState === 'start') {
+        startMin = newMinute;
+      } else {
+        endMin = newMinute;
       }
 
-      // Ensure minimal duration of 30 mins
-      if (differenceInMinutes(endDate, startDate) < 30) {
-        endDate = addMinutes(startDate, 30);
-      }
+      return {
+        ...prev,
+        startMin,
+        endMin,
+      };
+    });
+  };
 
+  const handleResizeEnd = (e: React.PointerEvent) => {
+    setResizeState(null);
+    e.currentTarget.releasePointerCapture(e.pointerId);
+
+    // Normalize selection if inverted
+    setSelection((prev) => {
+      if (!prev) return null;
+      let { startMin, endMin } = prev;
+      if (startMin > endMin) {
+        const temp = startMin;
+        startMin = endMin;
+        endMin = temp;
+      }
+      // Ensure minimum duration (e.g. 15 mins)
+      if (endMin - startMin < 15) {
+        endMin = startMin + 15;
+      }
+      return { ...prev, startMin, endMin };
+    });
+  };
+
+  const handleSelectionClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (selection) {
+      const startBase = startOfDay(selection.day);
+      const startDate = addMinutes(startBase, selection.startMin);
+      const endDate = addMinutes(startBase, selection.endMin);
       onDateClick(startDate, endDate);
+      setSelection(null);
     }
-    setDragStart(null);
-    setCurrentDrag(null);
   };
 
   return (
     <div
       className='flex flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950'
-      onMouseUp={handleMouseUp}
-      onMouseLeave={() => setDragStart(null)}
+      onMouseLeave={() => {
+        // Optional: clear selection or stop dragging?
+        // Better to keep selection persistent as requested.
+      }}
     >
       {/* Header */}
       <div className='flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
@@ -266,50 +314,14 @@ export default function WeekView({
               // 3. Compute layout
               const positionedEvents = packEvents(layoutEvents);
 
-              // Drag selection visual
-              let isDragDay = false;
-              let selectionStyle: React.CSSProperties = {};
-
-              if (dragStart && currentDrag) {
-                const startBase = startOfDay(dragStart.day);
-                const endBase = startOfDay(currentDrag.day);
-                let sDate = addMinutes(startBase, dragStart.minute);
-                let eDate = addMinutes(endBase, currentDrag.minute);
-
-                if (sDate > eDate) {
-                  const temp = sDate;
-                  sDate = eDate;
-                  eDate = temp;
-                }
-
-                const currentDayStart = startOfDay(day);
-                const nextDayStart = addDays(currentDayStart, 1);
-
-                if (sDate < nextDayStart && eDate > currentDayStart) {
-                  isDragDay = true;
-                  const startMin =
-                    sDate < currentDayStart
-                      ? 0
-                      : differenceInMinutes(sDate, currentDayStart);
-                  const endMin =
-                    eDate > nextDayStart
-                      ? 1440
-                      : differenceInMinutes(eDate, currentDayStart);
-
-                  selectionStyle = {
-                    top: `${startMin * PIXELS_PER_MINUTE}px`,
-                    height: `${(endMin - startMin) * PIXELS_PER_MINUTE}px`,
-                    display: 'block',
-                  };
-                }
-              }
+              // Selection Layout
+              const isSelectedDay = selection && isSameDay(selection.day, day);
 
               return (
                 <div
                   key={day.toString()}
-                  className='relative cursor-crosshair bg-white dark:bg-zinc-950/50'
-                  onMouseDown={(e) => handleMouseDown(e, day)}
-                  onMouseMove={(e) => handleMouseMove(e, day)}
+                  className='relative bg-white dark:bg-zinc-950/50'
+                  onClick={(e) => handleGridClick(e, day)}
                 >
                   {/* Hour lines */}
                   {hours.map((hour) => (
@@ -324,11 +336,46 @@ export default function WeekView({
                   ))}
 
                   {/* Selection Overlay */}
-                  {isDragDay && (
+                  {isSelectedDay && (
                     <div
-                      className='pointer-events-none absolute right-0 left-0 z-10 border-2 border-indigo-600 bg-indigo-500/20 dark:border-indigo-400'
-                      style={selectionStyle}
-                    />
+                      className='absolute right-2 left-1 z-30 rounded-md border-2 border-indigo-600 bg-indigo-500/20 select-none dark:border-indigo-400'
+                      style={{
+                        top: `${selection.startMin * PIXELS_PER_MINUTE}px`,
+                        height: `${Math.max(
+                          (selection.endMin - selection.startMin) *
+                            PIXELS_PER_MINUTE,
+                          1
+                        )}px`,
+                        display: 'block',
+                      }}
+                    >
+                      <div
+                        className='absolute inset-0 z-30 cursor-pointer'
+                        onClick={handleSelectionClick}
+                      />
+
+                      {/* Top Handle */}
+                      <div
+                        className='absolute -top-3 right-0 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                        onPointerDown={(e) => handleResizeStart(e, 'start')}
+                        onPointerMove={handleResizeMove}
+                        onPointerUp={handleResizeEnd}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                      </div>
+
+                      {/* Bottom Handle */}
+                      <div
+                        className='absolute right-0 -bottom-3 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                        onPointerDown={(e) => handleResizeStart(e, 'end')}
+                        onPointerMove={handleResizeMove}
+                        onPointerUp={handleResizeEnd}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                      </div>
+                    </div>
                   )}
 
                   {/* Events */}

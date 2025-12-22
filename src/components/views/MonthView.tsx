@@ -108,33 +108,106 @@ export default function MonthView({
   const days = eachDayOfInterval({ start: startDate, end: endDate });
   const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-  const [selectionStart, setSelectionStart] = useState<Date | null>(null);
-  const [selectionEnd, setSelectionEnd] = useState<Date | null>(null);
+  const [selection, setSelection] = useState<{ start: Date; end: Date } | null>(
+    null
+  );
+  const [resizeState, setResizeState] = useState<
+    'start' | 'end' | 'creating' | null
+  >(null);
 
-  const handleMouseDown = (day: Date) => {
-    setSelectionStart(day);
-    setSelectionEnd(day);
+  const handleCellPointerDown = (e: React.PointerEvent, day: Date) => {
+    if (e.button !== 0) return;
+    // If we are clicking on an existing selection overlay, the overlay click handler will take precedence
+    // because it is higher z-index.
+    // However, if we are here, we are clicking a cell.
+    e.preventDefault();
+    e.stopPropagation();
+
+    setSelection({ start: day, end: day });
+    setResizeState('creating');
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handleMouseEnter = (day: Date) => {
-    if (selectionStart) {
-      setSelectionEnd(day);
+  const handleResizeStart = (e: React.PointerEvent, type: 'start' | 'end') => {
+    e.preventDefault();
+    e.stopPropagation();
+    setResizeState(type);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!resizeState || !selection) return;
+
+    const elements = document.elementsFromPoint(e.clientX, e.clientY);
+    const dayElement = elements.find((el) => el.hasAttribute('data-date'));
+    const dateStr = dayElement?.getAttribute('data-date');
+
+    if (dateStr) {
+      const newDate = new Date(dateStr);
+      setSelection((prev) => {
+        if (!prev) return null;
+        let { start, end } = prev;
+
+        if (resizeState === 'creating') {
+          return { start, end: newDate };
+        }
+
+        if (resizeState === 'start') {
+          // If moving start past end, flip is handled but better to keep anchor if possible
+          // Current logic: simple update
+          return { start: newDate, end };
+        }
+
+        // resizeState === 'end'
+        return { start, end: newDate };
+      });
     }
   };
 
-  const handleMouseUp = () => {
-    if (selectionStart && selectionEnd) {
-      const start = isBefore(selectionStart, selectionEnd)
-        ? selectionStart
-        : selectionEnd;
-      const end = isAfter(selectionEnd, selectionStart)
-        ? selectionEnd
-        : selectionStart;
+  const handlePointerUp = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setResizeState(null);
+    e.currentTarget.releasePointerCapture(e.pointerId);
+
+    // Normalize selection direction on finish
+    setSelection((prev) => {
+      if (!prev) return null;
+      if (isAfter(prev.start, prev.end)) {
+        return { start: prev.end, end: prev.start };
+      }
+      return prev;
+    });
+  };
+
+  const handleSelectionClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (selection) {
+      // Ensure normalized order before callback
+      const start = isBefore(selection.start, selection.end)
+        ? selection.start
+        : selection.end;
+      const end = isAfter(selection.start, selection.end)
+        ? selection.start
+        : selection.end;
       onDateClick(start, end);
+      setSelection(null);
     }
-    setSelectionStart(null);
-    setSelectionEnd(null);
   };
+
+  // Helper to normalize selection for rendering (swapping if needed)
+  // Actually selection state should always be start <= end if we manage it right.
+  // But let's be safe relative to rendering.
+  const renderSelection = selection
+    ? {
+        start: isBefore(selection.start, selection.end)
+          ? selection.start
+          : selection.end,
+        end: isBefore(selection.start, selection.end)
+          ? selection.end
+          : selection.start,
+      }
+    : null;
 
   // Calculate event layout for consistent positioning
   const eventLayout = calculateEventLayout(events, days);
@@ -142,10 +215,8 @@ export default function MonthView({
   return (
     <div
       className='flex flex-1 flex-col'
-      onMouseUp={handleMouseUp}
       onMouseLeave={() => {
-        setSelectionStart(null);
-        setSelectionEnd(null);
+        // Optional cleanup
       }}
     >
       {/* Grid Header */}
@@ -164,23 +235,16 @@ export default function MonthView({
       {/* Grid Body */}
       <div className='grid flex-1 auto-rows-fr grid-cols-7 sm:grid-rows-5 lg:grid-rows-6'>
         {days.map((day, idx) => {
+          const normalizeSel = renderSelection;
           const isSelected =
-            selectionStart &&
-            selectionEnd &&
-            (isSameDay(day, selectionStart) ||
-              isSameDay(day, selectionEnd) ||
-              (isAfter(
-                day,
-                isBefore(selectionStart, selectionEnd)
-                  ? selectionStart
-                  : selectionEnd
-              ) &&
-                isBefore(
-                  day,
-                  isAfter(selectionStart, selectionEnd)
-                    ? selectionStart
-                    : selectionEnd
-                )));
+            normalizeSel &&
+            (isSameDay(day, normalizeSel.start) ||
+              isSameDay(day, normalizeSel.end) ||
+              (isAfter(day, normalizeSel.start) &&
+                isBefore(day, normalizeSel.end)));
+
+          const isStart = normalizeSel && isSameDay(day, normalizeSel.start);
+          const isEnd = normalizeSel && isSameDay(day, normalizeSel.end);
 
           const dayEvents = events.filter((e) => {
             const eventStart = startOfDay(new Date(e.start * 1000));
@@ -194,13 +258,12 @@ export default function MonthView({
           return (
             <div
               key={day.toString()}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleMouseDown(day);
-              }}
-              onMouseEnter={() => handleMouseEnter(day)}
+              data-date={day.toISOString()}
+              onPointerDown={(e) => handleCellPointerDown(e, day)}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
               className={cn(
-                'min-h-[80] cursor-pointer touch-manipulation border-r border-b border-zinc-200 transition-colors sm:min-h-[100px] dark:border-zinc-800',
+                'relative min-h-[80] cursor-pointer touch-manipulation border-r border-b border-zinc-200 transition-colors sm:min-h-[100px] dark:border-zinc-800',
                 isSelected
                   ? 'bg-indigo-50 dark:bg-indigo-900/20'
                   : 'hover:bg-zinc-50 dark:hover:bg-zinc-900',
@@ -235,6 +298,39 @@ export default function MonthView({
                   </button>
                 )}
               </div>
+
+              {/* Selection Handles */}
+              {isStart && (
+                <div
+                  className='absolute top-0 bottom-0 left-0 z-40 flex w-6 cursor-ew-resize touch-manipulation items-center justify-center'
+                  onPointerDown={(e) => handleResizeStart(e, 'start')}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className='h-8 w-1.5 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                </div>
+              )}
+              {isEnd && (
+                <div
+                  className='absolute top-0 right-0 bottom-0 z-40 flex w-6 cursor-ew-resize touch-manipulation items-center justify-center'
+                  onPointerDown={(e) => handleResizeStart(e, 'end')}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className='h-8 w-1.5 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                </div>
+              )}
+
+              {/* Selection Overlay Click Handler */}
+              {isSelected && !resizeState && (
+                <div
+                  className='absolute inset-0 z-30'
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={handleSelectionClick}
+                />
+              )}
 
               <div className='relative space-y-0.5 px-1 sm:space-y-1 sm:px-0'>
                 {/* Sort events by their assigned level */}

@@ -88,63 +88,93 @@ export default function DayView({
   const PIXELS_PER_MINUTE = 1;
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [dragStart, setDragStart] = useState<{
+  const [selection, setSelection] = useState<{
     day: Date;
-    minute: number;
+    startMin: number;
+    endMin: number;
   } | null>(null);
-  const [currentDrag, setCurrentDrag] = useState<{
-    day: Date;
-    minute: number;
-  } | null>(null);
+  const [resizeState, setResizeState] = useState<'start' | 'end' | null>(null);
 
   const getMinuteFromY = (y: number) => {
     const raw = y / PIXELS_PER_MINUTE;
     return Math.round(raw / 15) * 15;
   };
 
-  const handleMouseDown = (e: React.MouseEvent, day: Date) => {
-    if (e.button !== 0) return;
+  const handleGridClick = (e: React.MouseEvent, day: Date) => {
+    if (resizeState || e.button !== 0) return;
 
     const minute = getMinuteFromY(e.nativeEvent.offsetY);
-    setDragStart({ day, minute });
-    setCurrentDrag({ day, minute });
+    setSelection({
+      day,
+      startMin: minute,
+      endMin: Math.min(minute + 60, 1440),
+    });
   };
 
-  const handleMouseMove = (e: React.MouseEvent, day: Date) => {
-    if (dragStart) {
-      if (isSameDay(day, dragStart.day)) {
-        const minute = getMinuteFromY(e.nativeEvent.offsetY);
-        setCurrentDrag({ day, minute });
-      }
-    }
+  const handleResizeStart = (e: React.PointerEvent, type: 'start' | 'end') => {
+    e.stopPropagation();
+    setResizeState(type);
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handleMouseUp = () => {
-    if (dragStart && currentDrag) {
-      if (isSameDay(dragStart.day, currentDrag.day)) {
-        let startMin = Math.min(dragStart.minute, currentDrag.minute);
-        let endMin = Math.max(dragStart.minute, currentDrag.minute);
+  const handleResizeMove = (e: React.PointerEvent) => {
+    if (!resizeState || !selection) return;
 
-        startMin = Math.floor(startMin / 15) * 15;
-        endMin = Math.ceil(endMin / 15) * 15;
-        if (endMin <= startMin) endMin = startMin + 30;
+    const containerRec = containerRef.current?.getBoundingClientRect();
+    if (!containerRec) return;
 
-        const baseDate = startOfDay(dragStart.day);
-        const startDate = addMinutes(baseDate, startMin);
-        const endDate = addMinutes(baseDate, endMin);
+    const currentY =
+      e.clientY - containerRec.top + containerRef.current!.scrollTop;
+    const newMinute = Math.min(Math.max(getMinuteFromY(currentY), 0), 1440);
 
-        onDateClick(startDate, endDate);
+    setSelection((prev) => {
+      if (!prev) return null;
+      let { startMin, endMin } = prev;
+
+      if (resizeState === 'start') {
+        startMin = newMinute;
+      } else {
+        endMin = newMinute;
       }
+
+      return { ...prev, startMin, endMin };
+    });
+  };
+
+  const handleResizeEnd = (e: React.PointerEvent) => {
+    setResizeState(null);
+    e.currentTarget.releasePointerCapture(e.pointerId);
+
+    setSelection((prev) => {
+      if (!prev) return null;
+      let { startMin, endMin } = prev;
+      if (startMin > endMin) {
+        const temp = startMin;
+        startMin = endMin;
+        endMin = temp;
+      }
+      if (endMin - startMin < 15) {
+        endMin = startMin + 15;
+      }
+      return { ...prev, startMin, endMin };
+    });
+  };
+
+  const handleSelectionClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (selection) {
+      const startBase = startOfDay(selection.day);
+      const startDate = addMinutes(startBase, selection.startMin);
+      const endDate = addMinutes(startBase, selection.endMin);
+      onDateClick(startDate, endDate);
+      setSelection(null);
     }
-    setDragStart(null);
-    setCurrentDrag(null);
   };
 
   return (
     <div
       className='flex flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950'
-      onMouseUp={handleMouseUp}
-      onMouseLeave={() => setDragStart(null)}
+      onMouseLeave={() => {}}
     >
       {/* Header */}
       <div className='flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
@@ -257,25 +287,14 @@ export default function DayView({
               // 3. Compute layout
               const positionedEvents = packEvents(layoutEvents);
 
-              // Drag selection visual
-              const isDragDay = dragStart && isSameDay(dragStart.day, day);
-              let selectionStyle = {};
-              if (isDragDay && currentDrag) {
-                const s = Math.min(dragStart.minute, currentDrag.minute);
-                const e = Math.max(dragStart.minute, currentDrag.minute);
-                selectionStyle = {
-                  top: `${s * PIXELS_PER_MINUTE}px`,
-                  height: `${(e - s) * PIXELS_PER_MINUTE}px`,
-                  display: 'block',
-                };
-              }
+              // Selection Layout
+              const isSelectedDay = selection && isSameDay(selection.day, day);
 
               return (
                 <div
                   key={day.toString()}
-                  className='relative cursor-crosshair bg-white dark:bg-zinc-950/50'
-                  onMouseDown={(e) => handleMouseDown(e, day)}
-                  onMouseMove={(e) => handleMouseMove(e, day)}
+                  className='relative bg-white dark:bg-zinc-950/50'
+                  onClick={(e) => handleGridClick(e, day)}
                 >
                   {hours.map((hour) => (
                     <div
@@ -289,11 +308,46 @@ export default function DayView({
                   ))}
 
                   {/* Selection Overlay */}
-                  {isDragDay && (
+                  {isSelectedDay && (
                     <div
-                      className='pointer-events-none absolute right-0 left-0 z-10 border-2 border-indigo-600 bg-indigo-500/20 dark:border-indigo-400'
-                      style={selectionStyle}
-                    />
+                      className='absolute right-2 left-1 z-30 rounded-md border-2 border-indigo-600 bg-indigo-500/20 select-none dark:border-indigo-400'
+                      style={{
+                        top: `${selection.startMin * PIXELS_PER_MINUTE}px`,
+                        height: `${Math.max(
+                          (selection.endMin - selection.startMin) *
+                            PIXELS_PER_MINUTE,
+                          1
+                        )}px`,
+                        display: 'block',
+                      }}
+                    >
+                      <div
+                        className='absolute inset-0 z-30 cursor-pointer'
+                        onClick={handleSelectionClick}
+                      />
+
+                      {/* Top Handle */}
+                      <div
+                        className='absolute -top-3 right-0 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                        onPointerDown={(e) => handleResizeStart(e, 'start')}
+                        onPointerMove={handleResizeMove}
+                        onPointerUp={handleResizeEnd}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                      </div>
+
+                      {/* Bottom Handle */}
+                      <div
+                        className='absolute right-0 -bottom-3 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                        onPointerDown={(e) => handleResizeStart(e, 'end')}
+                        onPointerMove={handleResizeMove}
+                        onPointerUp={handleResizeEnd}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                      </div>
+                    </div>
                   )}
 
                   {positionedEvents.map(
