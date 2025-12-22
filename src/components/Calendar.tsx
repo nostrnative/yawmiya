@@ -429,6 +429,11 @@ export default function Calendar() {
         {/* Mobile Header */}
         <div className='flex items-center justify-between px-4 py-3 sm:hidden'>
           <div className='flex items-center gap-3'>
+            <img
+              src='/icon.png'
+              alt='Logo'
+              className='h-8 w-8 rounded-xl shadow-sm'
+            />
             <h1 className='text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
               {format(currentDate, 'MMM yyyy')}
             </h1>
@@ -476,9 +481,16 @@ export default function Calendar() {
         {/* Desktop Header */}
         <div className='hidden items-center justify-between px-6 py-4 sm:flex'>
           <div className='flex items-center gap-4'>
-            <h1 className='text-2xl font-semibold text-zinc-800 dark:text-zinc-100'>
-              {format(currentDate, 'MMMM yyyy')}
-            </h1>
+            <div className='flex items-center gap-3'>
+              <img
+                src='/icon.png'
+                alt='Logo'
+                className='h-10 w-10 rounded-xl shadow-sm'
+              />
+              <h1 className='text-2xl font-semibold text-zinc-800 dark:text-zinc-100'>
+                {format(currentDate, 'MMMM yyyy')}
+              </h1>
+            </div>
             <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
               <button
                 onClick={() => setCurrentDate(subMonths(currentDate, 1))}
