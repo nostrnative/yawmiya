@@ -185,7 +185,7 @@ export default function WeekView({
                   {/* Selection Overlay */}
                   {isDragDay && (
                     <div
-                      className='pointer-events-none absolute right-0 left-0 z-10 bg-indigo-500/20'
+                      className='pointer-events-none absolute right-0 left-0 z-10 border-2 border-indigo-600 bg-indigo-500/20 dark:border-indigo-400'
                       style={selectionStyle}
                     />
                   )}
