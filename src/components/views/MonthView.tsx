@@ -305,6 +305,7 @@ export default function MonthView({
                 </span>
                 {dayEvents.length > 2 && (
                   <button
+                    onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -378,6 +379,7 @@ export default function MonthView({
                     return (
                       <div
                         key={event.id}
+                        onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
                           onEventClick(event);

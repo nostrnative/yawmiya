@@ -22,7 +22,6 @@ export const useAppStore = create<AppState>()(
         'wss://nos.lol',
         'wss://relay.primal.net',
         'wss://relay.0xchat.com',
-        'wss://nostr.chaima.info',
       ],
       notificationsEnabled: false,
       setCredentials: (nsec, pubkey) => set({ nsec, pubkey }),

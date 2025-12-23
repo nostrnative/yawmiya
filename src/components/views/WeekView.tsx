@@ -430,6 +430,7 @@ export default function WeekView({
                       return (
                         <div
                           key={event.id + day.toString()}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             onEventClick(event);
