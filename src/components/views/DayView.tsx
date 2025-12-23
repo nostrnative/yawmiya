@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   format,
   isToday,
@@ -82,6 +82,7 @@ export default function DayView({
   events,
   onEventClick,
   onDateClick,
+  onSelectionChange,
 }: ViewProps) {
   const days = [currentDate];
   const hours = Array.from({ length: 24 }, (_, i) => i);
@@ -94,6 +95,20 @@ export default function DayView({
     endMin: number;
   } | null>(null);
   const [resizeState, setResizeState] = useState<'start' | 'end' | null>(null);
+
+  // Sync selection to parent
+  useEffect(() => {
+    if (onSelectionChange) {
+      if (selection) {
+        const startBase = startOfDay(selection.day);
+        const startDate = addMinutes(startBase, selection.startMin);
+        const endDate = addMinutes(startBase, selection.endMin);
+        onSelectionChange({ start: startDate, end: endDate });
+      } else {
+        onSelectionChange(null);
+      }
+    }
+  }, [selection, onSelectionChange]);
 
   const getMinuteFromY = (y: number) => {
     const raw = y / PIXELS_PER_MINUTE;

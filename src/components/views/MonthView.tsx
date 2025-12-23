@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   format,
   startOfMonth,
@@ -99,6 +99,7 @@ export default function MonthView({
   onDateClick,
   onEventClick,
   onViewSwitch,
+  onSelectionChange,
 }: ViewProps) {
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(monthStart);
@@ -114,6 +115,23 @@ export default function MonthView({
   const [resizeState, setResizeState] = useState<
     'start' | 'end' | 'creating' | null
   >(null);
+
+  // Sync selection to parent
+  useEffect(() => {
+    if (onSelectionChange) {
+      if (selection) {
+        const start = isBefore(selection.start, selection.end)
+          ? selection.start
+          : selection.end;
+        const end = isAfter(selection.start, selection.end)
+          ? selection.start
+          : selection.end;
+        onSelectionChange({ start, end });
+      } else {
+        onSelectionChange(null);
+      }
+    }
+  }, [selection, onSelectionChange]);
 
   const handleCellPointerDown = (e: React.PointerEvent, day: Date) => {
     if (e.button !== 0) return;

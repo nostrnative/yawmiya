@@ -38,6 +38,7 @@ export interface ViewProps {
   onDateClick: (date: Date, endDate?: Date) => void;
   onEventClick: (event: ParsedEvent) => void;
   onViewSwitch?: (view: 'month' | 'week' | 'day', date?: Date) => void;
+  onSelectionChange?: (selection: { start: Date; end: Date } | null) => void;
 }
 
 export default function Calendar() {
@@ -45,12 +46,17 @@ export default function Calendar() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [events, setEvents] = useState<ParsedEvent[]>([]);
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');
+  const [currentSelection, setCurrentSelection] = useState<{
+    start: Date;
+    end: Date;
+  } | null>(null);
 
   const handleViewSwitch = (newView: 'month' | 'week' | 'day', date?: Date) => {
     setView(newView);
     if (date) {
       setCurrentDate(date);
     }
+    setCurrentSelection(null);
   };
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -403,7 +409,14 @@ export default function Calendar() {
             ))}
           </div>
           <button
-            onClick={() => handleOpenCreateModal(new Date())}
+            onClick={() =>
+              currentSelection
+                ? handleOpenCreateModal(
+                    currentSelection.start,
+                    currentSelection.end
+                  )
+                : handleOpenCreateModal(new Date())
+            }
             className='flex touch-manipulation items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm'
           >
             <Plus className='h-4 w-4' />
@@ -490,7 +503,14 @@ export default function Calendar() {
               <SettingsIcon className='h-5 w-5' />
             </button>
             <button
-              onClick={() => handleOpenCreateModal(new Date())}
+              onClick={() =>
+                currentSelection
+                  ? handleOpenCreateModal(
+                      currentSelection.start,
+                      currentSelection.end
+                    )
+                  : handleOpenCreateModal(new Date())
+              }
               className='flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 font-medium text-white shadow-sm transition hover:bg-indigo-700'
             >
               <Plus className='h-4 w-4' />
@@ -507,6 +527,7 @@ export default function Calendar() {
           onDateClick={handleOpenCreateModal}
           onEventClick={handleEditEvent}
           onViewSwitch={handleViewSwitch}
+          onSelectionChange={setCurrentSelection}
         />
       )}
       {view === 'week' && (
@@ -516,6 +537,7 @@ export default function Calendar() {
           onDateClick={handleOpenCreateModal}
           onEventClick={handleEditEvent}
           onViewSwitch={handleViewSwitch}
+          onSelectionChange={setCurrentSelection}
         />
       )}
       {view === 'day' && (
@@ -525,6 +547,7 @@ export default function Calendar() {
           onDateClick={handleOpenCreateModal}
           onEventClick={handleEditEvent}
           onViewSwitch={handleViewSwitch}
+          onSelectionChange={setCurrentSelection}
         />
       )}
 
