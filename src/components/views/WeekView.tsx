@@ -11,6 +11,8 @@ import {
   differenceInMinutes,
   endOfDay,
   isSameDay,
+  isBefore,
+  isAfter,
 } from 'date-fns';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -98,20 +100,24 @@ export default function WeekView({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [selection, setSelection] = useState<{
-    day: Date;
-    startMin: number;
-    endMin: number;
+    start: Date;
+    end: Date;
   } | null>(null);
-  const [resizeState, setResizeState] = useState<'start' | 'end' | null>(null);
+  const [dragState, setDragState] = useState<
+    'creating' | 'resizing-start' | 'resizing-end' | null
+  >(null);
 
   // Sync selection to parent
   useEffect(() => {
     if (onSelectionChange) {
       if (selection) {
-        const startBase = startOfDay(selection.day);
-        const startDate = addMinutes(startBase, selection.startMin);
-        const endDate = addMinutes(startBase, selection.endMin);
-        onSelectionChange({ start: startDate, end: endDate });
+        const start = isBefore(selection.start, selection.end)
+          ? selection.start
+          : selection.end;
+        const end = isAfter(selection.start, selection.end)
+          ? selection.start
+          : selection.end;
+        onSelectionChange({ start, end });
       } else {
         onSelectionChange(null);
       }
@@ -123,106 +129,109 @@ export default function WeekView({
     return Math.round(raw / 15) * 15;
   };
 
-  const handleGridClick = (e: React.MouseEvent, day: Date) => {
-    // Only trigger if not resizing and valid button
-    if (resizeState || e.button !== 0) return;
+  const getDateFromEvent = (e: React.PointerEvent | React.MouseEvent) => {
+    const containerRec = containerRef.current?.getBoundingClientRect();
+    if (!containerRec) return null;
 
-    const minute = getMinuteFromY(e.nativeEvent.offsetY);
-    // Default 1 hour duration
-    setSelection({
-      day,
-      startMin: minute,
-      endMin: Math.min(minute + 60, 1440),
-    });
+    const x = e.clientX - containerRec.left - 64;
+    const colWidth = (containerRec.width - 64) / 7;
+    const dayIndex = Math.max(0, Math.min(6, Math.floor(x / colWidth)));
+    const day = days[dayIndex];
+
+    const y =
+      e.clientY - containerRec.top + (containerRef.current?.scrollTop || 0);
+    const minute = Math.min(Math.max(getMinuteFromY(y), 0), 1439);
+
+    return addMinutes(startOfDay(day), minute);
   };
 
-  const handleResizeStart = (e: React.PointerEvent, type: 'start' | 'end') => {
-    e.stopPropagation();
-    setResizeState(type);
+  const handleGridPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const date = getDateFromEvent(e);
+    if (!date) return;
+
+    setSelection({ start: date, end: addMinutes(date, 60) });
+    setDragState('creating');
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handleResizeMove = (e: React.PointerEvent) => {
-    if (!resizeState || !selection) return;
+  const handleResizePointerDown = (
+    e: React.PointerEvent,
+    type: 'resizing-start' | 'resizing-end'
+  ) => {
+    e.stopPropagation();
+    setDragState(type);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
 
-    const containerRec = containerRef.current?.getBoundingClientRect();
-    if (!containerRec) return;
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!dragState || !selection) return;
 
-    // Calculate minute relative to container top (accounting for scroll is handled by offset usually,
-    // but here we need clientY relative to the scrollable container's visual top)
-    // Actually, simple offsetY on the container works if we were capturing on container.
-    // Since we captured on the handle, we need global logic or relative calc.
-    // Simplest: use containerRef to map clientY to relative Y.
-
-    // Y position inside the scrolling container content:
-    // clientY - rect.top + scrollTop
-    const currentY =
-      e.clientY - containerRec.top + containerRef.current!.scrollTop;
-    const newMinute = Math.min(Math.max(getMinuteFromY(currentY), 0), 1440);
+    const newDate = getDateFromEvent(e);
+    if (!newDate) return;
 
     setSelection((prev) => {
       if (!prev) return null;
-      let { startMin, endMin } = prev;
-
-      if (resizeState === 'start') {
-        startMin = newMinute;
+      if (dragState === 'creating' || dragState === 'resizing-end') {
+        return { ...prev, end: newDate };
       } else {
-        endMin = newMinute;
+        return { ...prev, start: newDate };
       }
-
-      return {
-        ...prev,
-        startMin,
-        endMin,
-      };
     });
   };
 
-  const handleResizeEnd = (e: React.PointerEvent) => {
-    setResizeState(null);
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (!dragState) return;
+    setDragState(null);
     e.currentTarget.releasePointerCapture(e.pointerId);
 
-    // Normalize selection if inverted
+    // Normalize selection
     setSelection((prev) => {
       if (!prev) return null;
-      let { startMin, endMin } = prev;
-      if (startMin > endMin) {
-        const temp = startMin;
-        startMin = endMin;
-        endMin = temp;
+      let { start, end } = prev;
+      if (isBefore(end, start)) {
+        [start, end] = [end, start];
       }
-      // Ensure minimum duration (e.g. 15 mins)
-      if (endMin - startMin < 15) {
-        endMin = startMin + 15;
+      if (differenceInMinutes(end, start) < 15) {
+        end = addMinutes(start, 15);
       }
-      return { ...prev, startMin, endMin };
+      return { start, end };
     });
   };
 
   const handleSelectionClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (selection) {
-      const startBase = startOfDay(selection.day);
-      const startDate = addMinutes(startBase, selection.startMin);
-      const endDate = addMinutes(startBase, selection.endMin);
-      onDateClick(startDate, endDate);
+      const start = isBefore(selection.start, selection.end)
+        ? selection.start
+        : selection.end;
+      const end = isAfter(selection.start, selection.end)
+        ? selection.start
+        : selection.end;
+      onDateClick(start, end);
       setSelection(null);
     }
   };
 
+  const renderSelection = selection
+    ? {
+        start: isBefore(selection.start, selection.end)
+          ? selection.start
+          : selection.end,
+        end: isBefore(selection.start, selection.end)
+          ? selection.end
+          : selection.start,
+      }
+    : null;
+
   return (
     <div
       className='flex flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950'
-      onMouseLeave={() => {
-        // Optional: clear selection or stop dragging?
-        // Better to keep selection persistent as requested.
-      }}
+      onMouseLeave={() => {}}
     >
       {/* Header */}
       <div className='flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
-        {/* Time label spacer */}
         <div className='w-16 flex-shrink-0 border-r border-zinc-200 dark:border-zinc-800' />
-
         <div className='grid flex-1 grid-cols-7'>
           {days.map((day) => (
             <div key={day.toString()} className='py-3 text-center sm:py-2'>
@@ -254,7 +263,6 @@ export default function WeekView({
       {/* Scrollable Time Grid */}
       <div className='flex flex-1 overflow-y-auto' ref={containerRef}>
         <div className='relative flex min-h-[1440px] w-full'>
-          {/* Time Labels */}
           <div className='w-16 flex-shrink-0 border-r border-zinc-200 bg-zinc-50/30 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30'>
             {hours.map((hour) => (
               <div
@@ -272,48 +280,42 @@ export default function WeekView({
           </div>
 
           {/* Grid Content */}
-          <div className='grid flex-1 grid-cols-7 divide-x divide-zinc-200 dark:divide-zinc-800'>
+          <div
+            className='grid flex-1 grid-cols-7 divide-x divide-zinc-200 dark:divide-zinc-800'
+            onPointerDown={handleGridPointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+          >
             {days.map((day) => {
               const dayStart = startOfDay(day);
               const dayEnd = endOfDay(day);
 
-              // 1. Filter and prepare events for this day
               const dayEventsRaw = events.filter((e) => {
                 if (e.isAllDay) return false;
                 const start = new Date(e.start * 1000);
                 let end = e.end
                   ? new Date(e.end * 1000)
                   : addMinutes(start, 60);
-
-                // Ensure minimal duration for overlap check
                 if (start.getTime() === end.getTime()) {
                   end = addMinutes(start, 15);
                 }
-
-                // Check overlap: Start < DayEnd && End > DayStart
                 return start < dayEnd && end > dayStart;
               });
 
-              // 2. Clamp events to day boundaries and prepare for layout
               const layoutEvents: DayEventLayout[] = dayEventsRaw.map((e) => {
                 const actualStart = new Date(e.start * 1000);
                 let actualEnd = e.end
                   ? new Date(e.end * 1000)
                   : addMinutes(actualStart, 60);
-
-                // Ensure minimal duration for visualization
                 if (actualEnd.getTime() <= actualStart.getTime()) {
                   actualEnd = addMinutes(actualStart, 15);
                 }
-
                 const visualStart =
                   actualStart < dayStart ? dayStart : actualStart;
                 const visualEnd = actualEnd > dayEnd ? dayEnd : actualEnd;
-
                 const startMin = differenceInMinutes(visualStart, dayStart);
                 let duration = differenceInMinutes(visualEnd, visualStart);
-                if (duration < 15) duration = 15; // Min height for visibility
-
+                if (duration < 15) duration = 15;
                 return {
                   event: e,
                   visualStart,
@@ -326,17 +328,30 @@ export default function WeekView({
                 };
               });
 
-              // 3. Compute layout
               const positionedEvents = packEvents(layoutEvents);
 
-              // Selection Layout
-              const isSelectedDay = selection && isSameDay(selection.day, day);
+              const isOverlapping =
+                renderSelection &&
+                renderSelection.start < dayEnd &&
+                renderSelection.end > dayStart;
+
+              let visualStartMin = 0;
+              let visualEndMin = 0;
+              if (isOverlapping && renderSelection) {
+                const visualStart =
+                  renderSelection.start < dayStart
+                    ? dayStart
+                    : renderSelection.start;
+                const visualEnd =
+                  renderSelection.end > dayEnd ? dayEnd : renderSelection.end;
+                visualStartMin = differenceInMinutes(visualStart, dayStart);
+                visualEndMin = differenceInMinutes(visualEnd, dayStart);
+              }
 
               return (
                 <div
                   key={day.toString()}
                   className='relative bg-white dark:bg-zinc-950/50'
-                  onClick={(e) => handleGridClick(e, day)}
                 >
                   {/* Hour lines */}
                   {hours.map((hour) => (
@@ -351,45 +366,54 @@ export default function WeekView({
                   ))}
 
                   {/* Selection Overlay */}
-                  {isSelectedDay && (
+                  {isOverlapping && renderSelection && (
                     <div
                       className='absolute right-2 left-1 z-30 rounded-md border-2 border-indigo-600 bg-indigo-500/20 select-none dark:border-indigo-400'
                       style={{
-                        top: `${selection.startMin * PIXELS_PER_MINUTE}px`,
+                        top: `${visualStartMin * PIXELS_PER_MINUTE}px`,
                         height: `${Math.max(
-                          (selection.endMin - selection.startMin) *
-                            PIXELS_PER_MINUTE,
+                          (visualEndMin - visualStartMin) * PIXELS_PER_MINUTE,
                           1
                         )}px`,
                         display: 'block',
                       }}
                     >
+                      {/* Overlay Click Handler */}
                       <div
                         className='absolute inset-0 z-30 cursor-pointer'
+                        onPointerDown={(e) => e.stopPropagation()}
                         onClick={handleSelectionClick}
                       />
 
                       {/* Top Handle */}
-                      <div
-                        className='absolute -top-3 right-0 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
-                        onPointerDown={(e) => handleResizeStart(e, 'start')}
-                        onPointerMove={handleResizeMove}
-                        onPointerUp={handleResizeEnd}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
-                      </div>
+                      {isSameDay(renderSelection.start, day) && (
+                        <div
+                          className='absolute -top-3 right-0 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                          onPointerDown={(e) =>
+                            handleResizePointerDown(e, 'resizing-start')
+                          }
+                          onPointerMove={handlePointerMove}
+                          onPointerUp={handlePointerUp}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                        </div>
+                      )}
 
                       {/* Bottom Handle */}
-                      <div
-                        className='absolute right-0 -bottom-3 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
-                        onPointerDown={(e) => handleResizeStart(e, 'end')}
-                        onPointerMove={handleResizeMove}
-                        onPointerUp={handleResizeEnd}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
-                      </div>
+                      {isSameDay(renderSelection.end, day) && (
+                        <div
+                          className='absolute right-0 -bottom-3 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                          onPointerDown={(e) =>
+                            handleResizePointerDown(e, 'resizing-end')
+                          }
+                          onPointerMove={handlePointerMove}
+                          onPointerUp={handlePointerUp}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -405,7 +429,7 @@ export default function WeekView({
 
                       return (
                         <div
-                          key={event.id + day.toString()} // key must be unique per day occurrence
+                          key={event.id + day.toString()}
                           onClick={(e) => {
                             e.stopPropagation();
                             onEventClick(event);
