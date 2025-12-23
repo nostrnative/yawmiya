@@ -104,7 +104,7 @@ export default function Settings() {
       if (permission) {
         sendNotification({
           title: 'Notifications Enabled',
-          body: 'You will be notified of upcoming events.',
+          body: 'You will be notified of important updates.',
         });
       }
     } catch (e) {
@@ -156,7 +156,7 @@ export default function Settings() {
                 ) : (
                   <BellOff className='text-zinc-400' />
                 )}
-                <span>Enable Desktop Notifications</span>
+                <span>Enable Notifications</span>
               </div>
               <button
                 onClick={() => {
