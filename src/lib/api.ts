@@ -10,6 +10,13 @@ export interface CalendarEventRequest {
   reminder_minutes?: number;
   is_all_day: boolean;
   old_event_id?: string;
+  calendar_id?: string;
+}
+
+export interface CalendarRequest {
+  name: string;
+  description?: string;
+  identifier: string;
 }
 
 export interface NostrEvent {
@@ -72,6 +79,18 @@ export const nostrApi = {
     return await invoke('publish_calendar_event', { nsec, relays, eventData });
   },
 
+  publishBatchEvents: async (
+    nsec: string,
+    relays: string[],
+    events: CalendarEventRequest[]
+  ): Promise<string[]> => {
+    return await invoke('publish_batch_calendar_events', {
+      nsec,
+      relays,
+      events,
+    });
+  },
+
   deleteEvent: async (
     nsec: string,
     relays: string[],
@@ -123,5 +142,28 @@ export const nostrApi = {
     enabled: boolean;
   }): Promise<void> => {
     return await invoke('update_reminder_settings', { settings });
+  },
+
+  fetchCalendars: async (
+    pubkey: string,
+    relays: string[]
+  ): Promise<NostrEvent[]> => {
+    return await invoke('fetch_calendars', { pubkey, relays });
+  },
+
+  publishCalendar: async (
+    nsec: string,
+    relays: string[],
+    calendar: CalendarRequest
+  ): Promise<string> => {
+    return await invoke('publish_calendar', { nsec, relays, calendar });
+  },
+
+  deleteCalendar: async (
+    nsec: string,
+    relays: string[],
+    identifier: string
+  ): Promise<string> => {
+    return await invoke('delete_calendar', { nsec, relays, identifier });
   },
 };

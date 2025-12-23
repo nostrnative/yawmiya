@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
-import { nostrApi, Contact, UserProfile } from '@/lib/api';
+import { nostrApi, UserProfile } from '@/lib/api';
+import { useCalendars } from '@/hooks/useCalendars';
 import {
   Trash2,
   Plus,
@@ -9,6 +11,7 @@ import {
   RefreshCw,
   User,
   ExternalLink,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 
 export default function Settings() {
@@ -23,15 +26,44 @@ export default function Settings() {
     setNotificationsEnabled,
     reminderInterval,
     setReminderInterval,
+    selectedCalendarId,
+    setSelectedCalendarId,
   } = useAppStore();
+  const { calendars, createCalendar, deleteCalendar } = useCalendars();
   const [inputNsec, setInputNsec] = useState(nsec || '');
   const [newRelay, setNewRelay] = useState('');
+  const [newCalName, setNewCalName] = useState('');
+  const [newCalDesc, setNewCalDesc] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const queryClient = useQueryClient();
 
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
-  const [contactsLoading, setContactsLoading] = useState(false);
+  // React Query for Contacts
+  const contactsQuery = useQuery({
+    queryKey: ['contacts', pubkey],
+    queryFn: () => (pubkey ? nostrApi.fetchContactList(pubkey, relays) : []),
+    enabled: !!pubkey && !!nsec,
+  });
+
+  const contacts = contactsQuery.data || [];
+
+  // React Query for Profiles
+  const profilesQuery = useQuery({
+    queryKey: ['profiles', contacts.map((c) => c.pubkey)],
+    queryFn: async () => {
+      const pks = contacts.map((c) => c.pubkey);
+      if (pks.length === 0) return {};
+      const fetchedProfiles = await nostrApi.fetchProfiles(pks, relays);
+      const profileMap: Record<string, UserProfile> = {};
+      fetchedProfiles.forEach((p) => {
+        profileMap[p.pubkey] = p;
+      });
+      return profileMap;
+    },
+    enabled: contacts.length > 0,
+  });
+
+  const profiles = profilesQuery.data || {};
 
   useEffect(() => {
     // Sync reminder settings with backend whenever they change
@@ -43,34 +75,13 @@ export default function Settings() {
     });
   }, [pubkey, relays, reminderInterval, notificationsEnabled]);
 
-  useEffect(() => {
-    if (nsec && pubkey && relays.length > 0) {
-      setContactsLoading(true);
-      nostrApi
-        .fetchContactList(pubkey, relays)
-        .then((fetchedContacts) => {
-          setContacts(fetchedContacts);
-          const pks = fetchedContacts.map((c) => c.pubkey);
-          if (pks.length > 0) {
-            nostrApi.fetchProfiles(pks, relays).then((fetchedProfiles) => {
-              const profileMap: Record<string, UserProfile> = {};
-              fetchedProfiles.forEach((p) => {
-                profileMap[p.pubkey] = p;
-              });
-              setProfiles(profileMap);
-            });
-          }
-        })
-        .finally(() => setContactsLoading(false));
-    }
-  }, [nsec, pubkey, relays]);
-
   const verifyAndConnect = async (keyToVerify: string) => {
     setLoading(true);
     setError('');
     try {
       const pubkey = await nostrApi.verifyNsec(keyToVerify.trim());
       setCredentials(keyToVerify.trim(), pubkey);
+      queryClient.invalidateQueries();
     } catch (e: any) {
       setError(e.toString());
     } finally {
@@ -101,9 +112,34 @@ export default function Settings() {
     setRelays(relays.filter((r) => r !== relay));
   };
 
+  const handleCreateCalendar = async () => {
+    if (!newCalName.trim()) return;
+    try {
+      await createCalendar({
+        name: newCalName,
+        description: newCalDesc,
+        identifier: crypto.randomUUID(),
+      });
+      setNewCalName('');
+      setNewCalDesc('');
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleDeleteCalendar = async (identifier: string) => {
+    if (!confirm('Delete this calendar?')) return;
+    try {
+      await deleteCalendar(identifier);
+      if (selectedCalendarId === identifier) {
+        setSelectedCalendarId(null);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const requestNotificationPermission = async () => {
-    // Logic handled by the permission request upon first notification or explicitly here
-    // Tauri v2 permission request
     try {
       const { isPermissionGranted, requestPermission, sendNotification } =
         await import('@tauri-apps/plugin-notification');
@@ -121,8 +157,7 @@ export default function Settings() {
       }
     } catch (e) {
       console.error('Notification permission error', e);
-      // Fallback or error handling
-      setNotificationsEnabled(!notificationsEnabled); // Just toggle state if plugin fails in dev
+      setNotificationsEnabled(!notificationsEnabled);
     }
   };
 
@@ -143,7 +178,7 @@ export default function Settings() {
             <div className='flex flex-col rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
               <p className='text-sm text-zinc-500'>Public Key:</p>
               <code className='truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                {useAppStore.getState().pubkey}
+                {pubkey}
               </code>
             </div>
             <div className='flex items-end justify-end'>
@@ -248,12 +283,101 @@ export default function Settings() {
             </ul>
           </section>
 
+          {/* Calendars Section */}
+          <section className='space-y-4'>
+            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
+              Manage Calendars (NIP-52)
+            </h3>
+            <div className='space-y-3'>
+              <div className='flex flex-col gap-2'>
+                <input
+                  type='text'
+                  className='rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
+                  placeholder='Calendar Name'
+                  value={newCalName}
+                  onChange={(e) => setNewCalName(e.target.value)}
+                />
+                <div className='flex gap-2'>
+                  <input
+                    type='text'
+                    className='flex-1 rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
+                    placeholder='Description (optional)'
+                    value={newCalDesc}
+                    onChange={(e) => setNewCalDesc(e.target.value)}
+                    onKeyDown={(e) =>
+                      e.key === 'Enter' && newCalName && handleCreateCalendar()
+                    }
+                  />
+                  <button
+                    onClick={handleCreateCalendar}
+                    disabled={!newCalName.trim()}
+                    className='rounded-md bg-zinc-900 p-2 text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200'
+                  >
+                    <Plus size={20} />
+                  </button>
+                </div>
+              </div>
+
+              <ul className='space-y-2'>
+                <li
+                  className={`flex items-center justify-between rounded-md p-3 ${
+                    selectedCalendarId === null
+                      ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'
+                      : 'bg-zinc-50 dark:bg-zinc-900'
+                  }`}
+                  onClick={() => setSelectedCalendarId(null)}
+                >
+                  <div className='flex cursor-pointer items-center gap-2'>
+                    <CalendarIcon size={16} />
+                    <span className='text-sm font-medium'>
+                      All Events (Default)
+                    </span>
+                  </div>
+                </li>
+                {calendars.map((cal) => (
+                  <li
+                    key={cal.identifier}
+                    className={`group flex cursor-pointer items-center justify-between rounded-md p-3 ${
+                      selectedCalendarId === cal.identifier
+                        ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'
+                        : 'bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800'
+                    }`}
+                    onClick={() => setSelectedCalendarId(cal.identifier)}
+                  >
+                    <div className='min-w-0 flex-1'>
+                      <div className='flex items-center gap-2'>
+                        <div className='h-2 w-2 rounded-full bg-indigo-500' />
+                        <span className='truncate text-sm font-medium'>
+                          {cal.name}
+                        </span>
+                      </div>
+                      {cal.description && (
+                        <p className='mt-0.5 truncate text-xs text-zinc-500'>
+                          {cal.description}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteCalendar(cal.identifier);
+                      }}
+                      className='text-zinc-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500'
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
           {/* Contacts Section */}
           <section className='space-y-4'>
             <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
               Contacts
             </h3>
-            {contactsLoading && contacts.length === 0 ? (
+            {contactsQuery.isLoading && contacts.length === 0 ? (
               <p className='py-4 text-center text-sm text-zinc-500'>
                 Loading contacts...
               </p>

@@ -45,6 +45,9 @@ pub fn run() {
             commands::nostr::update_contact_list,
             commands::nostr::fetch_profiles,
             commands::nostr::send_direct_message,
+            commands::nostr::fetch_calendars,
+            commands::nostr::publish_calendar,
+            commands::nostr::delete_calendar,
             update_reminder_settings
         ])
         .run(tauri::generate_context!())

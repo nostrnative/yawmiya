@@ -12,6 +12,15 @@ export interface ParsedEvent {
   reminderMinutes?: number;
   createdAt: number;
   kind: number;
+  calendarIds: string[];
+}
+
+export interface ParsedCalendar {
+  id: string;
+  name: string;
+  description: string;
+  identifier: string;
+  eventCoordinates: string[];
 }
 
 export function parseNostrEvent(event: NostrEvent): ParsedEvent {
@@ -21,6 +30,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   let location = '';
   let identifier = '';
   let reminderMinutes: number | undefined;
+  const calendarIds: string[] = [];
 
   for (const tag of event.tags) {
     const [tagName, value] = tag;
@@ -30,6 +40,12 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     if (tagName === 'location') location = value;
     if (tagName === 'd') identifier = value;
     if (tagName === 'reminder') reminderMinutes = parseInt(value);
+    if (tagName === 'a' && value.startsWith('31924:')) {
+      const parts = value.split(':');
+      if (parts.length >= 3) {
+        calendarIds.push(parts[2]);
+      }
+    }
   }
 
   return {
@@ -46,10 +62,34 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     reminderMinutes,
     createdAt: event.created_at,
     kind: event.kind,
+    calendarIds,
   };
 }
 
 function isMidnight(timestamp: number): boolean {
   const date = new Date(timestamp * 1000);
   return date.getHours() === 0 && date.getMinutes() === 0;
+}
+
+export function parseCalendar(event: NostrEvent): ParsedCalendar {
+  let name = '';
+  let description = '';
+  let identifier = '';
+  const eventCoordinates: string[] = [];
+
+  for (const tag of event.tags) {
+    const [tagName, value] = tag;
+    if (tagName === 'name') name = value;
+    if (tagName === 'description') description = value;
+    if (tagName === 'd') identifier = value;
+    if (tagName === 'a') eventCoordinates.push(value);
+  }
+
+  return {
+    id: event.id,
+    name: name || identifier,
+    description: description || event.content,
+    identifier,
+    eventCoordinates,
+  };
 }

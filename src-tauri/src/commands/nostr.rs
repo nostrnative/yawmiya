@@ -13,6 +13,14 @@ pub struct CalendarEventRequest {
     pub identifier: String, // d-tag
     pub reminder_minutes: Option<i64>,
     pub old_event_id: Option<String>,
+    pub calendar_id: Option<String>,
+}
+
+#[derive(serde::Deserialize, Debug)]
+pub struct CalendarRequest {
+    pub name: String,
+    pub description: Option<String>,
+    pub identifier: String, // d-tag
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -294,23 +302,14 @@ pub async fn publish_batch_calendar_events(
     let mut event_ids = Vec::new();
 
     for event_data in events {
-        // If it's an update and type might have changed, we handle deletion
-        // but only if old_event_id is provided and kind shift is possible.
-        // Actually, NIP-52 says d-tag is the identifier.
-        // If we change Kind, the legacy event at the old Kind still exists.
         if let Some(old_id) = &event_data.old_event_id {
             if let Ok(oid) = EventId::from_hex(old_id) {
-                // Determine kind for old_id check? We don't know the old kind here easily
-                // without fetching or passing it.
-                // However, we can just issue a deletion for it anyway to be safe
-                // if we suspect a type migration.
                 let deletion_req = EventDeletionRequest::new().ids([oid]);
                 let del_builder = EventBuilder::delete(deletion_req);
                 let _ = client.send_event_builder(del_builder).await;
             }
         }
 
-        // Choose Kind based on is_all_day
         let kind = if event_data.is_all_day {
             Kind::from(31922)
         } else {
@@ -321,7 +320,7 @@ pub async fn publish_batch_calendar_events(
             Tag::identifier(&event_data.identifier),
             Tag::custom(
                 TagKind::Custom(Cow::Borrowed("title")),
-                vec![event_data.title],
+                vec![event_data.title.clone()],
             ),
             Tag::custom(
                 TagKind::Custom(Cow::Borrowed("start")),
@@ -336,10 +335,10 @@ pub async fn publish_batch_calendar_events(
             ));
         }
 
-        if let Some(loc) = event_data.location {
+        if let Some(loc) = &event_data.location {
             tags.push(Tag::custom(
                 TagKind::Custom(Cow::Borrowed("location")),
-                vec![loc],
+                vec![loc.clone()],
             ));
         }
 
@@ -352,13 +351,23 @@ pub async fn publish_batch_calendar_events(
             }
         }
 
-        let content = event_data.description.unwrap_or_default();
+        let content = event_data.description.clone().unwrap_or_default();
+        let mut event_builder = EventBuilder::new(kind, content).tags(tags);
 
-        let event_builder = EventBuilder::new(kind, content).tags(tags);
+        if let Some(cal_id) = &event_data.calendar_id {
+            if !cal_id.is_empty() {
+                let author = keys.public_key().to_hex();
+                let coordinate = format!("31924:{author}:{cal_id}");
+                event_builder = event_builder.tag(Tag::custom(
+                    TagKind::Custom(Cow::Borrowed("a")),
+                    vec![coordinate],
+                ));
+            }
+        }
 
         match client.send_event_builder(event_builder).await {
             Ok(id) => event_ids.push(id.to_hex()),
-            Err(e) => return Err(format!("Failed to publish event: {}", e)),
+            Err(e) => return Err(format!("Failed to publish event: {e}")),
         }
     }
 
@@ -382,7 +391,6 @@ pub async fn publish_calendar_event(
         }
     }
 
-    // Choose Kind based on is_all_day
     let kind = if event_data.is_all_day {
         Kind::from(31922)
     } else {
@@ -425,8 +433,18 @@ pub async fn publish_calendar_event(
     }
 
     let content = event_data.description.unwrap_or_default();
+    let mut event_builder = EventBuilder::new(kind, content).tags(tags);
 
-    let event_builder = EventBuilder::new(kind, content).tags(tags);
+    if let Some(cal_id) = event_data.calendar_id {
+        if !cal_id.is_empty() {
+            let author = keys.public_key().to_hex();
+            let coordinate = format!("31924:{author}:{cal_id}");
+            event_builder = event_builder.tag(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("a")),
+                vec![coordinate],
+            ));
+        }
+    }
 
     let event_id = client
         .send_event_builder(event_builder)
@@ -447,9 +465,101 @@ pub async fn delete_calendar_event(
 
     let event_id_obj = EventId::from_hex(&event_id).map_err(|e| e.to_string())?;
 
-    // Deleting a specific event ID
     let request = EventDeletionRequest::new().ids([event_id_obj]);
     let event_builder = EventBuilder::delete(request);
+
+    let deletion_id = client
+        .send_event_builder(event_builder)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(deletion_id.to_hex())
+}
+
+#[tauri::command]
+pub async fn fetch_calendars(
+    pubkey: String,
+    relays: Vec<String>,
+) -> Result<Vec<EventResponse>, String> {
+    let public_key = parse_public_key(&pubkey)?;
+    let ephemeral_keys = Keys::generate();
+    let client = get_client(&ephemeral_keys, &relays).await?;
+
+    let filter = Filter::new()
+        .authors(vec![public_key])
+        .kind(Kind::from(31924));
+
+    let events = client
+        .fetch_events(filter, Duration::from_secs(10))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let response = events
+        .into_iter()
+        .map(|e| EventResponse {
+            id: e.id.to_hex(),
+            pubkey: e.pubkey.to_hex(),
+            created_at: e.created_at.as_secs() as i64,
+            kind: e.kind.as_u16(),
+            tags: e.tags.iter().map(|t| t.clone().to_vec()).collect(),
+            content: e.content.to_string(),
+        })
+        .collect();
+
+    Ok(response)
+}
+
+#[tauri::command]
+pub async fn publish_calendar(
+    nsec: String,
+    relays: Vec<String>,
+    calendar: CalendarRequest,
+) -> Result<String, String> {
+    let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
+    let client = get_client(&keys, &relays).await?;
+
+    let tags = vec![
+        Tag::identifier(&calendar.identifier),
+        Tag::custom(TagKind::Custom(Cow::Borrowed("name")), vec![calendar.name]),
+        Tag::custom(
+            TagKind::Custom(Cow::Borrowed("description")),
+            vec![calendar.description.unwrap_or_default()],
+        ),
+    ];
+
+    let event_builder = EventBuilder::new(Kind::from(31924), "").tags(tags);
+
+    let event_id = client
+        .send_event_builder(event_builder)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(event_id.to_hex())
+}
+
+#[tauri::command]
+pub async fn delete_calendar(
+    nsec: String,
+    relays: Vec<String>,
+    identifier: String,
+) -> Result<String, String> {
+    let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
+    let client = get_client(&keys, &relays).await?;
+
+    let coordinate = format!("31924:{}:{identifier}", keys.public_key().to_hex());
+    let deletion_req = EventDeletionRequest::new().ids([EventId::from_hex(&coordinate)
+        .unwrap_or_else(|_| {
+            // Fallback or handle differently if it's a coordinate
+            // For individual events we use IDs, for addressable we should use identifiers too?
+            // Actually Kind 5 (Deletion) can take an 'a' tag.
+            EventId::all_zeros()
+        })]);
+
+    // Better way to delete addressable event:
+    let event_builder = EventBuilder::delete(deletion_req).tag(Tag::custom(
+        TagKind::Custom(Cow::Borrowed("a")),
+        vec![coordinate],
+    ));
 
     let deletion_id = client
         .send_event_builder(event_builder)
