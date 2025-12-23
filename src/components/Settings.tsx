@@ -21,6 +21,8 @@ export default function Settings() {
     logout,
     notificationsEnabled,
     setNotificationsEnabled,
+    reminderInterval,
+    setReminderInterval,
   } = useAppStore();
   const [inputNsec, setInputNsec] = useState(nsec || '');
   const [newRelay, setNewRelay] = useState('');
@@ -30,6 +32,16 @@ export default function Settings() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [contactsLoading, setContactsLoading] = useState(false);
+
+  useEffect(() => {
+    // Sync reminder settings with backend whenever they change
+    nostrApi.updateReminderSettings({
+      pubkey,
+      relays,
+      interval_minutes: reminderInterval,
+      enabled: notificationsEnabled,
+    });
+  }, [pubkey, relays, reminderInterval, notificationsEnabled]);
 
   useEffect(() => {
     if (nsec && pubkey && relays.length > 0) {
@@ -170,6 +182,30 @@ export default function Settings() {
                 />
               </button>
             </div>
+
+            {notificationsEnabled && (
+              <div className='flex items-center justify-between rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
+                <div className='flex flex-col'>
+                  <span className='text-sm font-medium'>Check Interval</span>
+                  <span className='text-xs text-zinc-500'>
+                    How often to check for reminders (minutes)
+                  </span>
+                </div>
+                <div className='flex items-center gap-2'>
+                  <input
+                    type='number'
+                    min='1'
+                    max='60'
+                    value={reminderInterval}
+                    onChange={(e) =>
+                      setReminderInterval(parseInt(e.target.value) || 1)
+                    }
+                    className='w-16 rounded-md border border-zinc-200 p-1 text-center dark:border-zinc-800 dark:bg-zinc-950'
+                  />
+                  <span className='text-sm text-zinc-500'>min</span>
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Relays Section */}

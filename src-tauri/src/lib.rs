@@ -1,12 +1,37 @@
 mod commands;
+mod reminders;
+
+use reminders::{ReminderManager, ReminderSettings};
+
+#[tauri::command]
+async fn update_reminder_settings(
+    settings: ReminderSettings,
+    manager: tauri::State<'_, ReminderManager>,
+) -> Result<(), String> {
+    manager.update_settings(settings).await;
+    Ok(())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let reminder_manager = ReminderManager::new();
+    let reminder_manager_clone = reminder_manager.clone();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .manage(reminder_manager)
+        .setup(|app| {
+            let handle = app.handle().clone();
+
+            tauri::async_runtime::spawn(async move {
+                reminder_manager_clone.run_loop(handle).await;
+            });
+
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::greet,
             commands::nostr::verify_nsec,
@@ -19,7 +44,8 @@ pub fn run() {
             commands::nostr::fetch_contact_list,
             commands::nostr::update_contact_list,
             commands::nostr::fetch_profiles,
-            commands::nostr::send_direct_message
+            commands::nostr::send_direct_message,
+            update_reminder_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

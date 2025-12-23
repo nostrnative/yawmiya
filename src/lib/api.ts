@@ -115,4 +115,13 @@ export const nostrApi = {
       relays,
     });
   },
+
+  updateReminderSettings: async (settings: {
+    pubkey: string | null;
+    relays: string[];
+    interval_minutes: number;
+    enabled: boolean;
+  }): Promise<void> => {
+    return await invoke('update_reminder_settings', { settings });
+  },
 };

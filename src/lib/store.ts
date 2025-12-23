@@ -6,9 +6,11 @@ interface AppState {
   pubkey: string | null;
   relays: string[];
   notificationsEnabled: boolean;
+  reminderInterval: number; // in minutes
   setCredentials: (nsec: string, pubkey: string) => void;
   setRelays: (relays: string[]) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
+  setReminderInterval: (interval: number) => void;
   logout: () => void;
 }
 
@@ -24,10 +26,12 @@ export const useAppStore = create<AppState>()(
         'wss://relay.0xchat.com',
       ],
       notificationsEnabled: false,
+      reminderInterval: 1,
       setCredentials: (nsec, pubkey) => set({ nsec, pubkey }),
       setRelays: (relays) => set({ relays }),
       setNotificationsEnabled: (enabled) =>
         set({ notificationsEnabled: enabled }),
+      setReminderInterval: (interval) => set({ reminderInterval: interval }),
       logout: () => set({ nsec: null, pubkey: null }),
     }),
     {
