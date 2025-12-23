@@ -52,9 +52,16 @@ export const nostrApi = {
 
   fetchEvents: async (
     pubkey: string,
-    relays: string[]
+    relays: string[],
+    rangeStart?: number,
+    rangeEnd?: number
   ): Promise<NostrEvent[]> => {
-    return await invoke('fetch_calendar_events', { pubkey, relays });
+    return await invoke('fetch_calendar_events', {
+      pubkey,
+      relays,
+      range_start: rangeStart,
+      range_end: rangeEnd,
+    });
   },
 
   publishEvent: async (

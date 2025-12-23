@@ -12,6 +12,12 @@ import {
   getHours,
   getMinutes,
   differenceInCalendarDays,
+  startOfMonth,
+  endOfMonth,
+  startOfWeek,
+  endOfWeek,
+  startOfDay,
+  endOfDay,
 } from 'date-fns';
 import {
   ChevronLeft,
@@ -110,7 +116,7 @@ export default function Calendar() {
     fetchEvents();
     const interval = setInterval(fetchEvents, 60000); // Poll every minute
     return () => clearInterval(interval);
-  }, [pubkey, relays]);
+  }, [pubkey, relays, currentDate, view]);
 
   // Notification Scheduler
   useEffect(() => {
@@ -152,7 +158,30 @@ export default function Calendar() {
   const fetchEvents = async () => {
     if (!pubkey) return;
     try {
-      const rawEvents = await nostrApi.fetchEvents(pubkey, relays);
+      let rangeStart: number | undefined;
+      let rangeEnd: number | undefined;
+
+      if (view === 'month') {
+        rangeStart = Math.floor(
+          startOfWeek(startOfMonth(currentDate)).getTime() / 1000
+        );
+        rangeEnd = Math.floor(
+          endOfWeek(endOfMonth(currentDate)).getTime() / 1000
+        );
+      } else if (view === 'week') {
+        rangeStart = Math.floor(startOfWeek(currentDate).getTime() / 1000);
+        rangeEnd = Math.floor(endOfWeek(currentDate).getTime() / 1000);
+      } else if (view === 'day') {
+        rangeStart = Math.floor(startOfDay(currentDate).getTime() / 1000);
+        rangeEnd = Math.floor(endOfDay(currentDate).getTime() / 1000);
+      }
+
+      const rawEvents = await nostrApi.fetchEvents(
+        pubkey,
+        relays,
+        rangeStart,
+        rangeEnd
+      );
       const parsed = rawEvents.map(parseNostrEvent);
       // Deduplicate: Keep only the latest event for each identifier
       const uniqueEventsMap = parsed.reduce(

@@ -211,6 +211,8 @@ pub async fn send_direct_message(
 pub async fn fetch_calendar_events(
     pubkey: String,
     relays: Vec<String>,
+    range_start: Option<i64>,
+    range_end: Option<i64>,
 ) -> Result<Vec<EventResponse>, String> {
     let public_key = parse_public_key(&pubkey)?;
     // Use ephemeral keys for reading
@@ -228,13 +230,52 @@ pub async fn fetch_calendar_events(
 
     let response = events
         .into_iter()
-        .map(|e| EventResponse {
-            id: e.id.to_hex(),
-            pubkey: e.pubkey.to_hex(),
-            created_at: e.created_at.as_secs() as i64,
-            kind: e.kind.as_u16(),
-            tags: e.tags.iter().map(|t| t.clone().to_vec()).collect(),
-            content: e.content.to_string(),
+        .filter_map(|e| {
+            let mut start_val: Option<i64> = None;
+            let mut end_val: Option<i64> = None;
+
+            for tag in e.tags.iter() {
+                let t = tag.clone().to_vec();
+                if t.len() >= 2 {
+                    if t[0] == "start" {
+                        start_val = t[1].parse::<i64>().ok();
+                    } else if t[0] == "end" {
+                        end_val = t[1].parse::<i64>().ok();
+                    }
+                }
+            }
+
+            // Fallback to created_at if no start tag, though NIP-52 requires start
+            let start = start_val.unwrap_or(e.created_at.as_secs() as i64);
+
+            let mut include = true;
+            if let Some(rs) = range_start {
+                if let Some(ee) = end_val {
+                    if ee < rs {
+                        include = false;
+                    }
+                } else if start < rs {
+                    include = false;
+                }
+            }
+            if let Some(re) = range_end {
+                if start > re {
+                    include = false;
+                }
+            }
+
+            if include {
+                Some(EventResponse {
+                    id: e.id.to_hex(),
+                    pubkey: e.pubkey.to_hex(),
+                    created_at: e.created_at.as_secs() as i64,
+                    kind: e.kind.as_u16(),
+                    tags: e.tags.iter().map(|t| t.clone().to_vec()).collect(),
+                    content: e.content.to_string(),
+                })
+            } else {
+                None
+            }
         })
         .collect();
 
