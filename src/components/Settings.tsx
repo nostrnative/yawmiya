@@ -128,13 +128,13 @@ export default function Settings() {
             <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
               Account
             </h3>
-            <div className='flex items-center justify-between rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
-              <div className='overflow-hidden'>
-                <p className='text-sm text-zinc-500'>Public Key</p>
-                <code className='truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                  {useAppStore.getState().pubkey}
-                </code>
-              </div>
+            <div className='flex flex-col rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
+              <p className='text-sm text-zinc-500'>Public Key:</p>
+              <code className='truncate text-xs text-zinc-800 dark:text-zinc-200'>
+                {useAppStore.getState().pubkey}
+              </code>
+            </div>
+            <div className='flex items-end justify-end'>
               <button
                 onClick={logout}
                 className='rounded-md bg-red-100 px-4 py-2 text-sm text-red-700 transition-colors hover:bg-red-200'
