@@ -169,7 +169,7 @@ pub async fn fetch_contact_list(
     } else {
         // If no contact list found (Kind 3), return empty list
         // NIP-02 says: "If a user has no contact list, it should be treated as an empty list."
-        Ok(Vec::new()) 
+        Ok(Vec::new())
     }
 }
 
@@ -238,6 +238,69 @@ pub async fn fetch_calendar_events(
         .collect();
 
     Ok(response)
+}
+
+#[tauri::command]
+pub async fn publish_batch_calendar_events(
+    nsec: String,
+    relays: Vec<String>,
+    events: Vec<CalendarEventRequest>,
+) -> Result<Vec<String>, String> {
+    let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
+    let client = get_client(&keys, &relays).await?;
+
+    let mut event_ids = Vec::new();
+
+    for event_data in events {
+        // Always use Kind 31923 (Time-Based Calendar Event) per NIP-52
+        let kind = Kind::from(31923);
+
+        let mut tags = vec![
+            Tag::identifier(&event_data.identifier),
+            Tag::custom(
+                TagKind::Custom(Cow::Borrowed("title")),
+                vec![event_data.title],
+            ),
+            Tag::custom(
+                TagKind::Custom(Cow::Borrowed("start")),
+                vec![event_data.start.to_string()],
+            ),
+        ];
+
+        if let Some(end) = event_data.end {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("end")),
+                vec![end.to_string()],
+            ));
+        }
+
+        if let Some(loc) = event_data.location {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("location")),
+                vec![loc],
+            ));
+        }
+
+        if let Some(reminder) = event_data.reminder_minutes {
+            if reminder > 0 {
+                tags.push(Tag::custom(
+                    TagKind::Custom(Cow::Borrowed("reminder")),
+                    vec![reminder.to_string()],
+                ));
+            }
+        }
+
+        let content = event_data.description.unwrap_or_default();
+
+        let event_builder = EventBuilder::new(kind, content).tags(tags);
+
+        match client.send_event_builder(event_builder).await {
+            Ok(id) => event_ids.push(id.to_hex()),
+            Err(e) => return Err(format!("Failed to publish event: {}", e)),
+        }
+    }
+
+    Ok(event_ids)
 }
 
 #[tauri::command]

@@ -8,8 +8,10 @@ import {
   addDays,
   subDays,
   isSameDay,
+  isAfter,
   getHours,
   getMinutes,
+  differenceInCalendarDays,
 } from 'date-fns';
 import {
   ChevronLeft,
@@ -73,6 +75,35 @@ export default function Calendar() {
   const [newEventEnd, setNewEventEnd] = useState('');
   const [newEventLoc, setNewEventLoc] = useState('');
   const [newEventReminder, setNewEventReminder] = useState('0');
+  const [repeatFreq, setRepeatFreq] = useState('none');
+  const [repeatUntil, setRepeatUntil] = useState('');
+
+  // Calculate event duration in days based on Date fields only
+  const getEventDateDiff = () => {
+    if (!newEventStartDate) return 0;
+    const start = new Date(newEventStartDate);
+    let end = start;
+    if (newEventEndDate) {
+      end = new Date(newEventEndDate);
+    }
+
+    // Validate end >= start
+    if (end < start) return -1;
+
+    return differenceInCalendarDays(end, start);
+  };
+
+  const dateDiff = getEventDateDiff();
+  const isDailyAllowed = dateDiff >= 0 && dateDiff < 1;
+  const isWeeklyAllowed = dateDiff >= 0 && dateDiff < 7;
+  const isMonthlyAllowed = dateDiff >= 0 && dateDiff < 28;
+
+  // Reset repeat if invalid
+  useEffect(() => {
+    if (repeatFreq === 'daily' && !isDailyAllowed) setRepeatFreq('none');
+    if (repeatFreq === 'weekly' && !isWeeklyAllowed) setRepeatFreq('none');
+    if (repeatFreq === 'monthly' && !isMonthlyAllowed) setRepeatFreq('none');
+  }, [dateDiff, repeatFreq, isDailyAllowed, isWeeklyAllowed, isMonthlyAllowed]);
 
   useEffect(() => {
     fetchEvents();
@@ -151,6 +182,8 @@ export default function Calendar() {
     setNewEventEnd('');
     setNewEventLoc('');
     setNewEventReminder('0');
+    setRepeatFreq('none');
+    setRepeatUntil('');
     setEditingEvent(null);
   };
 
@@ -201,17 +234,17 @@ export default function Calendar() {
     if (!nsec || !newEventTitle || !newEventStartDate) return;
 
     try {
-      const startDateTime = new Date(
+      let currentStart = new Date(
         newEventStart
           ? `${newEventStartDate}T${newEventStart}`
           : `${newEventStartDate}T00:00:00`
       );
 
-      let endDateTime: Date | undefined;
+      let currentEnd: Date | undefined;
       // If end date is provided
       if (newEventEndDate) {
         if (newEventEnd) {
-          endDateTime = new Date(`${newEventEndDate}T${newEventEnd}`);
+          currentEnd = new Date(`${newEventEndDate}T${newEventEnd}`);
         } else {
           // Date provided but no time.
           // If All Day -> Start of the day (since start is also start of day)
@@ -222,32 +255,86 @@ export default function Calendar() {
             // All-day: usually means inclusive of that date.
             // If we set it to T00:00:00, then startOfDay(end) == that day.
             // Range check day >= start && day <= end works.
-            endDateTime = new Date(`${newEventEndDate}T00:00:00`);
+            currentEnd = new Date(`${newEventEndDate}T00:00:00`);
           } else {
             // Not all day, but no end time?
             // "Until End of EndDate"
-            endDateTime = new Date(`${newEventEndDate}T23:59:59`);
+            currentEnd = new Date(`${newEventEndDate}T23:59:59`);
           }
         }
       }
 
-      // Build base event
-      const eventData: any = {
-        title: newEventTitle,
-        description: newEventDesc,
-        start: Math.floor(startDateTime.getTime() / 1000),
-        end: endDateTime ? Math.floor(endDateTime.getTime() / 1000) : undefined,
-        location: newEventLoc,
-        is_all_day: !newEventStart,
-        identifier: editingEvent
-          ? editingEvent.identifier
-          : crypto.randomUUID(),
-      };
+      let durationMs = 0;
+      if (currentEnd) {
+        durationMs = currentEnd.getTime() - currentStart.getTime();
+      }
 
-      // Let's pass it in a way that I will add to Rust in a moment.
-      (eventData as any).reminder_minutes = parseInt(newEventReminder);
+      // Determine Loop Limits
+      let endDateLimit = currentStart;
+      if (repeatFreq !== 'none') {
+        if (repeatUntil) {
+          endDateLimit = new Date(`${repeatUntil}T23:59:59`);
+        } else {
+          // Default 1 year if not specified
+          endDateLimit = addMonths(currentStart, 12);
+        }
+      }
 
-      await invoke('publish_calendar_event', { nsec, relays, eventData });
+      // 5 Year Hard Limit check (approx)
+      const maxLimit = addMonths(new Date(), 12 * 5);
+      if (isAfter(endDateLimit, maxLimit)) {
+        endDateLimit = maxLimit;
+      }
+
+      const eventsToPublish: any[] = [];
+      let iterations = 0;
+      const MAX_ITERATIONS = 366 * 5; // Safety cap
+
+      while (iterations < MAX_ITERATIONS) {
+        // Build base event
+        const eventData: any = {
+          title: newEventTitle,
+          description: newEventDesc,
+          start: Math.floor(currentStart.getTime() / 1000),
+          end: currentEnd ? Math.floor(currentEnd.getTime() / 1000) : undefined,
+          location: newEventLoc,
+          is_all_day: !newEventStart,
+          identifier:
+            editingEvent && iterations === 0
+              ? editingEvent.identifier
+              : crypto.randomUUID(),
+        };
+
+        (eventData as any).reminder_minutes = parseInt(newEventReminder);
+        eventsToPublish.push(eventData);
+
+        // Break if no repeat
+        if (repeatFreq === 'none') break;
+
+        // Increment
+        if (repeatFreq === 'daily') {
+          currentStart = addDays(currentStart, 1);
+        } else if (repeatFreq === 'weekly') {
+          currentStart = addWeeks(currentStart, 1);
+        } else if (repeatFreq === 'monthly') {
+          currentStart = addMonths(currentStart, 1);
+        }
+
+        if (currentEnd) {
+          currentEnd = new Date(currentStart.getTime() + durationMs);
+        }
+
+        if (isAfter(currentStart, endDateLimit)) break;
+        iterations++;
+      }
+
+      // Publish all events
+      await invoke('publish_batch_calendar_events', {
+        nsec,
+        relays,
+        events: eventsToPublish,
+      });
+
       setShowCreateModal(false);
       resetForm();
       fetchEvents();
@@ -263,6 +350,8 @@ export default function Calendar() {
     setNewEventDesc(event.description);
     setNewEventLoc(event.location || '');
     setNewEventReminder(event.reminderMinutes?.toString() || '0');
+    setRepeatFreq('none');
+    setRepeatUntil('');
 
     const startDate = new Date(event.start * 1000);
     setSelectedDate(startDate);
@@ -677,6 +766,44 @@ export default function Calendar() {
                     <option value='1440'>1 day before</option>
                   </select>
                 </div>
+
+                <div>
+                  <label className='mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300'>
+                    Repeat
+                  </label>
+                  <select
+                    value={repeatFreq}
+                    onChange={(e) => setRepeatFreq(e.target.value)}
+                    className='w-full touch-manipulation rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 dark:bg-zinc-800'
+                  >
+                    <option value='none'>Does not repeat</option>
+                    <option value='daily' disabled={!isDailyAllowed}>
+                      Every day {isDailyAllowed ? '' : '(Event too long)'}
+                    </option>
+                    <option value='weekly' disabled={!isWeeklyAllowed}>
+                      Every week {isWeeklyAllowed ? '' : '(Event too long)'}
+                    </option>
+                    <option value='monthly' disabled={!isMonthlyAllowed}>
+                      Every month {isMonthlyAllowed ? '' : '(Event too long)'}
+                    </option>
+                  </select>
+                </div>
+
+                {repeatFreq !== 'none' && (
+                  <div>
+                    <label className='mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300'>
+                      Repeat Until
+                    </label>
+                    <input
+                      type='date'
+                      value={repeatUntil}
+                      onChange={(e) => setRepeatUntil(e.target.value)}
+                      placeholder='Forever (1 year)'
+                      className='w-full touch-manipulation rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 dark:bg-zinc-800'
+                    />
+                  </div>
+                )}
+
                 {editingEvent && (
                   <div className='flex gap-2'>
                     <button
@@ -805,6 +932,44 @@ export default function Calendar() {
                         <option value='1440'>1 day before</option>
                       </select>
                     </div>
+                  </div>
+
+                  <div className='grid grid-cols-2 gap-3'>
+                    <div>
+                      <label className='mb-1 block text-xs font-medium text-zinc-500'>
+                        Repeat
+                      </label>
+                      <select
+                        value={repeatFreq}
+                        onChange={(e) => setRepeatFreq(e.target.value)}
+                        className='w-full rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-700 dark:bg-zinc-800'
+                      >
+                        <option value='none'>Does not repeat</option>
+                        <option value='daily' disabled={!isDailyAllowed}>
+                          Every day {isDailyAllowed ? '' : '(Event too long)'}
+                        </option>
+                        <option value='weekly' disabled={!isWeeklyAllowed}>
+                          Every week {isWeeklyAllowed ? '' : '(Event too long)'}
+                        </option>
+                        <option value='monthly' disabled={!isMonthlyAllowed}>
+                          Every month{' '}
+                          {isMonthlyAllowed ? '' : '(Event too long)'}
+                        </option>
+                      </select>
+                    </div>
+                    {repeatFreq !== 'none' && (
+                      <div>
+                        <label className='mb-1 block text-xs font-medium text-zinc-500'>
+                          Repeat Until
+                        </label>
+                        <input
+                          type='date'
+                          value={repeatUntil}
+                          onChange={(e) => setRepeatUntil(e.target.value)}
+                          className='w-full rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-700 dark:bg-zinc-800'
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 

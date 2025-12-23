@@ -14,6 +14,7 @@ pub fn run() {
             commands::nostr::generate_new_nsec,
             commands::nostr::fetch_calendar_events,
             commands::nostr::publish_calendar_event,
+            commands::nostr::publish_batch_calendar_events,
             commands::nostr::delete_calendar_event,
             commands::nostr::fetch_contact_list,
             commands::nostr::update_contact_list,
