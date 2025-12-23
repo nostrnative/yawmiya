@@ -281,10 +281,14 @@ export default function WeekView({
 
           {/* Grid Content */}
           <div
-            className='grid flex-1 grid-cols-7 divide-x divide-zinc-200 dark:divide-zinc-800'
+            className={cn(
+              'grid flex-1 grid-cols-7 divide-x divide-zinc-200 dark:divide-zinc-800',
+              dragState && 'touch-none'
+            )}
             onPointerDown={handleGridPointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
           >
             {days.map((day) => {
               const dayStart = startOfDay(day);
@@ -388,12 +392,13 @@ export default function WeekView({
                       {/* Top Handle */}
                       {isSameDay(renderSelection.start, day) && (
                         <div
-                          className='absolute -top-3 right-0 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                          className='absolute -top-3 right-0 left-0 z-40 flex h-6 cursor-ns-resize touch-none items-center justify-center'
                           onPointerDown={(e) =>
                             handleResizePointerDown(e, 'resizing-start')
                           }
                           onPointerMove={handlePointerMove}
                           onPointerUp={handlePointerUp}
+                          onPointerCancel={handlePointerUp}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
@@ -403,12 +408,13 @@ export default function WeekView({
                       {/* Bottom Handle */}
                       {isSameDay(renderSelection.end, day) && (
                         <div
-                          className='absolute right-0 -bottom-3 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                          className='absolute right-0 -bottom-3 left-0 z-40 flex h-6 cursor-ns-resize touch-none items-center justify-center'
                           onPointerDown={(e) =>
                             handleResizePointerDown(e, 'resizing-end')
                           }
                           onPointerMove={handlePointerMove}
                           onPointerUp={handlePointerUp}
+                          onPointerCancel={handlePointerUp}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />

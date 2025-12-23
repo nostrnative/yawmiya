@@ -280,8 +280,10 @@ export default function MonthView({
               onPointerDown={(e) => handleCellPointerDown(e, day)}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
               className={cn(
                 'relative min-h-[80] cursor-pointer touch-manipulation border-r border-b border-zinc-200 transition-colors sm:min-h-[100px] dark:border-zinc-800',
+                resizeState && 'touch-none',
                 isSelected
                   ? 'bg-indigo-50 dark:bg-indigo-900/20'
                   : 'hover:bg-zinc-50 dark:hover:bg-zinc-900',
@@ -321,10 +323,11 @@ export default function MonthView({
               {/* Selection Handles */}
               {isStart && (
                 <div
-                  className='absolute top-0 bottom-0 left-0 z-40 flex w-6 cursor-ew-resize touch-manipulation items-center justify-center'
+                  className='absolute top-0 bottom-0 left-0 z-40 flex w-6 cursor-ew-resize touch-none items-center justify-center'
                   onPointerDown={(e) => handleResizeStart(e, 'start')}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerUp}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className='h-8 w-1.5 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
@@ -332,10 +335,11 @@ export default function MonthView({
               )}
               {isEnd && (
                 <div
-                  className='absolute top-0 right-0 bottom-0 z-40 flex w-6 cursor-ew-resize touch-manipulation items-center justify-center'
+                  className='absolute top-0 right-0 bottom-0 z-40 flex w-6 cursor-ew-resize touch-none items-center justify-center'
                   onPointerDown={(e) => handleResizeStart(e, 'end')}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerUp}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className='h-8 w-1.5 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />

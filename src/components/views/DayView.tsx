@@ -308,7 +308,10 @@ export default function DayView({
               return (
                 <div
                   key={day.toString()}
-                  className='relative bg-white dark:bg-zinc-950/50'
+                  className={cn(
+                    'relative bg-white dark:bg-zinc-950/50',
+                    resizeState && 'touch-none'
+                  )}
                   onClick={(e) => handleGridClick(e, day)}
                 >
                   {hours.map((hour) => (
@@ -343,10 +346,11 @@ export default function DayView({
 
                       {/* Top Handle */}
                       <div
-                        className='absolute -top-3 right-0 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                        className='absolute -top-3 right-0 left-0 z-40 flex h-6 cursor-ns-resize touch-none items-center justify-center'
                         onPointerDown={(e) => handleResizeStart(e, 'start')}
                         onPointerMove={handleResizeMove}
                         onPointerUp={handleResizeEnd}
+                        onPointerCancel={handleResizeEnd}
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
@@ -354,10 +358,11 @@ export default function DayView({
 
                       {/* Bottom Handle */}
                       <div
-                        className='absolute right-0 -bottom-3 left-0 z-40 flex h-6 cursor-ns-resize touch-manipulation items-center justify-center'
+                        className='absolute right-0 -bottom-3 left-0 z-40 flex h-6 cursor-ns-resize touch-none items-center justify-center'
                         onPointerDown={(e) => handleResizeStart(e, 'end')}
                         onPointerMove={handleResizeMove}
                         onPointerUp={handleResizeEnd}
+                        onPointerCancel={handleResizeEnd}
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
