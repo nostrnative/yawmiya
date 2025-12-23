@@ -77,6 +77,7 @@ export default function Calendar() {
   const [newEventReminder, setNewEventReminder] = useState('0');
   const [repeatFreq, setRepeatFreq] = useState('none');
   const [repeatUntil, setRepeatUntil] = useState('');
+  const [eventType, setEventType] = useState<'time' | 'date'>('time');
 
   // Calculate event duration in days based on Date fields only
   const getEventDateDiff = () => {
@@ -185,6 +186,7 @@ export default function Calendar() {
     setRepeatFreq('none');
     setRepeatUntil('');
     setEditingEvent(null);
+    setEventType('time');
   };
 
   const handleOpenCreateModal = (date: Date, endDate?: Date) => {
@@ -199,6 +201,7 @@ export default function Calendar() {
         setNewEventStart(format(date, 'HH:mm'));
         setNewEventEnd(format(endDate, 'HH:mm'));
         setNewEventEndDate(format(date, 'yyyy-MM-dd'));
+        setEventType('time');
       } else {
         // Different days -> date range (Month view) or crossing midnight
         setNewEventEndDate(format(endDate, 'yyyy-MM-dd'));
@@ -215,16 +218,19 @@ export default function Calendar() {
         ) {
           setNewEventStart(format(date, 'HH:mm'));
           setNewEventEnd(format(endDate, 'HH:mm'));
+          setEventType('time');
         } else {
           // All day date range
           setNewEventStart('');
           setNewEventEnd('');
+          setEventType('date');
         }
       }
     } else {
       setNewEventEndDate(format(date, 'yyyy-MM-dd'));
       setNewEventStart('');
       setNewEventEnd('');
+      setEventType('date');
     }
 
     setShowCreateModal(true);
@@ -234,32 +240,34 @@ export default function Calendar() {
     if (!nsec || !newEventTitle || !newEventStartDate) return;
 
     try {
-      let currentStart = new Date(
-        newEventStart
-          ? `${newEventStartDate}T${newEventStart}`
-          : `${newEventStartDate}T00:00:00`
-      );
+      const isAllDay = eventType === 'date';
+      let currentStart: Date;
+
+      if (isAllDay) {
+        currentStart = new Date(`${newEventStartDate}T00:00:00`);
+      } else {
+        currentStart = new Date(
+          newEventStart
+            ? `${newEventStartDate}T${newEventStart}`
+            : `${newEventStartDate}T00:00:00`
+        );
+      }
 
       let currentEnd: Date | undefined;
       // If end date is provided
       if (newEventEndDate) {
-        if (newEventEnd) {
-          currentEnd = new Date(`${newEventEndDate}T${newEventEnd}`);
+        if (isAllDay) {
+          currentEnd = new Date(`${newEventEndDate}T00:00:00`);
         } else {
-          // Date provided but no time.
-          // If All Day -> Start of the day (since start is also start of day)
-          // Actually, if we want it to include that day, and strict inequality is used...
-          // But our display logic uses startOfDay.
-          // Let's rely on Time.
-          if (!newEventStart) {
-            // All-day: usually means inclusive of that date.
-            // If we set it to T00:00:00, then startOfDay(end) == that day.
-            // Range check day >= start && day <= end works.
-            currentEnd = new Date(`${newEventEndDate}T00:00:00`);
+          if (newEventEnd) {
+            currentEnd = new Date(`${newEventEndDate}T${newEventEnd}`);
           } else {
-            // Not all day, but no end time?
-            // "Until End of EndDate"
-            currentEnd = new Date(`${newEventEndDate}T23:59:59`);
+            // Date provided but no time.
+            if (!newEventStart) {
+              currentEnd = new Date(`${newEventEndDate}T00:00:00`);
+            } else {
+              currentEnd = new Date(`${newEventEndDate}T23:59:59`);
+            }
           }
         }
       }
@@ -298,11 +306,13 @@ export default function Calendar() {
           start: Math.floor(currentStart.getTime() / 1000),
           end: currentEnd ? Math.floor(currentEnd.getTime() / 1000) : undefined,
           location: newEventLoc,
-          is_all_day: !newEventStart,
+          is_all_day: isAllDay,
           identifier:
             editingEvent && iterations === 0
               ? editingEvent.identifier
               : crypto.randomUUID(),
+          old_event_id:
+            editingEvent && iterations === 0 ? editingEvent.id : undefined,
         };
 
         (eventData as any).reminder_minutes = parseInt(newEventReminder);
@@ -358,6 +368,7 @@ export default function Calendar() {
     setNewEventStartDate(format(startDate, 'yyyy-MM-dd'));
 
     if (event.isAllDay) {
+      setEventType('date');
       setNewEventStart('');
       setNewEventEnd('');
       // For all day, start date is important. End date?
@@ -368,6 +379,7 @@ export default function Calendar() {
         setNewEventEndDate(format(startDate, 'yyyy-MM-dd'));
       }
     } else {
+      setEventType('time');
       setNewEventStart(format(startDate, 'HH:mm'));
       if (event.end) {
         const endDate = new Date(event.end * 1000);
@@ -698,6 +710,36 @@ export default function Calendar() {
               <div className='space-y-4'>
                 <div>
                   <label className='mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300'>
+                    Type
+                  </label>
+                  <div className='flex rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800'>
+                    <button
+                      onClick={() => setEventType('time')}
+                      className={cn(
+                        'flex-1 rounded-md py-1.5 text-sm font-medium transition-all',
+                        eventType === 'time'
+                          ? 'bg-white shadow dark:bg-zinc-700'
+                          : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                      )}
+                    >
+                      Time
+                    </button>
+                    <button
+                      onClick={() => setEventType('date')}
+                      className={cn(
+                        'flex-1 rounded-md py-1.5 text-sm font-medium transition-all',
+                        eventType === 'date'
+                          ? 'bg-white shadow dark:bg-zinc-700'
+                          : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                      )}
+                    >
+                      Date
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className='mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300'>
                     Start
                   </label>
                   <div className='space-y-2'>
@@ -707,13 +749,15 @@ export default function Calendar() {
                       onChange={(e) => setNewEventStartDate(e.target.value)}
                       className='w-full touch-manipulation rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 dark:bg-zinc-800'
                     />
-                    <input
-                      type='time'
-                      value={newEventStart}
-                      onChange={(e) => setNewEventStart(e.target.value)}
-                      className='w-full touch-manipulation rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 dark:bg-zinc-800'
-                      placeholder='All day'
-                    />
+                    {eventType === 'time' && (
+                      <input
+                        type='time'
+                        value={newEventStart}
+                        onChange={(e) => setNewEventStart(e.target.value)}
+                        className='w-full touch-manipulation rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 dark:bg-zinc-800'
+                        placeholder='All day'
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -728,13 +772,15 @@ export default function Calendar() {
                       onChange={(e) => setNewEventEndDate(e.target.value)}
                       className='w-full touch-manipulation rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 dark:bg-zinc-800'
                     />
-                    <input
-                      type='time'
-                      value={newEventEnd}
-                      onChange={(e) => setNewEventEnd(e.target.value)}
-                      className='w-full touch-manipulation rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 dark:bg-zinc-800'
-                      placeholder='All day'
-                    />
+                    {eventType === 'time' && (
+                      <input
+                        type='time'
+                        value={newEventEnd}
+                        onChange={(e) => setNewEventEnd(e.target.value)}
+                        className='w-full touch-manipulation rounded-lg border border-zinc-200 p-3 dark:border-zinc-700 dark:bg-zinc-800'
+                        placeholder='All day'
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -854,7 +900,42 @@ export default function Calendar() {
                     rows={3}
                   />
 
-                  <div className='grid grid-cols-2 gap-3'>
+                  <div>
+                    <label className='mb-2 block text-xs font-medium text-zinc-500'>
+                      Event Type
+                    </label>
+                    <div className='flex w-full rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800'>
+                      <button
+                        onClick={() => setEventType('time')}
+                        className={cn(
+                          'flex-1 rounded-md py-1.5 text-sm font-medium transition-all',
+                          eventType === 'time'
+                            ? 'bg-white shadow dark:bg-zinc-700'
+                            : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                        )}
+                      >
+                        Time
+                      </button>
+                      <button
+                        onClick={() => setEventType('date')}
+                        className={cn(
+                          'flex-1 rounded-md py-1.5 text-sm font-medium transition-all',
+                          eventType === 'date'
+                            ? 'bg-white shadow dark:bg-zinc-700'
+                            : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                        )}
+                      >
+                        Date
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={cn(
+                      'grid gap-3',
+                      eventType === 'time' ? 'grid-cols-2' : 'grid-cols-1'
+                    )}
+                  >
                     <div>
                       <label className='mb-1 block text-xs font-medium text-zinc-500'>
                         Start Date
@@ -866,20 +947,27 @@ export default function Calendar() {
                         className='w-full rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-700 dark:bg-zinc-800'
                       />
                     </div>
-                    <div>
-                      <label className='mb-1 block text-xs font-medium text-zinc-500'>
-                        Start Time
-                      </label>
-                      <input
-                        type='time'
-                        value={newEventStart}
-                        onChange={(e) => setNewEventStart(e.target.value)}
-                        className='w-full rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-700 dark:bg-zinc-800'
-                      />
-                    </div>
+                    {eventType === 'time' && (
+                      <div>
+                        <label className='mb-1 block text-xs font-medium text-zinc-500'>
+                          Start Time
+                        </label>
+                        <input
+                          type='time'
+                          value={newEventStart}
+                          onChange={(e) => setNewEventStart(e.target.value)}
+                          className='w-full rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-700 dark:bg-zinc-800'
+                        />
+                      </div>
+                    )}
                   </div>
 
-                  <div className='grid grid-cols-2 gap-3'>
+                  <div
+                    className={cn(
+                      'grid gap-3',
+                      eventType === 'time' ? 'grid-cols-2' : 'grid-cols-1'
+                    )}
+                  >
                     <div>
                       <label className='mb-1 block text-xs font-medium text-zinc-500'>
                         End Date
@@ -891,17 +979,19 @@ export default function Calendar() {
                         className='w-full rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-700 dark:bg-zinc-800'
                       />
                     </div>
-                    <div>
-                      <label className='mb-1 block text-xs font-medium text-zinc-500'>
-                        End Time
-                      </label>
-                      <input
-                        type='time'
-                        value={newEventEnd}
-                        onChange={(e) => setNewEventEnd(e.target.value)}
-                        className='w-full rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-700 dark:bg-zinc-800'
-                      />
-                    </div>
+                    {eventType === 'time' && (
+                      <div>
+                        <label className='mb-1 block text-xs font-medium text-zinc-500'>
+                          End Time
+                        </label>
+                        <input
+                          type='time'
+                          value={newEventEnd}
+                          onChange={(e) => setNewEventEnd(e.target.value)}
+                          className='w-full rounded-lg border border-zinc-200 p-2.5 dark:border-zinc-700 dark:bg-zinc-800'
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className='grid grid-cols-2 gap-3'>

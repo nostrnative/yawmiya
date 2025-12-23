@@ -11,6 +11,7 @@ export interface ParsedEvent {
   identifier: string;
   reminderMinutes?: number;
   createdAt: number;
+  kind: number;
 }
 
 export function parseNostrEvent(event: NostrEvent): ParsedEvent {
@@ -44,6 +45,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     identifier,
     reminderMinutes,
     createdAt: event.created_at,
+    kind: event.kind,
   };
 }
 
