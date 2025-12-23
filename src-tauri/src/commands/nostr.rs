@@ -1,6 +1,5 @@
 use nostr_sdk::prelude::*;
 use std::borrow::Cow;
-use std::str::FromStr;
 use std::time::Duration;
 
 #[derive(serde::Deserialize, Debug)]
@@ -15,10 +14,67 @@ pub struct CalendarEventRequest {
     pub reminder_minutes: Option<i64>,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Contact {
     pub pubkey: String,
     pub alias: Option<String>,
+}
+
+#[derive(serde::Serialize)]
+pub struct UserProfile {
+    pub pubkey: String,
+    pub name: Option<String>,
+    pub display_name: Option<String>,
+    pub about: Option<String>,
+    pub picture: Option<String>,
+    pub banner: Option<String>,
+    pub website: Option<String>,
+    pub nip05: Option<String>,
+}
+
+#[tauri::command]
+pub async fn fetch_profiles(
+    pubkeys: Vec<String>,
+    relays: Vec<String>,
+) -> Result<Vec<UserProfile>, String> {
+    let mut pks = Vec::new();
+    for pk in pubkeys {
+        if let Ok(p) = parse_public_key(&pk) {
+            pks.push(p);
+        }
+    }
+
+    if pks.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let ephemeral_keys = Keys::generate();
+    let client = get_client(&ephemeral_keys, &relays).await?;
+
+    let filter = Filter::new().authors(pks).kind(Kind::Metadata);
+
+    let events = client
+        .fetch_events(filter, Duration::from_secs(10))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let mut profiles = Vec::new();
+    for event in events {
+        if let Ok(content) = serde_json::from_str::<serde_json::Value>(&event.content) {
+            profiles.push(UserProfile {
+                pubkey: event.pubkey.to_hex(),
+                name: content["name"].as_str().map(|s| s.to_string()),
+                display_name: content["display_name"].as_str().map(|s| s.to_string()),
+                about: content["about"].as_str().map(|s| s.to_string()),
+                picture: content["picture"].as_str().map(|s| s.to_string()),
+                banner: content["banner"].as_str().map(|s| s.to_string()),
+                website: content["website"].as_str().map(|s| s.to_string()),
+                nip05: content["nip05"].as_str().map(|s| s.to_string()),
+            });
+        }
+    }
+
+    Ok(profiles)
 }
 
 #[derive(serde::Serialize)]
@@ -29,6 +85,14 @@ pub struct EventResponse {
     pub kind: u16,
     pub tags: Vec<Vec<String>>,
     pub content: String,
+}
+
+// Helper to safely parse a public key (handles hex and bech32)
+fn parse_public_key(pk: &str) -> Result<PublicKey, String> {
+    match PublicKey::from_hex(pk) {
+        Ok(p) => Ok(p),
+        Err(_) => PublicKey::from_bech32(pk).map_err(|e| e.to_string()),
+    }
 }
 
 // Helper to quickly connect to relays
@@ -48,6 +112,12 @@ pub async fn generate_new_nsec() -> String {
 }
 
 #[tauri::command]
+pub async fn parse_pubkey(pubkey: String) -> Result<String, String> {
+    let pk = parse_public_key(&pubkey)?;
+    Ok(pk.to_hex())
+}
+
+#[tauri::command]
 pub async fn verify_nsec(nsec: String) -> Result<String, String> {
     let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
     Ok(keys.public_key().to_hex())
@@ -58,21 +128,24 @@ pub async fn fetch_contact_list(
     pubkey: String,
     relays: Vec<String>,
 ) -> Result<Vec<Contact>, String> {
-    let public_key = PublicKey::from_str(&pubkey).map_err(|e| e.to_string())?;
+    let public_key = parse_public_key(&pubkey)?;
     let ephemeral_keys = Keys::generate();
     let client = get_client(&ephemeral_keys, &relays).await?;
 
     let filter = Filter::new()
-        .author(public_key)
-        .kind(Kind::ContactList)
-        .limit(1);
+        .authors(vec![public_key])
+        .kind(Kind::ContactList);
 
     let events = client
         .fetch_events(filter, Duration::from_secs(10))
         .await
         .map_err(|e| e.to_string())?;
 
-    // Get the most recent event
+    let mut events: Vec<_> = events.into_iter().collect();
+
+    // Sort by created_at descending to get the most recent
+    events.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+
     if let Some(event) = events.first() {
         let contacts: Vec<Contact> = event
             .tags
@@ -94,7 +167,9 @@ pub async fn fetch_contact_list(
             .collect();
         Ok(contacts)
     } else {
-        Ok(Vec::new()) // No contact list found
+        // If no contact list found (Kind 3), return empty list
+        // NIP-02 says: "If a user has no contact list, it should be treated as an empty list."
+        Ok(Vec::new()) 
     }
 }
 
@@ -106,7 +181,7 @@ pub async fn send_direct_message(
     relays: Vec<String>,
 ) -> Result<String, String> {
     let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
-    let r_pubkey = PublicKey::from_str(&receiver_pubkey).map_err(|e| e.to_string())?;
+    let r_pubkey = parse_public_key(&receiver_pubkey)?;
     let client = get_client(&keys, &relays).await?;
 
     // Encrypt content (NIP-04)
@@ -136,13 +211,13 @@ pub async fn fetch_calendar_events(
     pubkey: String,
     relays: Vec<String>,
 ) -> Result<Vec<EventResponse>, String> {
-    let public_key = PublicKey::from_str(&pubkey).map_err(|e| e.to_string())?;
+    let public_key = parse_public_key(&pubkey)?;
     // Use ephemeral keys for reading
     let ephemeral_keys = Keys::generate();
     let client = get_client(&ephemeral_keys, &relays).await?;
 
     let filter = Filter::new()
-        .author(public_key)
+        .authors(vec![public_key])
         .kinds([Kind::from(31922), Kind::from(31923)]);
 
     let events = client
@@ -245,4 +320,47 @@ pub async fn delete_calendar_event(
         .map_err(|e| e.to_string())?;
 
     Ok(deletion_id.to_hex())
+}
+
+#[tauri::command]
+pub async fn update_contact_list(
+    nsec: String,
+    relays: Vec<String>,
+    contacts: Vec<Contact>,
+) -> Result<String, String> {
+    let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
+    let client = get_client(&keys, &relays).await?;
+
+    let mut tags = Vec::new();
+    let mut seen_pubkeys = std::collections::HashSet::new();
+
+    for contact in contacts {
+        if let Ok(pubkey) = parse_public_key(&contact.pubkey) {
+            let hex = pubkey.to_hex();
+
+            if seen_pubkeys.contains(&hex) {
+                continue;
+            }
+            seen_pubkeys.insert(hex.clone());
+
+            tags.push(
+                Tag::parse(vec![
+                    "p".to_string(),
+                    hex,
+                    "".to_string(),
+                    contact.alias.unwrap_or_default(),
+                ])
+                .map_err(|e| e.to_string())?,
+            );
+        }
+    }
+
+    let event_builder = EventBuilder::new(Kind::ContactList, "").tags(tags);
+
+    let event_id = client
+        .send_event_builder(event_builder)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(event_id.to_hex())
 }

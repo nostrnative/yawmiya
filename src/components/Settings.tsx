@@ -1,11 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAppStore } from '@/lib/store';
-import { nostrApi } from '@/lib/api';
-import { Trash2, Plus, Bell, BellOff, RefreshCw } from 'lucide-react';
+import { nostrApi, Contact, UserProfile } from '@/lib/api';
+import {
+  Trash2,
+  Plus,
+  Bell,
+  BellOff,
+  RefreshCw,
+  User,
+  ExternalLink,
+} from 'lucide-react';
 
 export default function Settings() {
   const {
     nsec,
+    pubkey,
     setCredentials,
     relays,
     setRelays,
@@ -17,6 +26,32 @@ export default function Settings() {
   const [newRelay, setNewRelay] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
+  const [contactsLoading, setContactsLoading] = useState(false);
+
+  useEffect(() => {
+    if (nsec && pubkey && relays.length > 0) {
+      setContactsLoading(true);
+      nostrApi
+        .fetchContactList(pubkey, relays)
+        .then((fetchedContacts) => {
+          setContacts(fetchedContacts);
+          const pks = fetchedContacts.map((c) => c.pubkey);
+          if (pks.length > 0) {
+            nostrApi.fetchProfiles(pks, relays).then((fetchedProfiles) => {
+              const profileMap: Record<string, UserProfile> = {};
+              fetchedProfiles.forEach((p) => {
+                profileMap[p.pubkey] = p;
+              });
+              setProfiles(profileMap);
+            });
+          }
+        })
+        .finally(() => setContactsLoading(false));
+    }
+  }, [nsec, pubkey, relays]);
 
   const verifyAndConnect = async (keyToVerify: string) => {
     setLoading(true);
@@ -175,6 +210,71 @@ export default function Settings() {
                 </li>
               ))}
             </ul>
+          </section>
+
+          {/* Contacts Section */}
+          <section className='space-y-4'>
+            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
+              Contacts
+            </h3>
+            {contactsLoading && contacts.length === 0 ? (
+              <p className='py-4 text-center text-sm text-zinc-500'>
+                Loading contacts...
+              </p>
+            ) : contacts.length === 0 ? (
+              <p className='py-4 text-center text-sm text-zinc-500'>
+                No contacts found on your Nostr profile.
+              </p>
+            ) : (
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                {contacts.map((contact) => {
+                  const profile = profiles[contact.pubkey];
+                  const name =
+                    profile?.display_name ||
+                    profile?.name ||
+                    contact.alias ||
+                    'Unknown';
+                  return (
+                    <div
+                      key={contact.pubkey}
+                      className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/50'
+                    >
+                      <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+                        {profile?.picture ? (
+                          <img
+                            src={profile.picture}
+                            alt={name}
+                            className='h-full w-full object-cover'
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display =
+                                'none';
+                            }}
+                          />
+                        ) : (
+                          <User className='h-5 w-5 text-zinc-400' />
+                        )}
+                      </div>
+                      <div className='min-w-0 flex-1'>
+                        <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
+                          {name}
+                        </div>
+                        <div className='flex items-center gap-1 truncate text-xs text-zinc-500'>
+                          <span className='truncate'>{contact.pubkey}</span>
+                          <a
+                            href={`https://njump.me/${contact.pubkey}`}
+                            target='_blank'
+                            rel='noreferrer'
+                            className='text-indigo-500 hover:text-indigo-600'
+                          >
+                            <ExternalLink size={12} />
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
       </div>

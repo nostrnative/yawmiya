@@ -24,9 +24,24 @@ export interface Contact {
   alias?: string | null;
 }
 
+export interface UserProfile {
+  pubkey: string;
+  name?: string | null;
+  display_name?: string | null;
+  about?: string | null;
+  picture?: string | null;
+  banner?: string | null;
+  website?: string | null;
+  nip05?: string | null;
+}
+
 export const nostrApi = {
   verifyNsec: async (nsec: string): Promise<string> => {
     return await invoke('verify_nsec', { nsec });
+  },
+
+  parsePubkey: async (pubkey: string): Promise<string> => {
+    return await invoke('parse_pubkey', { pubkey });
   },
 
   generateNsec: async (): Promise<string> => {
@@ -61,6 +76,21 @@ export const nostrApi = {
     relays: string[]
   ): Promise<Contact[]> => {
     return await invoke('fetch_contact_list', { pubkey, relays });
+  },
+
+  updateContactList: async (
+    nsec: string,
+    relays: string[],
+    contacts: Contact[]
+  ): Promise<string> => {
+    return await invoke('update_contact_list', { nsec, relays, contacts });
+  },
+
+  fetchProfiles: async (
+    pubkeys: string[],
+    relays: string[]
+  ): Promise<UserProfile[]> => {
+    return await invoke('fetch_profiles', { pubkeys, relays });
   },
 
   sendDirectMessage: async (

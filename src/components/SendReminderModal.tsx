@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Search, Send, User } from 'lucide-react';
-import { nostrApi, Contact } from '@/lib/api';
+import { nostrApi, Contact, UserProfile } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { format } from 'date-fns';
@@ -16,6 +16,7 @@ export default function SendReminderModal({
 }: SendReminderModalProps) {
   const { pubkey, relays, nsec } = useAppStore();
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedPubkey, setSelectedPubkey] = useState<string | null>(null);
@@ -29,7 +30,20 @@ export default function SendReminderModal({
       setLoading(true);
       nostrApi
         .fetchContactList(pubkey, relays)
-        .then(setContacts)
+        .then((fetchedContacts) => {
+          setContacts(fetchedContacts);
+          // Fetch profiles for these contacts
+          const pks = fetchedContacts.map((c) => c.pubkey);
+          if (pks.length > 0) {
+            nostrApi.fetchProfiles(pks, relays).then((fetchedProfiles) => {
+              const profileMap: Record<string, UserProfile> = {};
+              fetchedProfiles.forEach((p) => {
+                profileMap[p.pubkey] = p;
+              });
+              setProfiles(profileMap);
+            });
+          }
+        })
         .catch(console.error)
         .finally(() => setLoading(false));
     }
@@ -47,8 +61,28 @@ export default function SendReminderModal({
     setSending(true);
     setError(null);
     try {
-      await nostrApi.sendDirectMessage(nsec, selectedPubkey, message, relays);
-      // alert('Reminder sent!'); // Removed alert to keep it clean, maybe close immediately or show success UI
+      // Ensure we have a hex pubkey for the selected recipient
+      const hexPubkey = selectedPubkey.startsWith('npub')
+        ? await nostrApi.parsePubkey(selectedPubkey)
+        : selectedPubkey;
+
+      await nostrApi.sendDirectMessage(nsec, hexPubkey, message, relays);
+
+      // Add to contact list if new
+      const isExisting = contacts.some((c) => c.pubkey === hexPubkey);
+
+      if (!isExisting) {
+        const newContact: Contact = {
+          pubkey: hexPubkey,
+          alias: search.startsWith('npub')
+            ? search.substring(0, 12) + '...'
+            : null,
+        };
+        const updatedContacts = [...contacts, newContact];
+        await nostrApi.updateContactList(nsec, relays, updatedContacts);
+        setContacts(updatedContacts);
+      }
+
       onClose();
     } catch (e) {
       console.error(e);
@@ -65,8 +99,12 @@ export default function SendReminderModal({
     // simple search
     if (!search) return true;
     const term = search.toLowerCase();
+    const profile = profiles[c.pubkey];
     return (
       (c.alias && c.alias.toLowerCase().includes(term)) ||
+      (profile?.name && profile.name.toLowerCase().includes(term)) ||
+      (profile?.display_name &&
+        profile.display_name.toLowerCase().includes(term)) ||
       c.pubkey.includes(term)
     );
   });
@@ -143,29 +181,54 @@ export default function SendReminderModal({
                 No contacts found
               </div>
             ) : (
-              filteredContacts.map((contact) => (
-                <button
-                  key={contact.pubkey}
-                  onClick={() => setSelectedPubkey(contact.pubkey)}
-                  className={`flex w-full items-center gap-3 rounded-lg p-3 text-left transition-colors ${
-                    selectedPubkey === contact.pubkey
-                      ? 'border border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-900/30'
-                      : 'border border-transparent hover:bg-white dark:hover:bg-zinc-700/50'
-                  }`}
-                >
-                  <div className='flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-zinc-200 dark:bg-zinc-600'>
-                    <User className='h-4 w-4 text-zinc-500 dark:text-zinc-300' />
-                  </div>
-                  <div className='min-w-0 flex-1'>
-                    <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
-                      {contact.alias || 'Unknown'}
+              filteredContacts.map((contact) => {
+                const profile = profiles[contact.pubkey];
+                const name =
+                  profile?.display_name ||
+                  profile?.name ||
+                  contact.alias ||
+                  'Unknown';
+
+                return (
+                  <button
+                    key={contact.pubkey}
+                    onClick={() => setSelectedPubkey(contact.pubkey)}
+                    className={`flex w-full items-center gap-3 rounded-lg p-3 text-left transition-colors ${
+                      selectedPubkey === contact.pubkey
+                        ? 'border border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-900/30'
+                        : 'border border-transparent hover:bg-white dark:hover:bg-zinc-700/50'
+                    }`}
+                  >
+                    <div className='flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-600'>
+                      {profile?.picture ? (
+                        <img
+                          src={profile.picture}
+                          alt={name}
+                          className='h-full w-full object-cover'
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = '';
+                            (e.target as HTMLImageElement).style.display =
+                              'none';
+                          }}
+                        />
+                      ) : null}
+                      {(!profile?.picture ||
+                        (profile?.picture &&
+                          profiles[contact.pubkey]?.picture === '')) && (
+                        <User className='h-4 w-4 text-zinc-500 dark:text-zinc-300' />
+                      )}
                     </div>
-                    <div className='truncate text-xs text-zinc-500'>
-                      {contact.pubkey}
+                    <div className='min-w-0 flex-1'>
+                      <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
+                        {name}
+                      </div>
+                      <div className='truncate text-xs text-zinc-500'>
+                        {contact.pubkey}
+                      </div>
                     </div>
-                  </div>
-                </button>
-              ))
+                  </button>
+                );
+              })
             )}
           </div>
 

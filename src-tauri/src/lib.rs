@@ -10,11 +10,14 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::greet,
             commands::nostr::verify_nsec,
+            commands::nostr::parse_pubkey,
             commands::nostr::generate_new_nsec,
             commands::nostr::fetch_calendar_events,
             commands::nostr::publish_calendar_event,
             commands::nostr::delete_calendar_event,
             commands::nostr::fetch_contact_list,
+            commands::nostr::update_contact_list,
+            commands::nostr::fetch_profiles,
             commands::nostr::send_direct_message
         ])
         .run(tauri::generate_context!())
