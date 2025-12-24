@@ -191,4 +191,15 @@ export const nostrApi = {
       eventAuthor,
     });
   },
+
+  updateSyncSettings: async (settings: {
+    local_relay: string | null;
+    remote_relays: string[];
+    pubkey: string | null;
+    nsec: string | null;
+    interval_minutes: number;
+    enabled: boolean;
+  }): Promise<void> => {
+    return await invoke('update_sync_settings', { settings });
+  },
 };

@@ -1,0 +1,313 @@
+use nostr_sdk::prelude::*;
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::AppHandle;
+use tokio::sync::RwLock;
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct SyncSettings {
+    pub local_relay: Option<String>,
+    pub remote_relays: Vec<String>,
+    pub pubkey: Option<String>,
+    pub nsec: Option<String>,
+    pub interval_minutes: u64,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Default)]
+struct RelaySyncState {
+    local_last_synced: Option<u64>,
+    remote_last_synced: Option<u64>,
+}
+
+#[derive(Clone)]
+pub struct SyncManager {
+    settings: Arc<RwLock<SyncSettings>>,
+    relay_states: Arc<RwLock<HashMap<String, RelaySyncState>>>,
+}
+
+impl SyncManager {
+    pub fn new() -> Self {
+        Self {
+            settings: Arc::new(RwLock::new(SyncSettings::default())),
+            relay_states: Arc::new(RwLock::new(HashMap::new())),
+        }
+    }
+
+    pub async fn update_settings(&self, new_settings: SyncSettings) {
+        let mut settings = self.settings.write().await;
+        *settings = new_settings;
+    }
+
+    pub async fn run_loop(&self, _app: AppHandle) {
+        let mut interval = tokio::time::interval(Duration::from_secs(60));
+
+        loop {
+            interval.tick().await;
+
+            let current_settings = self.settings.read().await.clone();
+
+            if !current_settings.enabled
+                || current_settings.local_relay.is_none()
+                || current_settings.pubkey.is_none()
+                || current_settings.nsec.is_none()
+            {
+                continue;
+            }
+
+            if current_settings.local_relay.is_none()
+                || current_settings.pubkey.is_none()
+                || current_settings.nsec.is_none()
+            {
+                continue;
+            }
+
+            let local_relay = current_settings.local_relay.unwrap();
+            let remote_relays = current_settings.remote_relays;
+            let pubkey_str = current_settings.pubkey.unwrap();
+            let nsec = current_settings.nsec.unwrap();
+
+            let desired_duration = Duration::from_secs(current_settings.interval_minutes * 60);
+            if interval.period() != desired_duration && desired_duration.as_secs() > 0 {
+                interval = tokio::time::interval(desired_duration);
+                interval.tick().await;
+            }
+
+            if let Ok(public_key) = PublicKey::from_hex(&pubkey_str) {
+                let _ = self
+                    .perform_bidirectional_sync(&local_relay, &remote_relays, &nsec, public_key)
+                    .await;
+            }
+        }
+    }
+
+    async fn perform_bidirectional_sync(
+        &self,
+        local_relay: &str,
+        remote_relays: &[String],
+        nsec: &str,
+        public_key: PublicKey,
+    ) -> Result<(), String> {
+        let local_available = self.check_relay_available(local_relay).await;
+
+        if local_available {
+            for remote_relay in remote_relays {
+                let _ = self
+                    .sync_relays(local_relay, remote_relay, nsec, public_key)
+                    .await;
+            }
+        } else {
+            let remote_available = self.check_any_remote_available(remote_relays).await;
+            if remote_available {
+                for remote_relay in remote_relays {
+                    let _ = self
+                        .fetch_from_remote_to_cache(remote_relay, nsec, public_key)
+                        .await;
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    async fn check_relay_available(&self, relay_url: &str) -> bool {
+        let keys = Keys::generate();
+        let client = Client::new(keys);
+
+        if client.add_relay(relay_url).await.is_ok() {
+            client.connect().await;
+
+            let timeout = Duration::from_secs(3);
+            tokio::time::timeout(timeout, async {
+                let filter = Filter::new().kind(Kind::Metadata).limit(1);
+                client.fetch_events(filter, Duration::from_secs(2)).await
+            })
+            .await
+            .is_ok()
+        } else {
+            false
+        }
+    }
+
+    async fn check_any_remote_available(&self, relays: &[String]) -> bool {
+        for relay in relays {
+            if self.check_relay_available(relay).await {
+                return true;
+            }
+        }
+        false
+    }
+
+    async fn sync_relays(
+        &self,
+        relay_a: &str,
+        relay_b: &str,
+        nsec: &str,
+        public_key: PublicKey,
+    ) -> Result<(), String> {
+        let keys = Keys::parse(nsec).map_err(|e| e.to_string())?;
+
+        {
+            let mut states = self.relay_states.write().await;
+            states
+                .entry(relay_a.to_string())
+                .or_insert_with(RelaySyncState::default);
+            states
+                .entry(relay_b.to_string())
+                .or_insert_with(RelaySyncState::default);
+        }
+
+        let (events_a, last_synced_a) = self
+            .fetch_events_with_last_synced(relay_a, &public_key, relay_a)
+            .await?;
+        let (events_b, last_synced_b) = self
+            .fetch_events_with_last_synced(relay_b, &public_key, relay_b)
+            .await?;
+
+        let events_a_map: HashMap<String, Event> = events_a
+            .into_iter()
+            .filter(|e| e.kind.as_u16() == 31922 || e.kind.as_u16() == 31923)
+            .map(|e| (e.id.to_hex(), e))
+            .collect();
+
+        let events_b_map: HashMap<String, Event> = events_b
+            .into_iter()
+            .filter(|e| e.kind.as_u16() == 31922 || e.kind.as_u16() == 31923)
+            .map(|e| (e.id.to_hex(), e))
+            .collect();
+
+        let mut missing_in_b = Vec::new();
+        let mut missing_in_a = Vec::new();
+
+        for (id, event) in &events_a_map {
+            if !events_b_map.contains_key(id) {
+                missing_in_b.push(event.clone());
+            }
+        }
+
+        for (id, event) in &events_b_map {
+            if !events_a_map.contains_key(id) {
+                missing_in_a.push(event.clone());
+            }
+        }
+
+        if !missing_in_b.is_empty() {
+            let client = self
+                .get_client_with_keys(&keys, &[relay_b.to_string()])
+                .await?;
+            for event in &missing_in_b {
+                let _ = client.send_event(event).await;
+            }
+
+            let mut states = self.relay_states.write().await;
+            if let Some(state) = states.get_mut(relay_b) {
+                state.local_last_synced = last_synced_a;
+            }
+        }
+
+        if !missing_in_a.is_empty() {
+            let client = self
+                .get_client_with_keys(&keys, &[relay_a.to_string()])
+                .await?;
+            for event in &missing_in_a {
+                let _ = client.send_event(event).await;
+            }
+
+            let mut states = self.relay_states.write().await;
+            if let Some(state) = states.get_mut(relay_a) {
+                state.remote_last_synced = last_synced_b;
+            }
+        }
+
+        let mut states = self.relay_states.write().await;
+        if let Some(state) = states.get_mut(relay_a) {
+            state.local_last_synced = Some(Timestamp::now().as_secs());
+        }
+        if let Some(state) = states.get_mut(relay_b) {
+            state.remote_last_synced = Some(Timestamp::now().as_secs());
+        }
+
+        Ok(())
+    }
+
+    async fn fetch_events_with_last_synced(
+        &self,
+        relay_url: &str,
+        public_key: &PublicKey,
+        relay_id: &str,
+    ) -> Result<(Vec<Event>, Option<u64>), String> {
+        let keys = Keys::generate();
+        let client = self
+            .get_client_with_keys(&keys, &[relay_url.to_string()])
+            .await?;
+
+        let since_timestamp = {
+            let states = self.relay_states.read().await;
+            states
+                .get(relay_id)
+                .and_then(|s| s.local_last_synced.or(s.remote_last_synced))
+        };
+
+        let mut filter = Filter::new()
+            .authors(vec![*public_key])
+            .kinds([Kind::from(31922), Kind::from(31923)]);
+
+        if let Some(since) = since_timestamp {
+            filter = filter.since(Timestamp::from(since));
+        }
+
+        let events = client
+            .fetch_events(filter, Duration::from_secs(10))
+            .await
+            .map_err(|e| e.to_string())?;
+
+        Ok((events.into_iter().collect(), since_timestamp))
+    }
+
+    async fn fetch_from_remote_to_cache(
+        &self,
+        relay_url: &str,
+        _nsec: &str,
+        public_key: PublicKey,
+    ) -> Result<(), String> {
+        let keys = Keys::generate();
+        let client = self
+            .get_client_with_keys(&keys, &[relay_url.to_string()])
+            .await?;
+
+        let since_timestamp = {
+            let states = self.relay_states.read().await;
+            states.get(relay_url).and_then(|s| s.remote_last_synced)
+        };
+
+        let mut filter = Filter::new()
+            .authors(vec![public_key])
+            .kinds([Kind::from(31922), Kind::from(31923)]);
+
+        if let Some(since) = since_timestamp {
+            filter = filter.since(Timestamp::from(since));
+        }
+
+        let _events = client
+            .fetch_events(filter, Duration::from_secs(10))
+            .await
+            .map_err(|e| e.to_string())?;
+
+        let mut states = self.relay_states.write().await;
+        if let Some(state) = states.get_mut(relay_url) {
+            state.remote_last_synced = Some(Timestamp::now().as_secs());
+        }
+
+        Ok(())
+    }
+
+    async fn get_client_with_keys(&self, keys: &Keys, relays: &[String]) -> Result<Client, String> {
+        let client = Client::new(keys.clone());
+        for relay in relays {
+            client.add_relay(relay).await.map_err(|e| e.to_string())?;
+        }
+        client.connect().await;
+        Ok(client)
+    }
+}

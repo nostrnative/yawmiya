@@ -12,6 +12,9 @@ import {
   User,
   ExternalLink,
   Calendar as CalendarIcon,
+  Database,
+  Cloud,
+  CloudOff,
 } from 'lucide-react';
 
 export default function Settings() {
@@ -30,15 +33,27 @@ export default function Settings() {
     setSelectedCalendarId,
     theme,
     setTheme,
+    localRelay,
+    setLocalRelay,
+    syncEnabled,
+    setSyncEnabled,
+    syncIntervalMinutes,
+    setSyncIntervalMinutes,
   } = useAppStore();
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
   const [inputNsec, setInputNsec] = useState(nsec || '');
   const [newRelay, setNewRelay] = useState('');
+  const [inputLocalRelay, setInputLocalRelay] = useState(localRelay || '');
   const [newCalName, setNewCalName] = useState('');
   const [newCalDesc, setNewCalDesc] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const queryClient = useQueryClient();
+
+  const handleLocalRelayChange = (value: string) => {
+    setInputLocalRelay(value);
+    setLocalRelay(value || null);
+  };
 
   // React Query for Contacts
   const contactsQuery = useQuery({
@@ -68,7 +83,6 @@ export default function Settings() {
   const profiles = profilesQuery.data || {};
 
   useEffect(() => {
-    // Sync reminder settings with backend whenever they change
     nostrApi.updateReminderSettings({
       pubkey,
       relays,
@@ -76,6 +90,17 @@ export default function Settings() {
       enabled: notificationsEnabled,
     });
   }, [pubkey, relays, reminderInterval, notificationsEnabled]);
+
+  useEffect(() => {
+    nostrApi.updateSyncSettings({
+      local_relay: localRelay,
+      remote_relays: relays,
+      pubkey,
+      nsec,
+      interval_minutes: syncIntervalMinutes,
+      enabled: syncEnabled,
+    });
+  }, [localRelay, relays, pubkey, nsec, syncIntervalMinutes, syncEnabled]);
 
   const verifyAndConnect = async (keyToVerify: string) => {
     setLoading(true);
@@ -268,6 +293,87 @@ export default function Settings() {
                   <span className='text-sm text-zinc-500'>min</span>
                 </div>
               </div>
+            )}
+          </section>
+
+          {/* Sync Section */}
+          <section className='space-y-4'>
+            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
+              Event Sync (Local-First)
+            </h3>
+            <div className='flex items-center justify-between'>
+              <div className='flex items-center gap-3'>
+                {syncEnabled ? (
+                  <Database className='text-indigo-600' />
+                ) : (
+                  <CloudOff className='text-zinc-400' />
+                )}
+                <span>Enable Background Sync</span>
+              </div>
+              <button
+                onClick={() => setSyncEnabled(!syncEnabled)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${syncEnabled ? 'bg-indigo-600' : 'bg-zinc-300'}`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${syncEnabled ? 'translate-x-6' : 'translate-x-1'}`}
+                />
+              </button>
+            </div>
+
+            {syncEnabled && (
+              <>
+                <div className='space-y-2'>
+                  <label className='text-sm font-medium'>Local Relay URL</label>
+                  <input
+                    type='text'
+                    className='w-full rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
+                    placeholder='wss://localhost:8080'
+                    value={inputLocalRelay}
+                    onChange={(e) => handleLocalRelayChange(e.target.value)}
+                  />
+                  <p className='text-xs text-zinc-500'>
+                    Your local relay for offline-first calendar events
+                  </p>
+                </div>
+
+                <div className='flex items-center justify-between rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
+                  <div className='flex flex-col'>
+                    <span className='text-sm font-medium'>Sync Interval</span>
+                    <span className='text-xs text-zinc-500'>
+                      Minutes between automatic syncs
+                    </span>
+                  </div>
+                  <div className='flex items-center gap-2'>
+                    <input
+                      type='number'
+                      min='1'
+                      max='60'
+                      value={syncIntervalMinutes}
+                      onChange={(e) =>
+                        setSyncIntervalMinutes(parseInt(e.target.value) || 1)
+                      }
+                      className='w-16 rounded-md border border-zinc-200 p-1 text-center dark:border-zinc-800 dark:bg-zinc-950'
+                    />
+                    <span className='text-sm text-zinc-500'>min</span>
+                  </div>
+                </div>
+
+                <div className='rounded-lg border border-indigo-200 bg-indigo-50 p-3 dark:border-indigo-900 dark:bg-indigo-950/30'>
+                  <div className='flex items-start gap-2'>
+                    <Cloud className='mt-0.5 h-4 w-4 text-indigo-600' />
+                    <div className='flex-1'>
+                      <p className='text-xs font-medium text-indigo-900 dark:text-indigo-200'>
+                        How it works
+                      </p>
+                      <p className='mt-1 text-xs text-indigo-700 dark:text-indigo-300'>
+                        Events sync bidirectionally between your local relay and
+                        remote relays. Only new or modified events are synced
+                        for efficiency.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </>
             )}
           </section>
 

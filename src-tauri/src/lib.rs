@@ -1,7 +1,9 @@
 mod commands;
 mod reminders;
+mod sync;
 
 use reminders::{ReminderManager, ReminderSettings};
+use sync::{SyncManager, SyncSettings};
 
 #[tauri::command]
 async fn update_reminder_settings(
@@ -12,10 +14,22 @@ async fn update_reminder_settings(
     Ok(())
 }
 
+#[tauri::command]
+async fn update_sync_settings(
+    settings: SyncSettings,
+    manager: tauri::State<'_, SyncManager>,
+) -> Result<(), String> {
+    manager.update_settings(settings).await;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let reminder_manager = ReminderManager::new();
     let reminder_manager_clone = reminder_manager.clone();
+
+    let sync_manager = SyncManager::new();
+    let sync_manager_clone = sync_manager.clone();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
@@ -23,11 +37,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(reminder_manager)
+        .manage(sync_manager)
         .setup(|app| {
             let handle = app.handle().clone();
+            let handle_clone = handle.clone();
 
             tauri::async_runtime::spawn(async move {
                 reminder_manager_clone.run_loop(handle).await;
+            });
+
+            tauri::async_runtime::spawn(async move {
+                sync_manager_clone.run_loop(handle_clone).await;
             });
 
             Ok(())
@@ -50,7 +70,8 @@ pub fn run() {
             commands::nostr::delete_calendar,
             commands::nostr::fetch_rsvps,
             commands::nostr::publish_rsvp,
-            update_reminder_settings
+            update_reminder_settings,
+            update_sync_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
