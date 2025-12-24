@@ -48,6 +48,7 @@ export default function Settings() {
   const [newCalName, setNewCalName] = useState('');
   const [newCalDesc, setNewCalDesc] = useState('');
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
   const queryClient = useQueryClient();
 
@@ -133,6 +134,19 @@ export default function Settings() {
       setNewCalDesc('');
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const handleManualSync = async () => {
+    setSyncing(true);
+    setError('');
+    try {
+      await nostrApi.triggerSync();
+      queryClient.invalidateQueries();
+    } catch (e: any) {
+      setError('Sync failed: ' + e.toString());
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -355,6 +369,17 @@ export default function Settings() {
                     </div>
                   </div>
                 </div>
+
+                <button
+                  onClick={handleManualSync}
+                  disabled={syncing}
+                  className='mt-4 flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:opacity-50'
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`}
+                  />
+                  {syncing ? 'Syncing...' : 'Sync Now'}
+                </button>
               </>
             )}
           </section>

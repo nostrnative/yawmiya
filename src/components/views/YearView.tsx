@@ -14,6 +14,8 @@ import {
   addYears,
   subYears,
   isSameYear,
+  startOfDay,
+  isSameDay,
 } from 'date-fns';
 import { ExternalLink, LayoutGrid, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -151,14 +153,30 @@ function MonthSmallGrid({
   const days = eachDayOfInterval({ start: startDate, end: endDate });
   const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-  const eventDays = new Set(
-    events
-      .filter((e) => {
-        const start = new Date(e.start * 1000);
-        return isSameMonth(start, monthDate) && isSameYear(start, monthDate);
-      })
-      .map((e) => new Date(e.start * 1000).toDateString())
-  );
+  const monthStart = startOfMonth(monthDate);
+  const monthEnd = endOfMonth(monthDate);
+
+  const eventDays = new Set<string>();
+  events.forEach((e) => {
+    const start = new Date(e.start * 1000);
+    const end = e.end ? new Date(e.end * 1000) : start;
+
+    if (start <= monthEnd && end >= monthStart) {
+      const intervalStart = start < monthStart ? monthStart : start;
+      const intervalEnd = end > monthEnd ? monthEnd : end;
+
+      try {
+        eachDayOfInterval({
+          start: startOfDay(intervalStart),
+          end: startOfDay(intervalEnd),
+        }).forEach((day) => {
+          eventDays.add(day.toDateString());
+        });
+      } catch (e) {
+        // Handle invalid intervals
+      }
+    }
+  });
 
   return (
     <div className='group flex flex-col'>
@@ -233,7 +251,10 @@ function MonthListView({
   const monthEvents = events
     .filter((e) => {
       const start = new Date(e.start * 1000);
-      return isSameMonth(start, monthDate) && isSameYear(start, monthDate);
+      const end = e.end ? new Date(e.end * 1000) : start;
+      const monthStart = startOfMonth(monthDate);
+      const monthEnd = endOfMonth(monthDate);
+      return start <= monthEnd && end >= monthStart;
     })
     .sort((a, b) => a.start - b.start);
 
@@ -250,35 +271,43 @@ function MonthListView({
       <div className='flex-1'>
         <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
           {monthEvents.length > 0 ? (
-            monthEvents.map((event) => (
-              <div
-                key={event.id}
-                className='flex flex-col overflow-hidden rounded-xl border border-zinc-100 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50'
-              >
-                <div className='mb-2 flex items-center gap-3'>
-                  <div
-                    className='h-6 w-1 rounded-full'
-                    style={{ backgroundColor: event.color || '#3b82f6' }}
-                  />
-                  <span className='text-xs font-bold text-zinc-400 dark:text-zinc-500'>
-                    {format(new Date(event.start * 1000), 'EEE, MMM d')}
-                  </span>
-                  {!event.isAllDay && (
-                    <span className='text-xs font-medium text-zinc-400'>
-                      {format(new Date(event.start * 1000), 'HH:mm')}
+            monthEvents.map((event) => {
+              const start = new Date(event.start * 1000);
+              const end = event.end ? new Date(event.end * 1000) : start;
+              const isRange = !isSameDay(start, end);
+
+              return (
+                <div
+                  key={event.id}
+                  className='flex flex-col overflow-hidden rounded-xl border border-zinc-100 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50'
+                >
+                  <div className='mb-2 flex flex-wrap items-center gap-x-3 gap-y-1'>
+                    <div
+                      className='h-6 w-1 rounded-full'
+                      style={{ backgroundColor: event.color || '#3b82f6' }}
+                    />
+                    <span className='text-xs font-bold text-zinc-400 dark:text-zinc-500'>
+                      {format(start, 'MMM d')}
+                      {isRange && ` - ${format(end, 'MMM d')}`}
                     </span>
+                    {!event.isAllDay && (
+                      <span className='text-xs font-medium text-zinc-400'>
+                        {format(start, 'HH:mm')}
+                        {isRange && ` - ${format(end, 'HH:mm')}`}
+                      </span>
+                    )}
+                  </div>
+                  <h4 className='truncate font-bold text-zinc-800 dark:text-zinc-200'>
+                    {event.title}
+                  </h4>
+                  {event.location && (
+                    <p className='mt-1 truncate text-xs text-zinc-500'>
+                      {event.location}
+                    </p>
                   )}
                 </div>
-                <h4 className='truncate font-bold text-zinc-800 dark:text-zinc-200'>
-                  {event.title}
-                </h4>
-                {event.location && (
-                  <p className='mt-1 truncate text-xs text-zinc-500'>
-                    {event.location}
-                  </p>
-                )}
-              </div>
-            ))
+              );
+            })
           ) : (
             <div className='flex h-full items-center justify-center rounded-xl border-2 border-dashed border-zinc-100 bg-zinc-50/30 p-8 dark:border-zinc-800 dark:bg-zinc-900/30'>
               <p className='text-sm font-medium text-zinc-400'>

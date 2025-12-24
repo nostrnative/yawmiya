@@ -296,7 +296,6 @@ export default function WeekView({
               const dayEnd = endOfDay(day);
 
               const dayEventsRaw = events.filter((e) => {
-                if (e.isAllDay) return false;
                 const start = new Date(e.start * 1000);
                 let end = e.end
                   ? new Date(e.end * 1000)
@@ -308,19 +307,29 @@ export default function WeekView({
               });
 
               const layoutEvents: DayEventLayout[] = dayEventsRaw.map((e) => {
-                const actualStart = new Date(e.start * 1000);
-                let actualEnd = e.end
-                  ? new Date(e.end * 1000)
-                  : addMinutes(actualStart, 60);
-                if (actualEnd.getTime() <= actualStart.getTime()) {
-                  actualEnd = addMinutes(actualStart, 15);
+                let visualStart: Date;
+                let visualEnd: Date;
+
+                if (e.isAllDay) {
+                  visualStart = dayStart;
+                  visualEnd = dayEnd;
+                } else {
+                  const actualStart = new Date(e.start * 1000);
+                  let actualEnd = e.end
+                    ? new Date(e.end * 1000)
+                    : addMinutes(actualStart, 60);
+                  if (actualEnd.getTime() <= actualStart.getTime()) {
+                    actualEnd = addMinutes(actualStart, 15);
+                  }
+                  visualStart = actualStart < dayStart ? dayStart : actualStart;
+                  visualEnd = actualEnd > dayEnd ? dayEnd : actualEnd;
                 }
-                const visualStart =
-                  actualStart < dayStart ? dayStart : actualStart;
-                const visualEnd = actualEnd > dayEnd ? dayEnd : actualEnd;
+
                 const startMin = differenceInMinutes(visualStart, dayStart);
                 let duration = differenceInMinutes(visualEnd, visualStart);
-                if (duration < 15) duration = 15;
+                if (!e.isAllDay && duration < 15) duration = 15;
+                if (e.isAllDay) duration = 1440;
+
                 return {
                   event: e,
                   visualStart,

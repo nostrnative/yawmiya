@@ -3,8 +3,8 @@ mod reminders;
 mod sync;
 
 use reminders::{ReminderManager, ReminderSettings};
-use sync::{SyncManager, SyncSettings};
 use std::sync::Arc;
+use sync::{SyncManager, SyncSettings};
 use tokio::sync::RwLock;
 
 #[derive(Clone)]
@@ -31,6 +31,11 @@ async fn update_sync_settings(
     let mut current = state.settings.write().await;
     *current = settings;
     Ok(())
+}
+
+#[tauri::command]
+async fn trigger_sync(manager: tauri::State<'_, SyncManager>) -> Result<(), String> {
+    manager.manual_sync().await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -86,7 +91,8 @@ pub fn run() {
             commands::nostr::fetch_rsvps,
             commands::nostr::publish_rsvp,
             update_reminder_settings,
-            update_sync_settings
+            update_sync_settings,
+            trigger_sync
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

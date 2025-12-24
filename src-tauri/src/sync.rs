@@ -42,6 +42,30 @@ impl SyncManager {
         *settings = new_settings;
     }
 
+    pub async fn manual_sync(&self) -> Result<(), String> {
+        let current_settings = self.settings.read().await.clone();
+
+        if !current_settings.enabled {
+            return Err("Sync is disabled".to_string());
+        }
+        if current_settings.local_relay.is_none() {
+            return Err("Local relay not configured".to_string());
+        }
+        if current_settings.pubkey.is_none() || current_settings.nsec.is_none() {
+            return Err("Nostr credentials not configured".to_string());
+        }
+
+        let local_relay = current_settings.local_relay.unwrap();
+        let remote_relays = current_settings.remote_relays;
+        let pubkey_str = current_settings.pubkey.unwrap();
+        let nsec = current_settings.nsec.unwrap();
+
+        let public_key = PublicKey::from_hex(&pubkey_str).map_err(|e| e.to_string())?;
+
+        self.perform_bidirectional_sync(&local_relay, &remote_relays, &nsec, public_key)
+            .await
+    }
+
     pub async fn run_loop(&self, _app: AppHandle) {
         let mut interval = tokio::time::interval(Duration::from_secs(60));
 
