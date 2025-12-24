@@ -138,20 +138,18 @@ export default function ViewEventModal({
           {event.invitees && event.invitees.length > 0 && (
             <div className='grid gap-2'>
               <Label>Guests</Label>
-              <div className='rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100'>
-                <div className='flex flex-wrap justify-end gap-2 text-sm'>
-                  <div className='rounded-full bg-green-100 px-3 py-1 text-green-700 dark:bg-green-900/30 dark:text-green-400'>
-                    Accepted:{' '}
-                    {rsvps.filter((r) => r.status === 'accepted').length}
-                  </div>
-                  <div className='rounded-full bg-red-100 px-3 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-400'>
-                    Declined:{' '}
-                    {rsvps.filter((r) => r.status === 'declined').length}
-                  </div>
-                  <div className='rounded-full bg-yellow-100 px-3 py-1 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'>
-                    Tentative:{' '}
-                    {rsvps.filter((r) => r.status === 'tentative').length}
-                  </div>
+              <div className='flex justify-end gap-2 text-sm'>
+                <div className='rounded-full bg-green-100 px-3 py-1 text-green-700 dark:bg-green-900/30 dark:text-green-400'>
+                  Accepted:{' '}
+                  {rsvps.filter((r) => r.status === 'accepted').length}
+                </div>
+                <div className='rounded-full bg-red-100 px-3 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-400'>
+                  Declined:{' '}
+                  {rsvps.filter((r) => r.status === 'declined').length}
+                </div>
+                <div className='rounded-full bg-yellow-100 px-3 py-1 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'>
+                  Tentative:{' '}
+                  {rsvps.filter((r) => r.status === 'tentative').length}
                 </div>
               </div>
             </div>

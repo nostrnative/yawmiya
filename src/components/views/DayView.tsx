@@ -9,10 +9,11 @@ import {
   endOfDay,
   differenceInMinutes,
 } from 'date-fns';
-import { PersonStanding, Loader2 } from 'lucide-react';
+import { PersonStanding, Loader2, Users } from 'lucide-react';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
+import { useAppStore } from '@/lib/store';
 
 interface DayEventLayout {
   event: ParsedEvent;
@@ -91,6 +92,7 @@ export default function DayView({
   const PIXELS_PER_MINUTE = 1;
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const { pubkey } = useAppStore();
   const [selection, setSelection] = useState<{
     day: Date;
     startMin: number;
@@ -426,7 +428,13 @@ export default function DayView({
                           <div className='flex items-center gap-1 overflow-hidden font-semibold'>
                             <span className='truncate'>{event.title}</span>
                             {event.invitees.length > 0 && (
-                              <PersonStanding className='h-3 w-3 flex-shrink-0' />
+                              <>
+                                {event.pubkey === pubkey ? (
+                                  <PersonStanding className='h-3 w-3 flex-shrink-0' />
+                                ) : (
+                                  <Users className='h-3 w-3 flex-shrink-0' />
+                                )}
+                              </>
                             )}
                           </div>
                           <div className='truncate'>{formattedTime}</div>

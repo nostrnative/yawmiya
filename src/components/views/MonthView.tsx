@@ -13,10 +13,11 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
-import { Bell, LucidePersonStanding, Loader2 } from 'lucide-react';
+import { Bell, LucidePersonStanding, LucideUsers, Loader2 } from 'lucide-react';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
+import { useAppStore } from '@/lib/store';
 
 // Event layout calculation for consistent multi-day positioning
 function calculateEventLayout(events: ParsedEvent[], days: Date[]) {
@@ -102,6 +103,7 @@ export default function MonthView({
   onViewSwitch,
   onSelectionChange,
 }: ViewProps) {
+  const { pubkey } = useAppStore();
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(monthStart);
   const startDate = startOfWeek(monthStart);
@@ -437,7 +439,13 @@ export default function MonthView({
                                 {event.title}
                               </span>
                               {event.invitees.length > 0 && (
-                                <LucidePersonStanding className='h-2.5 w-2.5 flex-shrink-0 opacity-70 sm:h-3 sm:w-3' />
+                                <>
+                                  {event.pubkey === pubkey ? (
+                                    <LucidePersonStanding className='h-2.5 w-2.5 flex-shrink-0 opacity-70 sm:h-3 sm:w-3' />
+                                  ) : (
+                                    <LucideUsers className='h-2.5 w-2.5 flex-shrink-0 opacity-70 sm:h-3 sm:w-3' />
+                                  )}
+                                </>
                               )}
                             </>
                           )}
