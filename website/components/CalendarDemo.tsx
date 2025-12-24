@@ -61,10 +61,10 @@ export default function CalendarDemo() {
             {format(currentDate, 'MMMM yyyy')}
           </span>
         </div>
-        <div className='flex gap-1'>
-          <div className='h-2 w-2 rounded-full bg-red-400' />
-          <div className='h-2 w-2 rounded-full bg-yellow-400' />
-          <div className='h-2 w-2 rounded-full bg-green-400' />
+        <div className='flex gap-1.5'>
+          <div className='h-3 w-3 rounded-full border border-[#E0443E] bg-[#FF5F57]' />
+          <div className='h-3 w-3 rounded-full border border-[#D89E24] bg-[#FEBC2E]' />
+          <div className='h-3 w-3 rounded-full border border-[#1AAB29] bg-[#28C840]' />
         </div>
       </div>
 
@@ -91,7 +91,7 @@ export default function CalendarDemo() {
               <div
                 key={day.toString()}
                 className={cn(
-                  'group relative min-h-[80px] border-r border-b border-zinc-100 p-1 transition-colors sm:min-h-[100px] dark:border-zinc-800/50',
+                  'group relative min-h-[80px] border-r border-b border-zinc-100 p-1 transition-colors hover:bg-zinc-50/50 sm:min-h-[100px] dark:border-zinc-800/50 dark:hover:bg-zinc-900/30',
                   !isSameMonth(day, monthStart) &&
                     'bg-zinc-50/30 text-zinc-400 opacity-50 dark:bg-zinc-900/50',
                   idx % 7 === 0 && 'border-l'
@@ -113,11 +113,12 @@ export default function CalendarDemo() {
                     <div
                       key={event.id}
                       className={cn(
-                        'flex h-4 items-center truncate rounded-sm px-1 text-[9px] font-medium text-white shadow-sm sm:h-5 sm:text-[10px]',
+                        'flex h-4 items-center truncate rounded-sm px-1 text-[9px] font-medium text-white/90 shadow-sm sm:h-5 sm:text-[10px]',
                         event.color
                       )}
                     >
-                      {event.title}
+                      <div className='absolute top-0 bottom-0 left-0 w-0.5 bg-white/20' />
+                      <span className='truncate pl-1'>{event.title}</span>
                     </div>
                   ))}
                 </div>
