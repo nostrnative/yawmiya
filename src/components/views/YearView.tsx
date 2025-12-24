@@ -148,7 +148,7 @@ export default function YearView({
 
 interface MonthSmallGridProps {
   monthDate: Date;
-  onViewSwitch: any;
+  onViewSwitch: ViewProps['onViewSwitch'];
   events: ParsedEvent[];
 }
 
@@ -217,11 +217,16 @@ function MonthSmallGrid({
           return (
             <div
               key={idx}
+              onClick={() =>
+                isSameMonth(day, monthDate) && onViewSwitch?.('day', day)
+              }
               className={cn(
                 'relative flex aspect-square items-center justify-center rounded-full text-[10px] transition-colors sm:text-[11px]',
-                !isSameMonth(day, monthDate) && 'invisible',
+                !isSameMonth(day, monthDate)
+                  ? 'invisible'
+                  : 'cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800',
                 isToday(day)
-                  ? 'bg-indigo-600 font-bold text-white shadow-sm'
+                  ? 'bg-indigo-600 font-bold text-white shadow-sm hover:bg-indigo-700 dark:hover:bg-indigo-500'
                   : 'text-zinc-600 dark:text-zinc-400'
               )}
             >
@@ -248,7 +253,7 @@ function MonthSmallGrid({
 
 interface MonthListViewProps {
   monthDate: Date;
-  onViewSwitch: any;
+  onViewSwitch: ViewProps['onViewSwitch'];
   events: ParsedEvent[];
 }
 
@@ -288,7 +293,8 @@ function MonthListView({
               return (
                 <div
                   key={event.id}
-                  className='flex flex-col overflow-hidden rounded-xl border border-zinc-100 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50'
+                  onClick={() => onViewSwitch?.('day', start)}
+                  className='flex cursor-pointer flex-col overflow-hidden rounded-xl border border-zinc-100 bg-zinc-50/50 p-4 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:bg-zinc-800/80'
                 >
                   <div className='mb-2 flex flex-wrap items-center gap-x-3 gap-y-1'>
                     <div
