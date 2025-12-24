@@ -133,7 +133,7 @@ export default function Calendar() {
   return (
     <div className='flex h-full w-full bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>
       {/* Desktop Sidebar */}
-      <div className='hidden w-64 flex-col border-r border-zinc-200 sm:flex dark:border-zinc-800'>
+      <div className='hidden w-64 flex-col border-r border-zinc-200 lg:flex dark:border-zinc-800'>
         <div className='flex items-center gap-3 p-6 pb-2'>
           <img
             src='/icon.png'
@@ -151,7 +151,7 @@ export default function Calendar() {
         {/* Header - Mobile First */}
         <div className='sticky top-0 z-40 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950'>
           {/* Mobile Header */}
-          <div className='flex items-center justify-between px-4 py-3 sm:hidden'>
+          <div className='flex items-center justify-between px-4 py-3 md:hidden'>
             <div className='flex items-center gap-3'>
               <img
                 src='/icon.png'
@@ -186,7 +186,7 @@ export default function Calendar() {
           </div>
 
           {/* Mobile Sub-header */}
-          <div className='flex items-center justify-between px-4 pb-3 sm:hidden'>
+          <div className='flex items-center justify-between px-4 pb-3 md:hidden'>
             <button
               onClick={() => setShowCalendarSwitcher(true)}
               className='flex touch-manipulation items-center gap-1 text-sm font-medium text-indigo-600 outline-none dark:text-indigo-400'
@@ -233,7 +233,7 @@ export default function Calendar() {
           </div>
 
           {/* Desktop Header */}
-          <div className='hidden items-center justify-between px-6 py-4 sm:flex'>
+          <div className='hidden items-center justify-between px-6 py-4 md:flex'>
             <div className='flex items-center gap-4'>
               <div className='flex items-center gap-3'>
                 <img
@@ -242,7 +242,7 @@ export default function Calendar() {
                   className='h-10 w-10 rounded-xl shadow-sm'
                 />
                 <h1 className='text-2xl font-semibold text-zinc-800 dark:text-zinc-100'>
-                  {format(currentDate, 'MMMM yyyy')}
+                  {format(currentDate, 'MMM yyyy')}
                 </h1>
               </div>
               <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
