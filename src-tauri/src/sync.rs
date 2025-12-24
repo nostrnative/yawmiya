@@ -5,7 +5,7 @@ use std::time::Duration;
 use tauri::AppHandle;
 use tokio::sync::RwLock;
 
-const SYNC_KINDS: &[u16] = &[31922, 31923, 31924, 31925, 3];
+const SYNC_KINDS: &[u16] = &[31922, 31923, 31924, 31925, 3, 0];
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SyncSettings {
@@ -292,12 +292,41 @@ impl SyncManager {
         //     filter = filter.since(Timestamp::from(since));
         // }
 
-        let events = client
+        let mut events: Vec<Event> = client
             .fetch_events(filter, Duration::from_secs(10))
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .collect();
 
-        Ok((events.into_iter().collect(), since_timestamp))
+        // Sync contact list profiles
+        let mut contact_pks = std::collections::HashSet::new();
+        for event in &events {
+            if event.kind == Kind::ContactList {
+                for tag in event.tags.iter() {
+                    let t = tag.clone().to_vec();
+                    if t.len() >= 2 && t[0] == "p" {
+                        if let Ok(pk) = PublicKey::from_hex(&t[1]) {
+                            contact_pks.insert(pk);
+                        }
+                    }
+                }
+            }
+        }
+
+        if !contact_pks.is_empty() {
+            let contact_filter = Filter::new()
+                .authors(contact_pks.into_iter().collect::<Vec<_>>())
+                .kind(Kind::Metadata);
+            if let Ok(contact_metadata) = client
+                .fetch_events(contact_filter, Duration::from_secs(10))
+                .await
+            {
+                events.extend(contact_metadata);
+            }
+        }
+
+        Ok((events, since_timestamp))
     }
 
     async fn fetch_from_remote_to_cache(
@@ -324,10 +353,39 @@ impl SyncManager {
         // //     filter = filter.since(Timestamp::from(since));
         // // }
 
-        let _events = client
+        let mut events: Vec<Event> = client
             .fetch_events(filter, Duration::from_secs(10))
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .collect();
+
+        // Sync contact list profiles
+        let mut contact_pks = std::collections::HashSet::new();
+        for event in &events {
+            if event.kind == Kind::ContactList {
+                for tag in event.tags.iter() {
+                    let t = tag.clone().to_vec();
+                    if t.len() >= 2 && t[0] == "p" {
+                        if let Ok(pk) = PublicKey::from_hex(&t[1]) {
+                            contact_pks.insert(pk);
+                        }
+                    }
+                }
+            }
+        }
+
+        if !contact_pks.is_empty() {
+            let contact_filter = Filter::new()
+                .authors(contact_pks.into_iter().collect::<Vec<_>>())
+                .kind(Kind::Metadata);
+            if let Ok(contact_metadata) = client
+                .fetch_events(contact_filter, Duration::from_secs(10))
+                .await
+            {
+                events.extend(contact_metadata);
+            }
+        }
 
         let mut states = self.relay_states.write().await;
         if let Some(state) = states.get_mut(relay_url) {
