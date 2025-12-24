@@ -281,13 +281,14 @@ impl SyncManager {
                 .and_then(|s| s.local_last_synced.or(s.remote_last_synced))
         };
 
-        let mut filter = Filter::new()
+        let filter = Filter::new()
             .authors(vec![*public_key])
             .kinds([Kind::from(31922), Kind::from(31923)]);
 
-        if let Some(since) = since_timestamp {
-            filter = filter.since(Timestamp::from(since));
-        }
+        // for now we just sync all events
+        // if let Some(since) = since_timestamp {
+        //     filter = filter.since(Timestamp::from(since));
+        // }
 
         let events = client
             .fetch_events(filter, Duration::from_secs(10))
@@ -308,18 +309,18 @@ impl SyncManager {
             .get_client_with_keys(&keys, &[relay_url.to_string()])
             .await?;
 
-        let since_timestamp = {
-            let states = self.relay_states.read().await;
-            states.get(relay_url).and_then(|s| s.remote_last_synced)
-        };
-
-        let mut filter = Filter::new()
+        let filter = Filter::new()
             .authors(vec![public_key])
             .kinds([Kind::from(31922), Kind::from(31923)]);
 
-        if let Some(since) = since_timestamp {
-            filter = filter.since(Timestamp::from(since));
-        }
+        // for now we just sync all events
+        // let since_timestamp = {
+        //     let states = self.relay_states.read().await;
+        //     states.get(relay_url).and_then(|s| s.remote_last_synced)
+        // };
+        // // if let Some(since) = since_timestamp {
+        // //     filter = filter.since(Timestamp::from(since));
+        // // }
 
         let _events = client
             .fetch_events(filter, Duration::from_secs(10))
