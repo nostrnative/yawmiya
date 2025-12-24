@@ -9,9 +9,16 @@ import {
   endOfWeek,
   startOfDay,
   endOfDay,
+  startOfYear,
+  endOfYear,
+  addYears,
+  subYears,
 } from 'date-fns';
 
-export function useEvents(currentDate: Date, view: 'month' | 'week' | 'day') {
+export function useEvents(
+  currentDate: Date,
+  view: 'year' | 'month' | 'week' | 'day'
+) {
   const { pubkey, nsec, selectedCalendarId, getAllRelays } = useAppStore();
   const queryClient = useQueryClient();
 
@@ -23,7 +30,14 @@ export function useEvents(currentDate: Date, view: 'month' | 'week' | 'day') {
       let rangeStart: number | undefined;
       let rangeEnd: number | undefined;
 
-      if (view === 'month') {
+      if (view === 'year') {
+        rangeStart = Math.floor(
+          subYears(startOfYear(currentDate), 2).getTime() / 1000
+        );
+        rangeEnd = Math.floor(
+          endOfYear(addYears(currentDate, 7)).getTime() / 1000
+        );
+      } else if (view === 'month') {
         rangeStart = Math.floor(
           startOfWeek(startOfMonth(currentDate)).getTime() / 1000
         );

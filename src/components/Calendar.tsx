@@ -7,6 +7,8 @@ import {
   subWeeks,
   addDays,
   subDays,
+  addYears,
+  subYears,
 } from 'date-fns';
 import {
   ChevronLeft,
@@ -30,20 +32,21 @@ import EditEventModal from './EditEventModal';
 import MonthView from './views/MonthView';
 import WeekView from './views/WeekView';
 import DayView from './views/DayView';
+import YearView from './views/YearView';
 
 export interface ViewProps {
   currentDate: Date;
   events: ParsedEvent[];
   onDateClick: (date: Date, endDate?: Date) => void;
   onEventClick: (event: ParsedEvent) => void;
-  onViewSwitch: (view: 'month' | 'week' | 'day', date?: Date) => void;
+  onViewSwitch: (view: 'year' | 'month' | 'week' | 'day', date?: Date) => void;
   onSelectionChange?: (selection: { start: Date; end: Date } | null) => void;
 }
 
 export default function Calendar() {
   const { selectedCalendarId } = useAppStore();
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [view, setView] = useState<'month' | 'week' | 'day'>('month');
+  const [view, setView] = useState<'year' | 'month' | 'week' | 'day'>('month');
   const { events, publishEvents, deleteEvent } = useEvents(currentDate, view);
   const { calendars } = useCalendars();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -53,7 +56,10 @@ export default function Calendar() {
     end: Date;
   } | null>(null);
 
-  const handleViewSwitch = (newView: 'month' | 'week' | 'day', date?: Date) => {
+  const handleViewSwitch = (
+    newView: 'year' | 'month' | 'week' | 'day',
+    date?: Date
+  ) => {
     setView(newView);
     if (date) {
       setCurrentDate(date);
@@ -104,7 +110,13 @@ export default function Calendar() {
   };
 
   const handleNavigate = (direction: 'prev' | 'next') => {
-    if (view === 'month') {
+    if (view === 'year') {
+      setCurrentDate(
+        direction === 'next'
+          ? addYears(currentDate, 1)
+          : subYears(currentDate, 1)
+      );
+    } else if (view === 'month') {
       setCurrentDate(
         direction === 'next'
           ? addMonths(currentDate, 1)
@@ -173,7 +185,9 @@ export default function Calendar() {
                 className='h-8 w-8 rounded-xl shadow-sm'
               />
               <h1 className='text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
-                {format(currentDate, 'MMM yyyy')}
+                {view === 'year'
+                  ? format(currentDate, 'yyyy')
+                  : format(currentDate, 'MMM yyyy')}
               </h1>
             </div>
 
@@ -215,7 +229,7 @@ export default function Calendar() {
             </button>
             {/* Mobile View Switcher */}
             <div className='flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900'>
-              {(['month', 'week', 'day'] as const).map((v) => (
+              {(['year', 'month', 'week', 'day'] as const).map((v) => (
                 <button
                   key={v}
                   onClick={() => setView(v)}
@@ -267,7 +281,9 @@ export default function Calendar() {
                   className='h-10 w-10 rounded-xl shadow-sm'
                 />
                 <h1 className='text-2xl font-semibold text-zinc-800 dark:text-zinc-100'>
-                  {format(currentDate, 'MMM yyyy')}
+                  {view === 'year'
+                    ? format(currentDate, 'yyyy')
+                    : format(currentDate, 'MMM yyyy')}
                 </h1>
               </div>
               <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
@@ -292,6 +308,17 @@ export default function Calendar() {
               </div>
 
               <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
+                <button
+                  onClick={() => setView('year')}
+                  className={cn(
+                    'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                    view === 'year'
+                      ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+                  )}
+                >
+                  Year
+                </button>
                 <button
                   onClick={() => setView('month')}
                   className={cn(
@@ -353,6 +380,16 @@ export default function Calendar() {
           </div>
         </div>
 
+        {view === 'year' && (
+          <YearView
+            currentDate={currentDate}
+            events={events}
+            onDateClick={handleOpenCreateModal}
+            onEventClick={handleEditEvent}
+            onViewSwitch={handleViewSwitch}
+            onSelectionChange={setCurrentSelection}
+          />
+        )}
         {view === 'month' && (
           <MonthView
             currentDate={currentDate}
