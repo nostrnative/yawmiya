@@ -13,7 +13,7 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
-import { Bell, LucidePersonStanding } from 'lucide-react';
+import { Bell, LucidePersonStanding, Loader2 } from 'lucide-react';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -96,6 +96,7 @@ function calculateEventLayout(events: ParsedEvent[], days: Date[]) {
 export default function MonthView({
   currentDate,
   events,
+  isLoading,
   onDateClick,
   onEventClick,
   onViewSwitch,
@@ -251,7 +252,15 @@ export default function MonthView({
       </div>
 
       {/* Grid Body */}
-      <div className='grid flex-1 auto-rows-fr grid-cols-7 sm:grid-rows-5 lg:grid-rows-6'>
+      <div className='relative grid flex-1 auto-rows-fr grid-cols-7 sm:grid-rows-5 lg:grid-rows-6'>
+        {isLoading && (
+          <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
+            <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
+            <p className='text-sm text-zinc-500 dark:text-zinc-400'>
+              Loading events...
+            </p>
+          </div>
+        )}
         {days.map((day, idx) => {
           const normalizeSel = renderSelection;
           const isSelected =

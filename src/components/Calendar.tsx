@@ -37,6 +37,7 @@ import YearView from './views/YearView';
 export interface ViewProps {
   currentDate: Date;
   events: ParsedEvent[];
+  isLoading?: boolean;
   onDateClick: (date: Date, endDate?: Date) => void;
   onEventClick: (event: ParsedEvent) => void;
   onViewSwitch: (view: 'year' | 'month' | 'week' | 'day', date?: Date) => void;
@@ -47,7 +48,10 @@ export default function Calendar() {
   const { selectedCalendarId } = useAppStore();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'year' | 'month' | 'week' | 'day'>('month');
-  const { events, publishEvents, deleteEvent } = useEvents(currentDate, view);
+  const { events, isLoading, publishEvents, deleteEvent } = useEvents(
+    currentDate,
+    view
+  );
   const { calendars } = useCalendars();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -384,6 +388,7 @@ export default function Calendar() {
           <YearView
             currentDate={currentDate}
             events={events}
+            isLoading={isLoading}
             onDateClick={handleOpenCreateModal}
             onEventClick={handleEditEvent}
             onViewSwitch={handleViewSwitch}
@@ -394,6 +399,7 @@ export default function Calendar() {
           <MonthView
             currentDate={currentDate}
             events={events}
+            isLoading={isLoading}
             onDateClick={handleOpenCreateModal}
             onEventClick={handleEditEvent}
             onViewSwitch={handleViewSwitch}
@@ -404,6 +410,7 @@ export default function Calendar() {
           <WeekView
             currentDate={currentDate}
             events={events}
+            isLoading={isLoading}
             onDateClick={handleOpenCreateModal}
             onEventClick={handleEditEvent}
             onViewSwitch={handleViewSwitch}
@@ -414,6 +421,7 @@ export default function Calendar() {
           <DayView
             currentDate={currentDate}
             events={events}
+            isLoading={isLoading}
             onDateClick={handleOpenCreateModal}
             onEventClick={handleEditEvent}
             onViewSwitch={handleViewSwitch}

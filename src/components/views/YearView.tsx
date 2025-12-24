@@ -17,7 +17,7 @@ import {
   startOfDay,
   isSameDay,
 } from 'date-fns';
-import { ExternalLink, LayoutGrid, List } from 'lucide-react';
+import { ExternalLink, LayoutGrid, List, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -26,6 +26,7 @@ export default function YearView({
   currentDate,
   onViewSwitch,
   events,
+  isLoading,
 }: ViewProps) {
   const [displayMode, setDisplayMode] = useState<'grid' | 'list'>('list');
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -83,54 +84,63 @@ export default function YearView({
         ref={scrollContainerRef}
       >
         <div className='mx-auto max-w-7xl'>
-          {years.map((yearDate) => (
-            <div key={yearDate.getFullYear()} className='mb-16 last:mb-0'>
-              <div className='sticky top-[-30px] z-30 mb-8 flex items-center justify-between border-b border-zinc-100 bg-white/80 py-3 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/80'>
-                <h2 className='text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100'>
-                  {yearDate.getFullYear()}
-                </h2>
-                {viewToggle}
-              </div>
-
-              <div
-                className={cn(
-                  displayMode === 'grid'
-                    ? 'grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4'
-                    : 'space-y-12'
-                )}
-              >
-                {eachMonthOfInterval({
-                  start: startOfYear(yearDate),
-                  end: endOfYear(yearDate),
-                }).map((monthDate) => {
-                  const isCurrentMonth =
-                    isSameMonth(monthDate, new Date()) &&
-                    isSameYear(monthDate, new Date());
-
-                  return (
-                    <div
-                      key={monthDate.toString()}
-                      ref={isCurrentMonth ? currentMonthRef : null}
-                    >
-                      {displayMode === 'grid' ? (
-                        <MonthSmallGrid
-                          monthDate={monthDate}
-                          onViewSwitch={onViewSwitch}
-                          events={events}
-                        />
-                      ) : (
-                        <MonthListView
-                          monthDate={monthDate}
-                          onViewSwitch={onViewSwitch}
-                          events={events}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+          {isLoading && (
+            <div className='flex min-h-[200px] flex-col items-center justify-center gap-2'>
+              <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
+              <p className='text-sm text-zinc-500 dark:text-zinc-400'>
+                Loading events...
+              </p>
             </div>
-          ))}
+          )}
+          {!isLoading &&
+            years.map((yearDate) => (
+              <div key={yearDate.getFullYear()} className='mb-16 last:mb-0'>
+                <div className='sticky top-[-30px] z-30 mb-8 flex items-center justify-between border-b border-zinc-100 bg-white/80 py-3 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/80'>
+                  <h2 className='text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100'>
+                    {yearDate.getFullYear()}
+                  </h2>
+                  {viewToggle}
+                </div>
+
+                <div
+                  className={cn(
+                    displayMode === 'grid'
+                      ? 'grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4'
+                      : 'space-y-12'
+                  )}
+                >
+                  {eachMonthOfInterval({
+                    start: startOfYear(yearDate),
+                    end: endOfYear(yearDate),
+                  }).map((monthDate) => {
+                    const isCurrentMonth =
+                      isSameMonth(monthDate, new Date()) &&
+                      isSameYear(monthDate, new Date());
+
+                    return (
+                      <div
+                        key={monthDate.toString()}
+                        ref={isCurrentMonth ? currentMonthRef : null}
+                      >
+                        {displayMode === 'grid' ? (
+                          <MonthSmallGrid
+                            monthDate={monthDate}
+                            onViewSwitch={onViewSwitch}
+                            events={events}
+                          />
+                        ) : (
+                          <MonthListView
+                            monthDate={monthDate}
+                            onViewSwitch={onViewSwitch}
+                            events={events}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
         </div>
       </div>
     </div>
