@@ -28,6 +28,8 @@ export default function Settings() {
     setReminderInterval,
     selectedCalendarId,
     setSelectedCalendarId,
+    theme,
+    setTheme,
   } = useAppStore();
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
   const [inputNsec, setInputNsec] = useState(nsec || '');
@@ -188,6 +190,32 @@ export default function Settings() {
               >
                 Logout
               </button>
+            </div>
+          </section>
+
+          {/* Theme Section */}
+          <section className='space-y-4'>
+            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
+              Theme
+            </h3>
+            <div className='flex items-center justify-between rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
+              <div className='flex flex-col'>
+                <span className='text-sm font-medium'>Appearance</span>
+                <span className='text-xs text-zinc-500'>
+                  Choose your preferred theme
+                </span>
+              </div>
+              <select
+                value={theme}
+                onChange={(e) =>
+                  setTheme(e.target.value as 'light' | 'dark' | 'system')
+                }
+                className='rounded-md border border-zinc-200 bg-white p-2 text-sm dark:border-zinc-800 dark:bg-zinc-950'
+              >
+                <option value='system'>System</option>
+                <option value='light'>Light</option>
+                <option value='dark'>Dark</option>
+              </select>
             </div>
           </section>
 
