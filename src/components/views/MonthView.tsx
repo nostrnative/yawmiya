@@ -254,7 +254,10 @@ export default function MonthView({
       </div>
 
       {/* Grid Body */}
-      <div className='relative grid flex-1 auto-rows-fr grid-cols-7 sm:grid-rows-5 lg:grid-rows-6'>
+      <div
+        className='relative grid flex-1 grid-cols-7'
+        style={{ gridTemplateRows: `repeat(${days.length / 7}, 1fr)` }}
+      >
         {isLoading && (
           <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
             <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
@@ -293,7 +296,7 @@ export default function MonthView({
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               className={cn(
-                'relative min-h-[80] cursor-pointer touch-manipulation border-r border-b border-zinc-200 transition-colors sm:min-h-[100px] dark:border-zinc-800',
+                'relative min-h-0 cursor-pointer touch-manipulation border-r border-b border-zinc-200 transition-colors dark:border-zinc-800',
                 resizeState && 'touch-none',
                 isSelected
                   ? 'bg-indigo-50 dark:bg-indigo-900/20'
@@ -304,19 +307,19 @@ export default function MonthView({
                 idx % 7 === 0 && 'border-l'
               )}
             >
-              <div className='mb-1 flex items-start justify-between p-1 sm:p-2'>
+              <div className='flex items-start justify-between p-1'>
                 <span
                   className={cn(
-                    'flex h-6 w-6 min-w-0 touch-manipulation items-center justify-center rounded-full text-xs font-medium sm:h-7 sm:w-7 sm:text-sm',
+                    'flex h-6 w-6 min-w-0 touch-manipulation items-center justify-center rounded-full text-xs font-medium',
                     isToday(day) && 'bg-indigo-600 text-white',
                     !isSameMonth(day, monthStart) &&
                       !isToday(day) &&
-                      'text-zinc-400'
+                      'text-zinc-400/60'
                   )}
                 >
                   {format(day, 'd')}
                 </span>
-                {dayEvents.length > 2 && (
+                {dayEvents.length > 4 && (
                   <button
                     onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
@@ -326,7 +329,7 @@ export default function MonthView({
                     }}
                     className='z-10 rounded-md bg-zinc-100/80 px-1 py-0.5 text-[10px] font-medium text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:bg-zinc-700'
                   >
-                    +{dayEvents.length - 2}
+                    +{dayEvents.length - 4}
                   </button>
                 )}
               </div>
@@ -366,7 +369,7 @@ export default function MonthView({
                 />
               )}
 
-              <div className='relative space-y-0.5 px-1 sm:space-y-1 sm:px-0'>
+              <div className='relative px-0.5'>
                 {/* Sort events by their assigned level */}
                 {dayEvents
                   .map((event) => ({
@@ -376,7 +379,7 @@ export default function MonthView({
                   .sort(
                     (a, b) => (a.layout?.level || 0) - (b.layout?.level || 0)
                   )
-                  .slice(0, 2)
+                  .slice(0, 4)
                   .map(({ event, layout }) => {
                     const eventStart = startOfDay(new Date(event.start * 1000));
                     const eventEnd = event.end
@@ -401,7 +404,7 @@ export default function MonthView({
                         }}
                         style={{
                           position: 'absolute',
-                          top: `${level * 20}px`,
+                          top: `${level * 22}px`,
                           left: 0,
                           right: 0,
                           zIndex: 10 - level,
@@ -409,7 +412,7 @@ export default function MonthView({
                           borderColor: event.color,
                         }}
                         className={cn(
-                          'group relative touch-manipulation border border-transparent',
+                          'group relative h-[20px] touch-manipulation border border-transparent',
                           !event.color && [
                             color.bg,
                             color.text,
@@ -418,7 +421,7 @@ export default function MonthView({
                             `hover:${color.border}`,
                           ],
                           event.color && 'text-white',
-                          'p-1 text-xs sm:p-1.5',
+                          'flex items-center px-1 text-[10px] sm:px-1.5 sm:text-xs',
                           'hover:opacity-90 active:opacity-80',
                           !isMultiDay && 'mx-0.5 rounded sm:mx-1',
                           isMultiDay && [
@@ -428,32 +431,28 @@ export default function MonthView({
                           ]
                         )}
                       >
-                        <div className='flex items-center gap-0.5 truncate font-medium sm:gap-1'>
+                        <div className='flex min-w-0 flex-1 items-center gap-0.5 truncate font-medium sm:gap-1'>
                           {(isStartDay || !isMultiDay) && (
                             <>
                               {event.reminderMinutes &&
                                 event.reminderMinutes > 0 && (
-                                  <Bell className='h-2.5 w-2.5 flex-shrink-0 opacity-70 sm:h-3 sm:w-3' />
+                                  <Bell className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />
                                 )}
-                              <span className='truncate text-[10px] font-medium sm:text-xs'>
-                                {event.title}
-                              </span>
+                              <span className='truncate'>{event.title}</span>
                               {event.invitees.length > 0 && (
                                 <>
                                   {event.pubkey === pubkey ? (
-                                    <LucidePersonStanding className='h-2.5 w-2.5 flex-shrink-0 opacity-70 sm:h-3 sm:w-3' />
+                                    <LucidePersonStanding className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />
                                   ) : (
-                                    <LucideUsers className='h-2.5 w-2.5 flex-shrink-0 opacity-70 sm:h-3 sm:w-3' />
+                                    <LucideUsers className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />
                                   )}
                                 </>
                               )}
                             </>
                           )}
                           {isMultiDay && !isStartDay && (
-                            <span className='truncate text-[10px] font-medium opacity-75 sm:text-xs'>
-                              {isEndDay
-                                ? `${event.title} (ends)`
-                                : `${event.title}`}
+                            <span className='truncate opacity-75'>
+                              {isEndDay ? `${event.title} (ends)` : event.title}
                             </span>
                           )}
                         </div>
