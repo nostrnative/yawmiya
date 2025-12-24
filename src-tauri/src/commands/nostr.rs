@@ -2,6 +2,8 @@ use nostr_sdk::prelude::*;
 use std::borrow::Cow;
 use std::time::Duration;
 
+use crate::SyncSettingsState;
+
 #[derive(serde::Deserialize, Debug)]
 pub struct CalendarEventRequest {
     pub title: String,
@@ -47,7 +49,9 @@ pub struct UserProfile {
 pub async fn fetch_profiles(
     pubkeys: Vec<String>,
     relays: Vec<String>,
+    sync_settings_state: tauri::State<'_, SyncSettingsState>,
 ) -> Result<Vec<UserProfile>, String> {
+    let prioritized_relays = get_prioritized_relays(&sync_settings_state, &relays).await;
     let mut pks = Vec::new();
     for pk in pubkeys {
         if let Ok(p) = parse_public_key(&pk) {
@@ -60,7 +64,7 @@ pub async fn fetch_profiles(
     }
 
     let ephemeral_keys = Keys::generate();
-    let client = get_client(&ephemeral_keys, &relays).await?;
+    let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
 
     let filter = Filter::new().authors(pks).kind(Kind::Metadata);
 
@@ -116,6 +120,20 @@ async fn get_client(keys: &Keys, relays: &[String]) -> Result<Client, String> {
     Ok(client)
 }
 
+async fn get_prioritized_relays(
+    sync_settings_state: &tauri::State<'_, SyncSettingsState>,
+    relays: &[String],
+) -> Vec<String> {
+    let settings = sync_settings_state.settings.read().await;
+    if let (Some(local_relay), true) = (settings.local_relay.clone(), settings.enabled) {
+        let mut result = vec![local_relay.clone()];
+        result.extend(relays.iter().filter(|r| *r != &local_relay).cloned());
+        result
+    } else {
+        relays.to_vec()
+    }
+}
+
 #[tauri::command]
 pub async fn generate_new_nsec() -> String {
     let keys = Keys::generate();
@@ -138,10 +156,12 @@ pub async fn verify_nsec(nsec: String) -> Result<String, String> {
 pub async fn fetch_contact_list(
     pubkey: String,
     relays: Vec<String>,
+    sync_settings_state: tauri::State<'_, SyncSettingsState>,
 ) -> Result<Vec<Contact>, String> {
     let public_key = parse_public_key(&pubkey)?;
+    let prioritized_relays = get_prioritized_relays(&sync_settings_state, &relays).await;
     let ephemeral_keys = Keys::generate();
-    let client = get_client(&ephemeral_keys, &relays).await?;
+    let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
 
     let filter = Filter::new()
         .authors(vec![public_key])
@@ -223,11 +243,12 @@ pub async fn fetch_calendar_events(
     relays: Vec<String>,
     range_start: Option<i64>,
     range_end: Option<i64>,
+    sync_settings_state: tauri::State<'_, SyncSettingsState>,
 ) -> Result<Vec<EventResponse>, String> {
     let public_key = parse_public_key(&pubkey)?;
-    // Use ephemeral keys for reading
+    let prioritized_relays = get_prioritized_relays(&sync_settings_state, &relays).await;
     let ephemeral_keys = Keys::generate();
-    let client = get_client(&ephemeral_keys, &relays).await?;
+    let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
 
     let filter = Filter::new()
         .authors(vec![public_key])
@@ -511,10 +532,12 @@ pub async fn delete_calendar_event(
 pub async fn fetch_calendars(
     pubkey: String,
     relays: Vec<String>,
+    sync_settings_state: tauri::State<'_, SyncSettingsState>,
 ) -> Result<Vec<EventResponse>, String> {
     let public_key = parse_public_key(&pubkey)?;
+    let prioritized_relays = get_prioritized_relays(&sync_settings_state, &relays).await;
     let ephemeral_keys = Keys::generate();
-    let client = get_client(&ephemeral_keys, &relays).await?;
+    let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
 
     let filter = Filter::new()
         .authors(vec![public_key])
@@ -645,12 +668,13 @@ pub async fn update_contact_list(
 
 #[tauri::command]
 pub async fn fetch_rsvps(
-    event_coordinate: String, // Expecting "kind:pubkey:identifier" for addressable, or just ID
+    event_coordinate: String,
     relays: Vec<String>,
+    sync_settings_state: tauri::State<'_, SyncSettingsState>,
 ) -> Result<Vec<EventResponse>, String> {
-    // Generate an ephemeral key for reading
+    let prioritized_relays = get_prioritized_relays(&sync_settings_state, &relays).await;
     let keys = Keys::generate();
-    let client = get_client(&keys, &relays).await?;
+    let client = get_client(&keys, &prioritized_relays).await?;
 
     // Try to determine if input is an ID or coordinate
     // For now, let's assume if it contains ':', it's a coordinate

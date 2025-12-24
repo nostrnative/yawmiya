@@ -5,7 +5,7 @@ use std::time::Duration;
 use tauri::AppHandle;
 use tokio::sync::RwLock;
 
-#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SyncSettings {
     pub local_relay: Option<String>,
     pub remote_relays: Vec<String>,
@@ -45,18 +45,10 @@ impl SyncManager {
 
         loop {
             interval.tick().await;
-
             let current_settings = self.settings.read().await.clone();
 
             if !current_settings.enabled
                 || current_settings.local_relay.is_none()
-                || current_settings.pubkey.is_none()
-                || current_settings.nsec.is_none()
-            {
-                continue;
-            }
-
-            if current_settings.local_relay.is_none()
                 || current_settings.pubkey.is_none()
                 || current_settings.nsec.is_none()
             {
@@ -92,9 +84,25 @@ impl SyncManager {
         let local_available = self.check_relay_available(local_relay).await;
 
         if local_available {
+            let mut states = self.relay_states.write().await;
+            states
+                .entry(local_relay.to_string())
+                .or_insert_with(RelaySyncState::default);
+            drop(states);
+
+            let _ = self
+                .sync_local_to_remotes(local_relay, remote_relays, nsec, public_key)
+                .await;
+
             for remote_relay in remote_relays {
                 let _ = self
-                    .sync_relays(local_relay, remote_relay, nsec, public_key)
+                    .sync_missing_to_local(
+                        local_relay,
+                        remote_relay,
+                        nsec,
+                        public_key,
+                        local_available,
+                    )
                     .await;
             }
         } else {
@@ -139,93 +147,117 @@ impl SyncManager {
         false
     }
 
-    async fn sync_relays(
+    async fn sync_local_to_remotes(
         &self,
-        relay_a: &str,
-        relay_b: &str,
+        local_relay: &str,
+        remote_relays: &[String],
         nsec: &str,
         public_key: PublicKey,
     ) -> Result<(), String> {
         let keys = Keys::parse(nsec).map_err(|e| e.to_string())?;
 
-        {
-            let mut states = self.relay_states.write().await;
-            states
-                .entry(relay_a.to_string())
-                .or_insert_with(RelaySyncState::default);
-            states
-                .entry(relay_b.to_string())
-                .or_insert_with(RelaySyncState::default);
-        }
-
-        let (events_a, last_synced_a) = self
-            .fetch_events_with_last_synced(relay_a, &public_key, relay_a)
-            .await?;
-        let (events_b, last_synced_b) = self
-            .fetch_events_with_last_synced(relay_b, &public_key, relay_b)
+        let (local_events, _) = self
+            .fetch_events_with_last_synced(local_relay, &public_key, local_relay)
             .await?;
 
-        let events_a_map: HashMap<String, Event> = events_a
+        let local_events_map: HashMap<String, Event> = local_events
             .into_iter()
             .filter(|e| e.kind.as_u16() == 31922 || e.kind.as_u16() == 31923)
             .map(|e| (e.id.to_hex(), e))
             .collect();
 
-        let events_b_map: HashMap<String, Event> = events_b
-            .into_iter()
-            .filter(|e| e.kind.as_u16() == 31922 || e.kind.as_u16() == 31923)
-            .map(|e| (e.id.to_hex(), e))
-            .collect();
-
-        let mut missing_in_b = Vec::new();
-        let mut missing_in_a = Vec::new();
-
-        for (id, event) in &events_a_map {
-            if !events_b_map.contains_key(id) {
-                missing_in_b.push(event.clone());
+        for remote_relay in remote_relays {
+            {
+                let mut states = self.relay_states.write().await;
+                states
+                    .entry(remote_relay.to_string())
+                    .or_insert_with(RelaySyncState::default);
             }
-        }
 
-        for (id, event) in &events_b_map {
-            if !events_a_map.contains_key(id) {
-                missing_in_a.push(event.clone());
-            }
-        }
-
-        if !missing_in_b.is_empty() {
-            let client = self
-                .get_client_with_keys(&keys, &[relay_b.to_string()])
+            let (remote_events, _) = self
+                .fetch_events_with_last_synced(remote_relay, &public_key, remote_relay)
                 .await?;
-            for event in &missing_in_b {
-                let _ = client.send_event(event).await;
-            }
 
-            let mut states = self.relay_states.write().await;
-            if let Some(state) = states.get_mut(relay_b) {
-                state.local_last_synced = last_synced_a;
-            }
-        }
+            let remote_ids: std::collections::HashSet<String> =
+                remote_events.iter().map(|e| e.id.to_hex()).collect();
 
-        if !missing_in_a.is_empty() {
-            let client = self
-                .get_client_with_keys(&keys, &[relay_a.to_string()])
-                .await?;
-            for event in &missing_in_a {
-                let _ = client.send_event(event).await;
-            }
+            let missing: Vec<Event> = local_events_map
+                .values()
+                .filter(|e| !remote_ids.contains(&e.id.to_hex()))
+                .cloned()
+                .collect();
 
-            let mut states = self.relay_states.write().await;
-            if let Some(state) = states.get_mut(relay_a) {
-                state.remote_last_synced = last_synced_b;
+            if !missing.is_empty() {
+                let client = self
+                    .get_client_with_keys(&keys, &[remote_relay.to_string()])
+                    .await?;
+                for event in &missing {
+                    let _ = client.send_event(event).await;
+                }
+
+                let mut states = self.relay_states.write().await;
+                if let Some(state) = states.get_mut(remote_relay) {
+                    state.local_last_synced = Some(Timestamp::now().as_secs());
+                }
             }
         }
 
         let mut states = self.relay_states.write().await;
-        if let Some(state) = states.get_mut(relay_a) {
+        if let Some(state) = states.get_mut(local_relay) {
             state.local_last_synced = Some(Timestamp::now().as_secs());
         }
-        if let Some(state) = states.get_mut(relay_b) {
-            state.remote_last_synced = Some(Timestamp::now().as_secs());
+
+        Ok(())
+    }
+
+    async fn sync_missing_to_local(
+        &self,
+        local_relay: &str,
+        remote_relay: &str,
+        nsec: &str,
+        public_key: PublicKey,
+        local_available: bool,
+    ) -> Result<(), String> {
+        if !local_available {
+            return Ok(());
+        }
+
+        let keys = Keys::parse(nsec).map_err(|e| e.to_string())?;
+
+        let (local_events, _) = self
+            .fetch_events_with_last_synced(local_relay, &public_key, local_relay)
+            .await?;
+
+        let (remote_events, _) = self
+            .fetch_events_with_last_synced(remote_relay, &public_key, remote_relay)
+            .await?;
+
+        let local_ids: std::collections::HashSet<String> =
+            local_events.iter().map(|e| e.id.to_hex()).collect();
+
+        let remote_events_map: HashMap<String, Event> = remote_events
+            .into_iter()
+            .map(|e| (e.id.to_hex(), e))
+            .collect();
+
+        let missing: Vec<Event> = remote_events_map
+            .values()
+            .filter(|e| !local_ids.contains(&e.id.to_hex()))
+            .cloned()
+            .collect();
+
+        if !missing.is_empty() {
+            let client = self
+                .get_client_with_keys(&keys, &[local_relay.to_string()])
+                .await?;
+            for event in &missing {
+                let _ = client.send_event(event).await;
+            }
+
+            let mut states = self.relay_states.write().await;
+            if let Some(state) = states.get_mut(local_relay) {
+                state.remote_last_synced = Some(Timestamp::now().as_secs());
+            }
         }
 
         Ok(())

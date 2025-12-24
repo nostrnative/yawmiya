@@ -4,6 +4,13 @@ mod sync;
 
 use reminders::{ReminderManager, ReminderSettings};
 use sync::{SyncManager, SyncSettings};
+use std::sync::Arc;
+use tokio::sync::RwLock;
+
+#[derive(Clone)]
+struct SyncSettingsState {
+    settings: Arc<RwLock<SyncSettings>>,
+}
 
 #[tauri::command]
 async fn update_reminder_settings(
@@ -18,8 +25,11 @@ async fn update_reminder_settings(
 async fn update_sync_settings(
     settings: SyncSettings,
     manager: tauri::State<'_, SyncManager>,
+    state: tauri::State<'_, SyncSettingsState>,
 ) -> Result<(), String> {
-    manager.update_settings(settings).await;
+    manager.update_settings(settings.clone()).await;
+    let mut current = state.settings.write().await;
+    *current = settings;
     Ok(())
 }
 
@@ -31,6 +41,10 @@ pub fn run() {
     let sync_manager = SyncManager::new();
     let sync_manager_clone = sync_manager.clone();
 
+    let sync_settings_state = SyncSettingsState {
+        settings: Arc::new(RwLock::new(SyncSettings::default())),
+    };
+
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
@@ -38,6 +52,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .manage(reminder_manager)
         .manage(sync_manager)
+        .manage(sync_settings_state)
         .setup(|app| {
             let handle = app.handle().clone();
             let handle_clone = handle.clone();
