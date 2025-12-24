@@ -15,6 +15,9 @@ function AppContent() {
     reminderInterval,
     notificationsEnabled,
     theme,
+    localRelay,
+    syncEnabled,
+    syncIntervalMinutes,
   } = useAppStore();
 
   useEffect(() => {
@@ -45,6 +48,17 @@ function AppContent() {
       enabled: notificationsEnabled,
     });
   }, [pubkey, relays, reminderInterval, notificationsEnabled]);
+
+  useEffect(() => {
+    nostrApi.updateSyncSettings({
+      local_relay: localRelay,
+      remote_relays: relays,
+      pubkey,
+      nsec,
+      interval_minutes: syncIntervalMinutes,
+      enabled: syncEnabled,
+    });
+  }, [localRelay, relays, pubkey, nsec, syncIntervalMinutes, syncEnabled]);
 
   return (
     <main className='h-screen w-screen overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>

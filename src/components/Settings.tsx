@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
@@ -81,26 +81,6 @@ export default function Settings() {
   });
 
   const profiles = profilesQuery.data || {};
-
-  useEffect(() => {
-    nostrApi.updateReminderSettings({
-      pubkey,
-      relays,
-      interval_minutes: reminderInterval,
-      enabled: notificationsEnabled,
-    });
-  }, [pubkey, relays, reminderInterval, notificationsEnabled]);
-
-  useEffect(() => {
-    nostrApi.updateSyncSettings({
-      local_relay: localRelay,
-      remote_relays: relays,
-      pubkey,
-      nsec,
-      interval_minutes: syncIntervalMinutes,
-      enabled: syncEnabled,
-    });
-  }, [localRelay, relays, pubkey, nsec, syncIntervalMinutes, syncEnabled]);
 
   const verifyAndConnect = async (keyToVerify: string) => {
     setLoading(true);
