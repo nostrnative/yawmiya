@@ -1,5 +1,5 @@
-use nostr_sdk::prelude::*;
 use crate::SyncSettingsState;
+use nostr_sdk::prelude::*;
 
 pub fn parse_public_key(pk: &str) -> Result<PublicKey, String> {
     match PublicKey::from_hex(pk) {

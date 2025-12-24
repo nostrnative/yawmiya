@@ -1,10 +1,10 @@
 use nostr_sdk::prelude::*;
-use std::time::Duration;
 use std::borrow::Cow;
+use std::time::Duration;
 
-use crate::SyncSettingsState;
 use super::models::EventResponse;
-use super::utils::{get_prioritized_relays, get_client};
+use super::utils::{get_client, get_prioritized_relays};
+use crate::SyncSettingsState;
 
 #[tauri::command]
 pub async fn fetch_rsvps(

@@ -1,5 +1,5 @@
-use nostr_sdk::prelude::*;
 use super::utils::parse_public_key;
+use nostr_sdk::prelude::*;
 
 #[tauri::command]
 pub async fn generate_new_nsec() -> String {

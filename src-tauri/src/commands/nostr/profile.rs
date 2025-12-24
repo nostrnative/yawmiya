@@ -1,9 +1,9 @@
 use nostr_sdk::prelude::*;
 use std::time::Duration;
 
+use super::models::{Contact, UserProfile};
+use super::utils::{get_client, get_prioritized_relays, parse_public_key};
 use crate::SyncSettingsState;
-use super::models::{UserProfile, Contact};
-use super::utils::{get_prioritized_relays, parse_public_key, get_client};
 
 #[tauri::command]
 pub async fn fetch_profiles(

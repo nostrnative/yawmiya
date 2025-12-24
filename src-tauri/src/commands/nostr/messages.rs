@@ -1,6 +1,6 @@
+use super::utils::{get_client, parse_public_key};
 use nostr_sdk::prelude::*;
 use std::borrow::Cow;
-use super::utils::{parse_public_key, get_client};
 
 #[tauri::command]
 pub async fn send_direct_message(

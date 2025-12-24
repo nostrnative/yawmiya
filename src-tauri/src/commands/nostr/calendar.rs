@@ -2,9 +2,9 @@ use nostr_sdk::prelude::*;
 use std::borrow::Cow;
 use std::time::Duration;
 
-use crate::SyncSettingsState;
 use super::models::{CalendarEventRequest, CalendarRequest, EventResponse};
-use super::utils::{get_prioritized_relays, parse_public_key, get_client};
+use super::utils::{get_client, get_prioritized_relays, parse_public_key};
+use crate::SyncSettingsState;
 
 #[tauri::command]
 pub async fn fetch_calendar_events(
