@@ -120,7 +120,7 @@ export default function EditEventModal({
       ? `${initialEvent.kind}:${initialEvent.pubkey}:${initialEvent.identifier}`
       : initialEvent?.id;
 
-  const { rsvps, publishRSVP, myRSVP } = useRSVPs(
+  const { rsvps, publishRSVP, myRSVP, isPublishing } = useRSVPs(
     eventCoordinate,
     initialEvent?.pubkey
   );
@@ -390,8 +390,14 @@ export default function EditEventModal({
   const handleDelete = async () => {
     if (!initialEvent) return;
     if (confirm('Delete this event?')) {
-      await onEventDeleted(initialEvent.id);
-      onClose();
+      setIsSubmitting(true);
+      try {
+        await onEventDeleted(initialEvent.id);
+        onClose();
+      } catch (error) {
+        console.error('Failed to delete event:', error);
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -412,6 +418,7 @@ export default function EditEventModal({
                   variant='destructive'
                   onClick={handleDelete}
                   title='Delete Event'
+                  disabled={isSubmitting}
                 >
                   <Trash2 className='mr-2 h-4 w-4' />
                   Delete
@@ -420,6 +427,7 @@ export default function EditEventModal({
                   variant='outline'
                   onClick={() => setShowReminderModal(true)}
                   title='Send Reminder'
+                  disabled={isSubmitting}
                 >
                   <Bell className='mr-2 h-4 w-4' />
                   Send Reminder
@@ -747,6 +755,7 @@ export default function EditEventModal({
                       variant={
                         myRSVP?.status === 'accepted' ? 'default' : 'outline'
                       }
+                      disabled={isPublishing || isSubmitting}
                       className={
                         myRSVP?.status === 'accepted'
                           ? 'bg-green-600 text-white hover:bg-green-700'
@@ -754,7 +763,9 @@ export default function EditEventModal({
                       }
                       onClick={async () => await publishRSVP('accepted')}
                     >
-                      Accept
+                      {isPublishing && myRSVP?.status !== 'accepted'
+                        ? 'Loading...'
+                        : 'Accept'}
                     </Button>
                     <Button
                       size='sm'
@@ -762,6 +773,7 @@ export default function EditEventModal({
                       variant={
                         myRSVP?.status === 'declined' ? 'default' : 'outline'
                       }
+                      disabled={isPublishing || isSubmitting}
                       className={
                         myRSVP?.status === 'declined'
                           ? 'bg-red-600 text-white hover:bg-red-700'
@@ -769,7 +781,9 @@ export default function EditEventModal({
                       }
                       onClick={async () => await publishRSVP('declined')}
                     >
-                      Decline
+                      {isPublishing && myRSVP?.status !== 'declined'
+                        ? 'Loading...'
+                        : 'Decline'}
                     </Button>
                     <Button
                       size='sm'
@@ -777,6 +791,7 @@ export default function EditEventModal({
                       variant={
                         myRSVP?.status === 'tentative' ? 'default' : 'outline'
                       }
+                      disabled={isPublishing || isSubmitting}
                       className={
                         myRSVP?.status === 'tentative'
                           ? 'bg-yellow-600 text-white hover:bg-yellow-700'
@@ -784,7 +799,9 @@ export default function EditEventModal({
                       }
                       onClick={async () => await publishRSVP('tentative')}
                     >
-                      Tentative
+                      {isPublishing && myRSVP?.status !== 'tentative'
+                        ? 'Loading...'
+                        : 'Tentative'}
                     </Button>
                   </div>
                 )}

@@ -29,7 +29,7 @@ export default function ViewEventModal({
       ? `${event.kind}:${event.pubkey}:${event.identifier}`
       : event.id;
 
-  const { myRSVP, publishRSVP, rsvps } = useRSVPs(
+  const { myRSVP, publishRSVP, rsvps, isPublishing } = useRSVPs(
     eventCoordinate,
     event.pubkey
   );
@@ -161,6 +161,7 @@ export default function ViewEventModal({
                 size='sm'
                 type='button'
                 variant={myRSVP?.status === 'accepted' ? 'default' : 'outline'}
+                disabled={isPublishing}
                 className={
                   myRSVP?.status === 'accepted'
                     ? 'bg-green-600 text-white hover:bg-green-700'
@@ -168,12 +169,15 @@ export default function ViewEventModal({
                 }
                 onClick={async () => await publishRSVP('accepted')}
               >
-                Accept
+                {isPublishing && myRSVP?.status !== 'accepted'
+                  ? 'Loading...'
+                  : 'Accept'}
               </Button>
               <Button
                 size='sm'
                 type='button'
                 variant={myRSVP?.status === 'declined' ? 'default' : 'outline'}
+                disabled={isPublishing}
                 className={
                   myRSVP?.status === 'declined'
                     ? 'bg-red-600 text-white hover:bg-red-700'
@@ -181,12 +185,15 @@ export default function ViewEventModal({
                 }
                 onClick={async () => await publishRSVP('declined')}
               >
-                Decline
+                {isPublishing && myRSVP?.status !== 'declined'
+                  ? 'Loading...'
+                  : 'Decline'}
               </Button>
               <Button
                 size='sm'
                 type='button'
                 variant={myRSVP?.status === 'tentative' ? 'default' : 'outline'}
+                disabled={isPublishing}
                 className={
                   myRSVP?.status === 'tentative'
                     ? 'bg-yellow-600 text-white hover:bg-yellow-700'
@@ -194,7 +201,9 @@ export default function ViewEventModal({
                 }
                 onClick={async () => await publishRSVP('tentative')}
               >
-                Tentative
+                {isPublishing && myRSVP?.status !== 'tentative'
+                  ? 'Loading...'
+                  : 'Tentative'}
               </Button>
             </div>
           </div>
