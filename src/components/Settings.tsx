@@ -286,7 +286,7 @@ export default function Settings() {
           {/* Calendars Section */}
           <section className='space-y-4'>
             <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Manage Calendars (NIP-52)
+              Manage Calendars
             </h3>
             <div className='space-y-3'>
               <div className='flex flex-col gap-2'>

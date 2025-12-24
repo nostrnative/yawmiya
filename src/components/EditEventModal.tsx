@@ -354,6 +354,11 @@ export default function EditEventModal({
           </DialogHeader>
 
           <div className='grid gap-4 py-4'>
+            <div className='flex w-full justify-end gap-2 sm:w-auto'>
+              <Button onClick={handleSubmit} disabled={!title || isSubmitting}>
+                {isSubmitting ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
             <div className='grid gap-2'>
               <Label htmlFor='title'>Title</Label>
               <Input
@@ -362,6 +367,31 @@ export default function EditEventModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className='text-lg font-medium dark:bg-zinc-900 dark:text-zinc-100'
+              />
+            </div>
+
+            <div className='grid gap-2'>
+              <Label htmlFor='location' className='flex items-center gap-2'>
+                <MapPin className='h-4 w-4 text-zinc-500' />
+                Location
+              </Label>
+              <Input
+                id='location'
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder='Add location'
+                className='dark:bg-zinc-900 dark:text-zinc-100'
+              />
+            </div>
+
+            <div className='grid gap-2'>
+              <Label htmlFor='description'>Description</Label>
+              <Textarea
+                id='description'
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder='Add details'
+                className='resize-none dark:bg-zinc-900 dark:text-zinc-100'
               />
             </div>
 
@@ -430,31 +460,6 @@ export default function EditEventModal({
                   />
                 )}
               </div>
-            </div>
-
-            <div className='grid gap-2'>
-              <Label htmlFor='location' className='flex items-center gap-2'>
-                <MapPin className='h-4 w-4 text-zinc-500' />
-                Location
-              </Label>
-              <Input
-                id='location'
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder='Add location'
-                className='dark:bg-zinc-900 dark:text-zinc-100'
-              />
-            </div>
-
-            <div className='grid gap-2'>
-              <Label htmlFor='description'>Description</Label>
-              <Textarea
-                id='description'
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder='Add details'
-                className='resize-none dark:bg-zinc-900 dark:text-zinc-100'
-              />
             </div>
 
             <div className='grid grid-cols-2 gap-4'>
@@ -579,33 +584,25 @@ export default function EditEventModal({
 
           <DialogFooter className='gap-2 sm:gap-0'>
             {initialEvent && (
-              <div className='mr-auto flex w-full items-center gap-2 sm:w-auto'>
+              <div className='mr-auto flex w-full items-center justify-between gap-2 sm:w-auto'>
                 <Button
                   variant='destructive'
-                  size='icon'
                   onClick={handleDelete}
                   title='Delete Event'
                 >
-                  <Trash2 className='h-4 w-4' />
+                  <Trash2 className='mr-2 h-4 w-4' />
+                  Delete
                 </Button>
                 <Button
                   variant='outline'
-                  size='icon'
                   onClick={() => setShowReminderModal(true)}
                   title='Send Reminder'
                 >
-                  <Send className='h-4 w-4' />
+                  <Send className='mr-2 h-4 w-4' />
+                  Send Reminder
                 </Button>
               </div>
             )}
-            <div className='flex w-full justify-end gap-2 sm:w-auto'>
-              <Button variant='outline' onClick={onClose}>
-                Cancel
-              </Button>
-              <Button onClick={handleSubmit} disabled={!title || isSubmitting}>
-                {isSubmitting ? 'Saving...' : 'Save'}
-              </Button>
-            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
