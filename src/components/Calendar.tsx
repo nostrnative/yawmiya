@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import Settings from './Settings';
 import CalendarSwitcher from './CalendarSwitcher';
 import EditEventModal from './EditEventModal';
+import ViewEventModal from './ViewEventModal';
 import MonthView from './views/MonthView';
 import WeekView from './views/WeekView';
 import DayView from './views/DayView';
@@ -45,7 +46,7 @@ export interface ViewProps {
 }
 
 export default function Calendar() {
-  const { selectedCalendarId } = useAppStore();
+  const { selectedCalendarId, pubkey } = useAppStore();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'year' | 'month' | 'week' | 'day'>('month');
   const { events, isLoading, publishEvents, deleteEvent } = useEvents(
@@ -78,6 +79,7 @@ export default function Calendar() {
   const [showCalendarSwitcher, setShowCalendarSwitcher] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<ParsedEvent | null>(null);
+  const [viewingEvent, setViewingEvent] = useState<ParsedEvent | null>(null);
 
   const handleOpenCreateModal = (date: Date, endDate?: Date) => {
     setSelectedDate(date);
@@ -107,10 +109,15 @@ export default function Calendar() {
   };
 
   const handleEditEvent = (event: ParsedEvent) => {
-    setEditingEvent(event);
-    setSelectedDate(new Date(event.start * 1000));
-    setSelectedEndDate(undefined);
-    setShowCreateModal(true);
+    const isCreator = event.pubkey === pubkey;
+    if (isCreator) {
+      setEditingEvent(event);
+      setSelectedDate(new Date(event.start * 1000));
+      setSelectedEndDate(undefined);
+      setShowCreateModal(true);
+    } else {
+      setViewingEvent(event);
+    }
   };
 
   const handleNavigate = (direction: 'prev' | 'next') => {
@@ -463,6 +470,15 @@ export default function Calendar() {
           onEventPublished={handleEventPublished}
           onEventDeleted={handleEventDeleted}
         />
+
+        {viewingEvent && (
+          <ViewEventModal
+            isOpen={!!viewingEvent}
+            onClose={() => setViewingEvent(null)}
+            event={viewingEvent}
+            calendars={calendars}
+          />
+        )}
       </div>
     </div>
   );

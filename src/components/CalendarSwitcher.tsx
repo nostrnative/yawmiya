@@ -101,11 +101,11 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
           </button>
 
           {calendars.map((cal) => (
-            <button
+            <div
               key={cal.identifier}
               onClick={() => handleSelect(cal.identifier)}
               className={cn(
-                'group flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                'group flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                 selectedCalendarId === cal.identifier
                   ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'
                   : 'text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800/50'
@@ -137,7 +137,7 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
                   <Trash2 className='h-3.5 w-3.5' />
                 </button>
               </div>
-            </button>
+            </div>
           ))}
         </div>
       )}

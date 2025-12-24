@@ -631,27 +631,11 @@ export default function EditEventModal({
               </div>
             </div>
 
-            <div className='grid gap-2'>
-              <Label className='flex items-center justify-between'>
-                <span>Invite Guests</span>
-                {selectedInvitees.length > 0 && (
-                  <span className='text-xs font-normal text-zinc-500'>
-                    {selectedInvitees.length} selected
-                  </span>
-                )}
-              </Label>
-              <ContactSelector
-                multiple
-                selectedPubkeys={selectedInvitees}
-                onSelect={setSelectedInvitees}
-              />
-            </div>
-
             {initialEvent && (
               <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
                 <Label>RSVP Status</Label>
                 {isCreator ? (
-                  <div className='flex flex-wrap gap-2 text-sm'>
+                  <div className='flex flex-wrap justify-end gap-2 text-sm'>
                     <div className='rounded-full bg-green-100 px-3 py-1 text-green-700 dark:bg-green-900/30 dark:text-green-400'>
                       Accepted:{' '}
                       {rsvps.filter((r) => r.status === 'accepted').length}
@@ -666,7 +650,7 @@ export default function EditEventModal({
                     </div>
                   </div>
                 ) : (
-                  <div className='flex flex-wrap gap-2'>
+                  <div className='flex flex-wrap justify-end gap-2'>
                     <Button
                       size='sm'
                       type='button'
@@ -716,24 +700,44 @@ export default function EditEventModal({
                 )}
               </div>
             )}
+
+            {isCreator && (
+              <div className='grid gap-2'>
+                <Label className='flex items-center justify-between'>
+                  <span>Invite Guests</span>
+                  {selectedInvitees.length > 0 && (
+                    <span className='text-xs font-normal text-zinc-500'>
+                      {selectedInvitees.length} selected
+                    </span>
+                  )}
+                </Label>
+                <ContactSelector
+                  multiple
+                  selectedPubkeys={selectedInvitees}
+                  onSelect={setSelectedInvitees}
+                />
+              </div>
+            )}
           </div>
 
-          <DialogFooter className='gap-2 sm:gap-0'>
-            <div className='flex w-full justify-between gap-2 sm:w-auto'>
-              <Button variant='outline' onClick={onClose}>
-                Cancel
-              </Button>
+          {isCreator && (
+            <DialogFooter className='gap-2 sm:gap-0'>
+              <div className='flex w-full justify-between gap-2 sm:w-auto'>
+                <Button variant='outline' onClick={onClose}>
+                  Cancel
+                </Button>
 
-              <Button
-                onClick={handleSubmit}
-                className='gap-2'
-                disabled={!title || isSubmitting}
-              >
-                <Send className='h-4 w-4' />
-                {isSubmitting ? 'Saving...' : 'Save'}
-              </Button>
-            </div>
-          </DialogFooter>
+                <Button
+                  onClick={handleSubmit}
+                  className='gap-2'
+                  disabled={!title || isSubmitting}
+                >
+                  <Send className='h-4 w-4' />
+                  {isSubmitting ? 'Saving...' : 'Save'}
+                </Button>
+              </div>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
 
