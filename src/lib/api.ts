@@ -12,6 +12,7 @@ export interface CalendarEventRequest {
   old_event_id?: string;
   calendar_id?: string;
   color?: string;
+  p_tags?: string[];
 }
 
 export interface CalendarRequest {
@@ -166,5 +167,28 @@ export const nostrApi = {
     identifier: string
   ): Promise<string> => {
     return await invoke('delete_calendar', { nsec, relays, identifier });
+  },
+
+  fetchRSVPs: async (
+    eventCoordinate: string,
+    relays: string[]
+  ): Promise<NostrEvent[]> => {
+    return await invoke('fetch_rsvps', { eventCoordinate, relays });
+  },
+
+  publishRSVP: async (
+    nsec: string,
+    relays: string[],
+    eventCoordinate: string,
+    status: 'accepted' | 'declined' | 'tentative',
+    eventAuthor?: string
+  ): Promise<string> => {
+    return await invoke('publish_rsvp', {
+      nsec,
+      relays,
+      eventCoordinate,
+      status,
+      eventAuthor,
+    });
   },
 };

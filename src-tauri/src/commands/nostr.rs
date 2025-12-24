@@ -15,6 +15,7 @@ pub struct CalendarEventRequest {
     pub old_event_id: Option<String>,
     pub calendar_id: Option<String>,
     pub color: Option<String>,
+    pub p_tags: Option<Vec<String>>,
 }
 
 #[derive(serde::Deserialize, Debug)]
@@ -87,7 +88,7 @@ pub async fn fetch_profiles(
     Ok(profiles)
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Debug)]
 pub struct EventResponse {
     pub id: String,
     pub pubkey: String,
@@ -359,6 +360,15 @@ pub async fn publish_batch_calendar_events(
             ));
         }
 
+        if let Some(p_tags) = &event_data.p_tags {
+            for pk in p_tags {
+                tags.push(Tag::custom(
+                    TagKind::Custom(Cow::Borrowed("p")),
+                    vec![pk.clone()],
+                ));
+            }
+        }
+
         let content = event_data.description.clone().unwrap_or_default();
         let mut event_builder = EventBuilder::new(kind, content).tags(tags);
 
@@ -445,6 +455,12 @@ pub async fn publish_calendar_event(
             TagKind::Custom(Cow::Borrowed("color")),
             vec![c],
         ));
+    }
+
+    if let Some(p_tags) = event_data.p_tags {
+        for pk in p_tags {
+            tags.push(Tag::custom(TagKind::Custom(Cow::Borrowed("p")), vec![pk]));
+        }
     }
 
     let content = event_data.description.unwrap_or_default();
@@ -618,6 +634,102 @@ pub async fn update_contact_list(
     }
 
     let event_builder = EventBuilder::new(Kind::ContactList, "").tags(tags);
+
+    let event_id = client
+        .send_event_builder(event_builder)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(event_id.to_hex())
+}
+
+#[tauri::command]
+pub async fn fetch_rsvps(
+    event_coordinate: String, // Expecting "kind:pubkey:identifier" for addressable, or just ID
+    relays: Vec<String>,
+) -> Result<Vec<EventResponse>, String> {
+    // Generate an ephemeral key for reading
+    let keys = Keys::generate();
+    let client = get_client(&keys, &relays).await?;
+
+    // Try to determine if input is an ID or coordinate
+    // For now, let's assume if it contains ':', it's a coordinate
+    let filter = if event_coordinate.contains(':') {
+        Filter::new()
+            .kind(Kind::from(31925))
+            .custom_tag(SingleLetterTag::lowercase(Alphabet::A), event_coordinate)
+    } else {
+        // Assume it's an event ID
+        if let Ok(event_id) = EventId::from_hex(&event_coordinate) {
+            Filter::new().kind(Kind::from(31925)).event(event_id)
+        } else {
+            return Err("Invalid event ID".to_string());
+        }
+    };
+
+    let events = client
+        .fetch_events(filter, Duration::from_secs(10))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let response = events
+        .into_iter()
+        .map(|e| EventResponse {
+            id: e.id.to_hex(),
+            pubkey: e.pubkey.to_hex(),
+            created_at: e.created_at.as_secs() as i64,
+            kind: e.kind.as_u16(),
+            tags: e.tags.iter().map(|t| t.clone().to_vec()).collect(),
+            content: e.content.to_string(),
+        })
+        .collect();
+
+    Ok(response)
+}
+
+#[tauri::command]
+pub async fn publish_rsvp(
+    nsec: String,
+    relays: Vec<String>,
+    event_coordinate: String,
+    status: String,
+    event_author: Option<String>,
+) -> Result<String, String> {
+    let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
+    let client = get_client(&keys, &relays).await?;
+
+    let mut tags = Vec::new();
+
+    // Check if it's a coordinate or ID
+    if event_coordinate.contains(':') {
+        tags.push(Tag::custom(
+            TagKind::Custom(Cow::Borrowed("a")),
+            vec![event_coordinate],
+        ));
+    } else {
+        tags.push(Tag::custom(
+            TagKind::Custom(Cow::Borrowed("e")),
+            vec![event_coordinate],
+        ));
+    }
+
+    tags.push(Tag::custom(
+        TagKind::Custom(Cow::Borrowed("status")),
+        vec![status],
+    ));
+
+    if let Some(author) = event_author {
+        tags.push(Tag::custom(
+            TagKind::Custom(Cow::Borrowed("p")),
+            vec![author],
+        ));
+    }
+
+    // Add identifier (d tag)
+    let identifier = Keys::generate().public_key().to_hex();
+    tags.push(Tag::identifier(identifier));
+
+    let event_builder = EventBuilder::new(Kind::from(31925), "").tags(tags);
 
     let event_id = client
         .send_event_builder(event_builder)

@@ -48,6 +48,8 @@ pub fn run() {
             commands::nostr::fetch_calendars,
             commands::nostr::publish_calendar,
             commands::nostr::delete_calendar,
+            commands::nostr::fetch_rsvps,
+            commands::nostr::publish_rsvp,
             update_reminder_settings
         ])
         .run(tauri::generate_context!())

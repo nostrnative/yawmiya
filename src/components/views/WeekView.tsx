@@ -14,6 +14,7 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
+import { PersonStanding } from 'lucide-react';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -460,8 +461,11 @@ export default function WeekView({
                             borderColor: event.color,
                           }}
                         >
-                          <div className='truncate font-semibold'>
-                            {event.title}
+                          <div className='flex items-center gap-1 overflow-hidden font-semibold'>
+                            <span className='truncate'>{event.title}</span>
+                            {event.invitees.length > 0 && (
+                              <PersonStanding className='h-3 w-3 flex-shrink-0' />
+                            )}
                           </div>
                           <div className='truncate'>{formattedTime}</div>
                         </div>

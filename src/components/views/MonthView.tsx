@@ -13,7 +13,7 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
-import { Bell } from 'lucide-react';
+import { Bell, LucidePersonStanding } from 'lucide-react';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -427,6 +427,9 @@ export default function MonthView({
                               <span className='truncate text-[10px] font-medium sm:text-xs'>
                                 {event.title}
                               </span>
+                              {event.invitees.length > 0 && (
+                                <LucidePersonStanding className='h-2.5 w-2.5 flex-shrink-0 opacity-70 sm:h-3 sm:w-3' />
+                              )}
                             </>
                           )}
                           {isMultiDay && !isStartDay && (

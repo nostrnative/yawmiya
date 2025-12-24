@@ -14,6 +14,8 @@ export interface ParsedEvent {
   kind: number;
   calendarIds: string[];
   color?: string;
+  pubkey: string;
+  invitees: string[];
 }
 
 export interface ParsedCalendar {
@@ -22,6 +24,14 @@ export interface ParsedCalendar {
   description: string;
   identifier: string;
   eventCoordinates: string[];
+}
+
+export interface ParsedRSVP {
+  id: string;
+  pubkey: string;
+  status: 'accepted' | 'declined' | 'tentative';
+  eventId: string;
+  createdAt: number;
 }
 
 export function parseNostrEvent(event: NostrEvent): ParsedEvent {
@@ -33,6 +43,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   let reminderMinutes: number | undefined;
   let color: string | undefined;
   const calendarIds: string[] = [];
+  const invitees: string[] = [];
 
   for (const tag of event.tags) {
     const [tagName, value] = tag;
@@ -43,6 +54,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     if (tagName === 'location') location = value;
     if (tagName === 'd') identifier = value;
     if (tagName === 'reminder') reminderMinutes = parseInt(value);
+    if (tagName === 'p') invitees.push(value);
     if (tagName === 'a' && value.startsWith('31924:')) {
       const parts = value.split(':');
       if (parts.length >= 3) {
@@ -67,6 +79,8 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     kind: event.kind,
     calendarIds,
     color,
+    pubkey: event.pubkey,
+    invitees,
   };
 }
 

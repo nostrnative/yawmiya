@@ -12,11 +12,11 @@ import {
 } from 'date-fns';
 import {
   Trash2,
-  Send,
   Calendar as CalendarIcon,
   MapPin,
   Bell,
   Repeat,
+  Send,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -32,7 +32,10 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Select } from '@/components/ui/select';
+import { useRSVPs } from '@/hooks/useRSVPs';
+import { useAppStore } from '@/lib/store';
 import SendReminderModal from './SendReminderModal';
+import ContactSelector from './ContactSelector';
 
 const PRESET_COLORS = [
   '#ef4444', // Red
@@ -96,8 +99,22 @@ export default function EditEventModal({
   const [repeatUntil, setRepeatUntil] = useState('');
 
   // UI State
+  const { pubkey } = useAppStore();
   const [showReminderModal, setShowReminderModal] = useState(false);
+  const [selectedInvitees, setSelectedInvitees] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // RSVP Logic
+  const eventCoordinate =
+    initialEvent && (initialEvent.kind === 31922 || initialEvent.kind === 31923)
+      ? `${initialEvent.kind}:${initialEvent.pubkey}:${initialEvent.identifier}`
+      : initialEvent?.id;
+
+  const { rsvps, publishRSVP, myRSVP } = useRSVPs(
+    eventCoordinate,
+    initialEvent?.pubkey
+  );
+  const isCreator = initialEvent?.pubkey === pubkey;
 
   // Initialize form when modal opens or props change
   useEffect(() => {
@@ -110,6 +127,7 @@ export default function EditEventModal({
         setCalendarId(initialEvent.calendarIds[0] || '');
         setColor(initialEvent.color || '#3b82f6');
         setReminderMinutes(initialEvent.reminderMinutes?.toString() || '0');
+        setSelectedInvitees(initialEvent.invitees);
         setRepeatFreq('none');
         setRepeatUntil('');
 
@@ -202,6 +220,7 @@ export default function EditEventModal({
     setReminderMinutes('0');
     setRepeatFreq('none');
     setRepeatUntil('');
+    setSelectedInvitees([]);
     setEventType('time');
     setStartTimeStr('');
     setEndTimeStr('');
@@ -302,6 +321,7 @@ export default function EditEventModal({
           old_event_id:
             initialEvent && iterations === 0 ? initialEvent.id : undefined,
           calendar_id: calendarId,
+          p_tags: selectedInvitees,
         };
 
         (eventData as any).reminder_minutes = parseInt(reminderMinutes);
@@ -346,7 +366,7 @@ export default function EditEventModal({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className='max-h-[90vh] w-full overflow-y-auto sm:max-w-[500px]'>
+        <DialogContent className='max-h-[90vh] w-full overflow-x-hidden overflow-y-auto sm:max-w-[500px]'>
           <DialogHeader>
             <DialogTitle>
               {initialEvent ? 'Edit Event' : 'Create Event'}
@@ -354,11 +374,26 @@ export default function EditEventModal({
           </DialogHeader>
 
           <div className='grid gap-4 py-4'>
-            <div className='flex w-full justify-end gap-2 sm:w-auto'>
-              <Button onClick={handleSubmit} disabled={!title || isSubmitting}>
-                {isSubmitting ? 'Saving...' : 'Save'}
-              </Button>
-            </div>
+            {initialEvent && (
+              <div className='mr-auto flex w-full items-center justify-between gap-2 sm:w-auto'>
+                <Button
+                  variant='destructive'
+                  onClick={handleDelete}
+                  title='Delete Event'
+                >
+                  <Trash2 className='mr-2 h-4 w-4' />
+                  Delete
+                </Button>
+                <Button
+                  variant='outline'
+                  onClick={() => setShowReminderModal(true)}
+                  title='Send Reminder'
+                >
+                  <Bell className='mr-2 h-4 w-4' />
+                  Send Reminder
+                </Button>
+              </div>
+            )}
             <div className='grid gap-2'>
               <Label htmlFor='title'>Title</Label>
               <Input
@@ -580,29 +615,109 @@ export default function EditEventModal({
                 </div>
               </div>
             </div>
+
+            <div className='grid gap-2'>
+              <Label className='flex items-center justify-between'>
+                <span>Invite Guests</span>
+                {selectedInvitees.length > 0 && (
+                  <span className='text-xs font-normal text-zinc-500'>
+                    {selectedInvitees.length} selected
+                  </span>
+                )}
+              </Label>
+              <ContactSelector
+                multiple
+                selectedPubkeys={selectedInvitees}
+                onSelect={setSelectedInvitees}
+              />
+            </div>
+
+            {initialEvent && (
+              <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
+                <Label>RSVP Status</Label>
+                {isCreator ? (
+                  <div className='flex flex-wrap gap-2 text-sm'>
+                    <div className='rounded-full bg-green-100 px-3 py-1 text-green-700 dark:bg-green-900/30 dark:text-green-400'>
+                      Accepted:{' '}
+                      {rsvps.filter((r) => r.status === 'accepted').length}
+                    </div>
+                    <div className='rounded-full bg-red-100 px-3 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-400'>
+                      Declined:{' '}
+                      {rsvps.filter((r) => r.status === 'declined').length}
+                    </div>
+                    <div className='rounded-full bg-yellow-100 px-3 py-1 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'>
+                      Tentative:{' '}
+                      {rsvps.filter((r) => r.status === 'tentative').length}
+                    </div>
+                  </div>
+                ) : (
+                  <div className='flex flex-wrap gap-2'>
+                    <Button
+                      size='sm'
+                      type='button'
+                      variant={
+                        myRSVP?.status === 'accepted' ? 'default' : 'outline'
+                      }
+                      className={
+                        myRSVP?.status === 'accepted'
+                          ? 'bg-green-600 hover:bg-green-700'
+                          : ''
+                      }
+                      onClick={() => publishRSVP('accepted')}
+                    >
+                      Accept
+                    </Button>
+                    <Button
+                      size='sm'
+                      type='button'
+                      variant={
+                        myRSVP?.status === 'declined' ? 'default' : 'outline'
+                      }
+                      className={
+                        myRSVP?.status === 'declined'
+                          ? 'bg-red-600 hover:bg-red-700'
+                          : ''
+                      }
+                      onClick={() => publishRSVP('declined')}
+                    >
+                      Decline
+                    </Button>
+                    <Button
+                      size='sm'
+                      type='button'
+                      variant={
+                        myRSVP?.status === 'tentative' ? 'default' : 'outline'
+                      }
+                      className={
+                        myRSVP?.status === 'tentative'
+                          ? 'bg-yellow-600 hover:bg-yellow-700'
+                          : ''
+                      }
+                      onClick={() => publishRSVP('tentative')}
+                    >
+                      Tentative
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <DialogFooter className='gap-2 sm:gap-0'>
-            {initialEvent && (
-              <div className='mr-auto flex w-full items-center justify-between gap-2 sm:w-auto'>
-                <Button
-                  variant='destructive'
-                  onClick={handleDelete}
-                  title='Delete Event'
-                >
-                  <Trash2 className='mr-2 h-4 w-4' />
-                  Delete
-                </Button>
-                <Button
-                  variant='outline'
-                  onClick={() => setShowReminderModal(true)}
-                  title='Send Reminder'
-                >
-                  <Send className='mr-2 h-4 w-4' />
-                  Send Reminder
-                </Button>
-              </div>
-            )}
+            <div className='flex w-full justify-between gap-2 sm:w-auto'>
+              <Button variant='outline' onClick={onClose}>
+                Cancel
+              </Button>
+
+              <Button
+                onClick={handleSubmit}
+                className='gap-2'
+                disabled={!title || isSubmitting}
+              >
+                <Send className='h-4 w-4' />
+                {isSubmitting ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
