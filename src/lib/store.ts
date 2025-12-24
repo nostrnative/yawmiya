@@ -12,6 +12,7 @@ interface AppState {
   localRelay: string | null;
   syncEnabled: boolean;
   syncIntervalMinutes: number;
+  onlyContacts: boolean;
   setCredentials: (nsec: string, pubkey: string) => void;
   setRelays: (relays: string[]) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
@@ -21,6 +22,7 @@ interface AppState {
   setLocalRelay: (relay: string | null) => void;
   setSyncEnabled: (enabled: boolean) => void;
   setSyncIntervalMinutes: (interval: number) => void;
+  setOnlyContacts: (only: boolean) => void;
   getAllRelays: () => string[];
   logout: () => void;
 }
@@ -43,6 +45,7 @@ export const useAppStore = create<AppState>()(
       localRelay: null,
       syncEnabled: false,
       syncIntervalMinutes: 5,
+      onlyContacts: true,
       setCredentials: (nsec, pubkey) => set({ nsec, pubkey }),
       setRelays: (relays) => set({ relays }),
       setNotificationsEnabled: (enabled) =>
@@ -54,6 +57,7 @@ export const useAppStore = create<AppState>()(
       setSyncEnabled: (enabled) => set({ syncEnabled: enabled }),
       setSyncIntervalMinutes: (interval) =>
         set({ syncIntervalMinutes: interval }),
+      setOnlyContacts: (only) => set({ onlyContacts: only }),
       getAllRelays: () => {
         const state = get();
         const allRelays = [...state.relays];

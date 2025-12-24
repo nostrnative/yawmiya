@@ -12,6 +12,7 @@ pub async fn fetch_calendar_events(
     relays: Vec<String>,
     range_start: Option<i64>,
     range_end: Option<i64>,
+    authors: Option<Vec<String>>,
     sync_settings_state: tauri::State<'_, SyncSettingsState>,
 ) -> Result<Vec<EventResponse>, String> {
     let public_key = parse_public_key(&pubkey)?;
@@ -29,13 +30,20 @@ pub async fn fetch_calendar_events(
         .await
         .map_err(|e| e.to_string())?;
 
+    let mut invited_filter = Filter::new()
+        .kinds([Kind::from(31922), Kind::from(31923)])
+        .pubkey(public_key);
+
+    if let Some(auths) = authors {
+        let pks: Result<Vec<PublicKey>, String> = auths
+            .into_iter()
+            .map(|a| PublicKey::from_hex(&a).map_err(|e| e.to_string()))
+            .collect();
+        invited_filter = invited_filter.authors(pks?);
+    }
+
     let invited_events = client
-        .fetch_events(
-            Filter::new()
-                .kinds([Kind::from(31922), Kind::from(31923)])
-                .pubkey(public_key),
-            Duration::from_secs(10),
-        )
+        .fetch_events(invited_filter, Duration::from_secs(10))
         .await
         .map_err(|e| e.to_string())?;
 

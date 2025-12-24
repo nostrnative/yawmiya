@@ -15,6 +15,8 @@ import {
   Database,
   Cloud,
   CloudOff,
+  Shield,
+  ShieldCheck,
 } from 'lucide-react';
 
 export default function Settings() {
@@ -39,6 +41,8 @@ export default function Settings() {
     setSyncEnabled,
     syncIntervalMinutes,
     setSyncIntervalMinutes,
+    onlyContacts,
+    setOnlyContacts,
     getAllRelays,
   } = useAppStore();
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
@@ -233,6 +237,38 @@ export default function Settings() {
                 <option value='light'>Light</option>
                 <option value='dark'>Dark</option>
               </select>
+            </div>
+          </section>
+
+          {/* Security & Privacy Section */}
+          <section className='space-y-4'>
+            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
+              Security & Privacy
+            </h3>
+            <div className='flex items-center justify-between'>
+              <div className='flex items-center gap-3'>
+                {onlyContacts ? (
+                  <ShieldCheck className='text-green-600' />
+                ) : (
+                  <Shield className='text-zinc-400' />
+                )}
+                <div className='flex flex-col'>
+                  <span className='text-sm font-medium'>
+                    Filter by Contacts
+                  </span>
+                  <span className='text-xs text-zinc-500'>
+                    Only show events from people in your contact list
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setOnlyContacts(!onlyContacts)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${onlyContacts ? 'bg-indigo-600' : 'bg-zinc-300'}`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${onlyContacts ? 'translate-x-6' : 'translate-x-1'}`}
+                />
+              </button>
             </div>
           </section>
 

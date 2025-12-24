@@ -19,11 +19,12 @@ export function useEvents(
   currentDate: Date,
   view: 'year' | 'month' | 'week' | 'day'
 ) {
-  const { pubkey, nsec, selectedCalendarId, getAllRelays } = useAppStore();
+  const { pubkey, nsec, selectedCalendarId, getAllRelays, onlyContacts } =
+    useAppStore();
   const queryClient = useQueryClient();
 
   const eventsQuery = useQuery({
-    queryKey: ['events', pubkey, currentDate.toISOString(), view],
+    queryKey: ['events', pubkey, currentDate.toISOString(), view, onlyContacts],
     queryFn: async () => {
       if (!pubkey) return [];
 
@@ -52,11 +53,25 @@ export function useEvents(
         rangeEnd = Math.floor(endOfDay(currentDate).getTime() / 1000);
       }
 
+      let authors: string[] | undefined;
+      if (onlyContacts) {
+        const contacts = await nostrApi.fetchContactList(
+          pubkey,
+          getAllRelays()
+        );
+        authors = contacts.map((c) => c.pubkey);
+        // Include self as well, though the backend also fetches owned events explicitly
+        if (!authors.includes(pubkey)) {
+          authors.push(pubkey);
+        }
+      }
+
       const rawEvents = await nostrApi.fetchEvents(
         pubkey,
         getAllRelays(),
         rangeStart,
-        rangeEnd
+        rangeEnd,
+        authors
       );
 
       const parsed = rawEvents.map(parseNostrEvent);

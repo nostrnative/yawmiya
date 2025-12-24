@@ -7,7 +7,7 @@ use tokio::sync::RwLock;
 
 const SYNC_KINDS: &[u16] = &[31922, 31923, 31924, 31925, 3, 0];
 
-#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SyncSettings {
     pub local_relay: Option<String>,
     pub remote_relays: Vec<String>,
@@ -15,6 +15,21 @@ pub struct SyncSettings {
     pub nsec: Option<String>,
     pub interval_minutes: u64,
     pub enabled: bool,
+    pub only_contacts: bool,
+}
+
+impl Default for SyncSettings {
+    fn default() -> Self {
+        Self {
+            local_relay: None,
+            remote_relays: Vec::new(),
+            pubkey: None,
+            nsec: None,
+            interval_minutes: 5,
+            enabled: false,
+            only_contacts: true,
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -300,6 +315,8 @@ impl SyncManager {
             .get_client_with_keys(&keys, &[relay_url.to_string()])
             .await?;
 
+        let settings = self.settings.read().await.clone();
+
         let since_timestamp = {
             let states = self.relay_states.read().await;
             states
@@ -307,21 +324,54 @@ impl SyncManager {
                 .and_then(|s| s.local_last_synced.or(s.remote_last_synced))
         };
 
-        let filter = Filter::new()
+        let owned_filter = Filter::new()
             .authors(vec![*public_key])
             .kinds(SYNC_KINDS.iter().map(|&k| Kind::from(k)));
 
-        // for now we just sync all events
-        // if let Some(since) = since_timestamp {
-        //     filter = filter.since(Timestamp::from(since));
-        // }
+        let invite_filter = Filter::new()
+            .kinds([Kind::from(31922), Kind::from(31923)])
+            .pubkey(*public_key);
 
         let mut events: Vec<Event> = client
-            .fetch_events(filter, Duration::from_secs(10))
+            .fetch_events(owned_filter, Duration::from_secs(10))
             .await
             .map_err(|e| e.to_string())?
             .into_iter()
             .collect();
+
+        if let Ok(invites) = client
+            .fetch_events(invite_filter, Duration::from_secs(10))
+            .await
+        {
+            events.extend(invites);
+        }
+
+        if settings.only_contacts {
+            let mut contact_pks = std::collections::HashSet::new();
+            contact_pks.insert(*public_key);
+            for event in &events {
+                if event.kind == Kind::ContactList {
+                    for tag in event.tags.iter() {
+                        let t = tag.clone().to_vec();
+                        if t.len() >= 2 && t[0] == "p" {
+                            if let Ok(pk) = PublicKey::from_hex(&t[1]) {
+                                contact_pks.insert(pk);
+                            }
+                        }
+                    }
+                }
+            }
+
+            events.retain(|e| {
+                if e.pubkey == *public_key {
+                    return true;
+                }
+                if e.kind == Kind::from(31922) || e.kind == Kind::from(31923) {
+                    return contact_pks.contains(&e.pubkey);
+                }
+                true
+            });
+        }
 
         // Sync contact list profiles
         let mut contact_pks = std::collections::HashSet::new();
@@ -364,25 +414,56 @@ impl SyncManager {
             .get_client_with_keys(&keys, &[relay_url.to_string()])
             .await?;
 
-        let filter = Filter::new()
+        let settings = self.settings.read().await.clone();
+
+        let owned_filter = Filter::new()
             .authors(vec![public_key])
             .kinds(SYNC_KINDS.iter().map(|&k| Kind::from(k)));
 
-        // for now we just sync all events
-        // let since_timestamp = {
-        //     let states = self.relay_states.read().await;
-        //     states.get(relay_url).and_then(|s| s.remote_last_synced)
-        // };
-        // // if let Some(since) = since_timestamp {
-        // //     filter = filter.since(Timestamp::from(since));
-        // // }
+        let invite_filter = Filter::new()
+            .kinds([Kind::from(31922), Kind::from(31923)])
+            .pubkey(public_key);
 
         let mut events: Vec<Event> = client
-            .fetch_events(filter, Duration::from_secs(10))
+            .fetch_events(owned_filter, Duration::from_secs(10))
             .await
             .map_err(|e| e.to_string())?
             .into_iter()
             .collect();
+
+        if let Ok(invites) = client
+            .fetch_events(invite_filter, Duration::from_secs(10))
+            .await
+        {
+            events.extend(invites);
+        }
+
+        if settings.only_contacts {
+            let mut contact_pks = std::collections::HashSet::new();
+            contact_pks.insert(public_key);
+            for event in &events {
+                if event.kind == Kind::ContactList {
+                    for tag in event.tags.iter() {
+                        let t = tag.clone().to_vec();
+                        if t.len() >= 2 && t[0] == "p" {
+                            if let Ok(pk) = PublicKey::from_hex(&t[1]) {
+                                contact_pks.insert(pk);
+                            }
+                        }
+                    }
+                }
+            }
+
+            events.retain(|e| {
+                if e.pubkey == public_key {
+                    return true;
+                }
+                if e.kind == Kind::from(31922) || e.kind == Kind::from(31923) {
+                    return contact_pks.contains(&e.pubkey);
+                }
+                true
+            });
+        }
 
         // Sync contact list profiles
         let mut contact_pks = std::collections::HashSet::new();

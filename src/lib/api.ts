@@ -63,13 +63,15 @@ export const nostrApi = {
     pubkey: string,
     relays: string[],
     rangeStart?: number,
-    rangeEnd?: number
+    rangeEnd?: number,
+    authors?: string[]
   ): Promise<NostrEvent[]> => {
     return await invoke('fetch_calendar_events', {
       pubkey,
       relays,
       range_start: rangeStart,
       range_end: rangeEnd,
+      authors,
     });
   },
 
@@ -142,6 +144,7 @@ export const nostrApi = {
     relays: string[];
     interval_minutes: number;
     enabled: boolean;
+    only_contacts: boolean;
   }): Promise<void> => {
     return await invoke('update_reminder_settings', { settings });
   },
@@ -199,6 +202,7 @@ export const nostrApi = {
     nsec: string | null;
     interval_minutes: number;
     enabled: boolean;
+    only_contacts: boolean;
   }): Promise<void> => {
     return await invoke('update_sync_settings', { settings });
   },
