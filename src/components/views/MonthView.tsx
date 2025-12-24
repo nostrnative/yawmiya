@@ -307,19 +307,19 @@ export default function MonthView({
                 idx % 7 === 0 && 'border-l'
               )}
             >
-              <div className='flex items-start justify-between p-1'>
+              <div className='mb-1 flex items-start justify-between p-1 sm:p-2'>
                 <span
                   className={cn(
-                    'flex h-6 w-6 min-w-0 touch-manipulation items-center justify-center rounded-full text-xs font-medium',
+                    'flex h-6 w-6 min-w-0 touch-manipulation items-center justify-center rounded-full text-xs font-medium sm:h-7 sm:w-7 sm:text-sm',
                     isToday(day) && 'bg-indigo-600 text-white',
                     !isSameMonth(day, monthStart) &&
                       !isToday(day) &&
-                      'text-zinc-400/60'
+                      'text-zinc-400'
                   )}
                 >
                   {format(day, 'd')}
                 </span>
-                {dayEvents.length > 4 && (
+                {dayEvents.length > 2 && (
                   <button
                     onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
@@ -329,7 +329,7 @@ export default function MonthView({
                     }}
                     className='z-10 rounded-md bg-zinc-100/80 px-1 py-0.5 text-[10px] font-medium text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:bg-zinc-700'
                   >
-                    +{dayEvents.length - 4}
+                    +{dayEvents.length - 2}
                   </button>
                 )}
               </div>
@@ -369,7 +369,7 @@ export default function MonthView({
                 />
               )}
 
-              <div className='relative px-0.5'>
+              <div className='relative px-0.5 sm:px-1'>
                 {/* Sort events by their assigned level */}
                 {dayEvents
                   .map((event) => ({
@@ -379,7 +379,7 @@ export default function MonthView({
                   .sort(
                     (a, b) => (a.layout?.level || 0) - (b.layout?.level || 0)
                   )
-                  .slice(0, 4)
+                  .slice(0, 2)
                   .map(({ event, layout }) => {
                     const eventStart = startOfDay(new Date(event.start * 1000));
                     const eventEnd = event.end
@@ -404,7 +404,7 @@ export default function MonthView({
                         }}
                         style={{
                           position: 'absolute',
-                          top: `${level * 22}px`,
+                          top: `${level * 24}px`,
                           left: 0,
                           right: 0,
                           zIndex: 10 - level,
@@ -412,7 +412,7 @@ export default function MonthView({
                           borderColor: event.color,
                         }}
                         className={cn(
-                          'group relative h-[20px] touch-manipulation border border-transparent',
+                          'group relative h-[22px] touch-manipulation border border-transparent',
                           !event.color && [
                             color.bg,
                             color.text,
@@ -421,7 +421,7 @@ export default function MonthView({
                             `hover:${color.border}`,
                           ],
                           event.color && 'text-white',
-                          'flex items-center px-1 text-[10px] sm:px-1.5 sm:text-xs',
+                          'flex items-center px-1 text-[11px] sm:px-1.5 sm:text-xs',
                           'hover:opacity-90 active:opacity-80',
                           !isMultiDay && 'mx-0.5 rounded sm:mx-1',
                           isMultiDay && [

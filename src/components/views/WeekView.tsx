@@ -437,13 +437,6 @@ export default function WeekView({
                         display: 'block',
                       }}
                     >
-                      {/* Label for selection */}
-                      <div className='pointer-events-none absolute inset-0 flex items-center justify-center'>
-                        <span className='rounded bg-indigo-500/80 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm backdrop-blur-sm'>
-                          New Event
-                        </span>
-                      </div>
-
                       {/* Overlay Click Handler */}
                       <div
                         className='absolute inset-0 z-30 cursor-pointer'
