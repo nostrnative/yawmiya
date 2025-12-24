@@ -205,7 +205,9 @@ export default function Calendar() {
 
             <div className='flex items-center gap-2'>
               <button
-                onClick={() => refetch()}
+                onClick={async () => {
+                  await refetch();
+                }}
                 className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 title='Refresh events'
                 disabled={isLoading}
@@ -310,7 +312,9 @@ export default function Calendar() {
               </div>
 
               <button
-                onClick={() => refetch()}
+                onClick={async () => {
+                  await refetch();
+                }}
                 className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                 title='Refresh events'
                 disabled={isLoading}

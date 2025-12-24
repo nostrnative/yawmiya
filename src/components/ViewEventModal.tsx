@@ -166,7 +166,7 @@ export default function ViewEventModal({
                     ? 'bg-green-600 hover:bg-green-700'
                     : ''
                 }
-                onClick={() => publishRSVP('accepted')}
+                onClick={async () => await publishRSVP('accepted')}
               >
                 Accept
               </Button>
@@ -179,7 +179,7 @@ export default function ViewEventModal({
                     ? 'bg-red-600 hover:bg-red-700'
                     : ''
                 }
-                onClick={() => publishRSVP('declined')}
+                onClick={async () => await publishRSVP('declined')}
               >
                 Decline
               </Button>
@@ -192,7 +192,7 @@ export default function ViewEventModal({
                     ? 'bg-yellow-600 hover:bg-yellow-700'
                     : ''
                 }
-                onClick={() => publishRSVP('tentative')}
+                onClick={async () => await publishRSVP('tentative')}
               >
                 Tentative
               </Button>

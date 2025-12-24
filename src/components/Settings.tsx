@@ -164,24 +164,19 @@ export default function Settings() {
   };
 
   const requestNotificationPermission = async () => {
-    try {
-      const { isPermissionGranted, requestPermission, sendNotification } =
-        await import('@tauri-apps/plugin-notification');
-      let permission = await isPermissionGranted();
-      if (!permission) {
-        const permissionStatus = await requestPermission();
-        permission = permissionStatus === 'granted';
-      }
-      setNotificationsEnabled(permission);
-      if (permission) {
-        sendNotification({
-          title: 'Notifications Enabled',
-          body: 'You will be notified of important updates.',
-        });
-      }
-    } catch (e) {
-      console.error('Notification permission error', e);
-      setNotificationsEnabled(!notificationsEnabled);
+    const { isPermissionGranted, requestPermission, sendNotification } =
+      await import('@tauri-apps/plugin-notification');
+    let permission = await isPermissionGranted();
+    if (!permission) {
+      const permissionStatus = await requestPermission();
+      permission = permissionStatus === 'granted';
+    }
+    setNotificationsEnabled(permission);
+    if (permission) {
+      sendNotification({
+        title: 'Notifications Enabled',
+        body: 'You will be notified of important updates.',
+      });
     }
   };
 

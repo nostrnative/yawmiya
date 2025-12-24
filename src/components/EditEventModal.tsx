@@ -129,12 +129,17 @@ export default function EditEventModal({
   // Fetch profiles for invitees
   useEffect(() => {
     if (isOpen && initialEvent?.invitees && initialEvent.invitees.length > 0) {
-      const relays = getAllRelays();
-      nostrApi.fetchProfiles(initialEvent.invitees, relays).then((fetched) => {
+      const fetchInvitees = async () => {
+        const relays = getAllRelays();
+        const fetched = await nostrApi.fetchProfiles(
+          initialEvent.invitees,
+          relays
+        );
         const map: Record<string, UserProfile> = {};
         fetched.forEach((p) => (map[p.pubkey] = p));
         setInviteeProfiles((prev) => ({ ...prev, ...map }));
-      });
+      };
+      fetchInvitees();
     }
   }, [isOpen, initialEvent, getAllRelays]);
 
@@ -281,111 +286,105 @@ export default function EditEventModal({
     if (!title || !startDateStr) return;
     setIsSubmitting(true);
 
-    try {
-      const isAllDay = eventType === 'date';
-      let currentStart: Date;
+    const isAllDay = eventType === 'date';
+    let currentStart: Date;
 
+    if (isAllDay) {
+      currentStart = new Date(`${startDateStr}T00:00:00`);
+    } else {
+      currentStart = new Date(
+        startTimeStr
+          ? `${startDateStr}T${startTimeStr}`
+          : `${startDateStr}T00:00:00`
+      );
+    }
+
+    let currentEnd: Date | undefined;
+    if (endDateStr) {
       if (isAllDay) {
-        currentStart = new Date(`${startDateStr}T00:00:00`);
+        currentEnd = new Date(`${endDateStr}T00:00:00`);
       } else {
-        currentStart = new Date(
-          startTimeStr
-            ? `${startDateStr}T${startTimeStr}`
-            : `${startDateStr}T00:00:00`
-        );
-      }
-
-      let currentEnd: Date | undefined;
-      if (endDateStr) {
-        if (isAllDay) {
-          currentEnd = new Date(`${endDateStr}T00:00:00`);
+        if (endTimeStr) {
+          currentEnd = new Date(`${endDateStr}T${endTimeStr}`);
         } else {
-          if (endTimeStr) {
-            currentEnd = new Date(`${endDateStr}T${endTimeStr}`);
+          if (!startTimeStr) {
+            currentEnd = new Date(`${endDateStr}T00:00:00`);
           } else {
-            if (!startTimeStr) {
-              currentEnd = new Date(`${endDateStr}T00:00:00`);
-            } else {
-              currentEnd = new Date(`${endDateStr}T23:59:59`);
-            }
+            currentEnd = new Date(`${endDateStr}T23:59:59`);
           }
         }
       }
-
-      let durationMs = 0;
-      if (currentEnd) {
-        durationMs = currentEnd.getTime() - currentStart.getTime();
-      }
-
-      // Repeat Logic
-      let endDateLimit = currentStart;
-      if (repeatFreq !== 'none') {
-        if (repeatUntil) {
-          endDateLimit = new Date(`${repeatUntil}T23:59:59`);
-        } else {
-          endDateLimit = addMonths(currentStart, 12);
-        }
-      }
-
-      const maxLimit = addMonths(new Date(), 12 * 5);
-      if (isAfter(endDateLimit, maxLimit)) {
-        endDateLimit = maxLimit;
-      }
-
-      const eventsToPublish: any[] = [];
-      let iterations = 0;
-      const MAX_ITERATIONS = 366 * 5;
-
-      while (iterations < MAX_ITERATIONS) {
-        const eventData: any = {
-          title,
-          description,
-          start: Math.floor(currentStart.getTime() / 1000),
-          end: currentEnd ? Math.floor(currentEnd.getTime() / 1000) : undefined,
-          location,
-          is_all_day: isAllDay,
-          color,
-          identifier:
-            initialEvent && iterations === 0
-              ? initialEvent.identifier
-              : crypto.randomUUID(),
-          old_event_id:
-            initialEvent && iterations === 0 ? initialEvent.id : undefined,
-          calendar_id: calendarId,
-          p_tags: selectedInvitees,
-        };
-
-        (eventData as any).reminder_minutes = parseInt(reminderMinutes);
-        eventsToPublish.push(eventData);
-
-        if (repeatFreq === 'none') break;
-
-        if (repeatFreq === 'daily') {
-          currentStart = addDays(currentStart, 1);
-        } else if (repeatFreq === 'weekly') {
-          currentStart = addWeeks(currentStart, 1);
-        } else if (repeatFreq === 'monthly') {
-          currentStart = addMonths(currentStart, 1);
-        } else if (repeatFreq === 'yearly') {
-          currentStart = addYears(currentStart, 1);
-        }
-
-        if (currentEnd) {
-          currentEnd = new Date(currentStart.getTime() + durationMs);
-        }
-
-        if (isAfter(currentStart, endDateLimit)) break;
-        iterations++;
-      }
-
-      await onEventPublished(eventsToPublish);
-      onClose();
-    } catch (e) {
-      console.error(e);
-      alert('Failed to save event');
-    } finally {
-      setIsSubmitting(false);
     }
+
+    let durationMs = 0;
+    if (currentEnd) {
+      durationMs = currentEnd.getTime() - currentStart.getTime();
+    }
+
+    // Repeat Logic
+    let endDateLimit = currentStart;
+    if (repeatFreq !== 'none') {
+      if (repeatUntil) {
+        endDateLimit = new Date(`${repeatUntil}T23:59:59`);
+      } else {
+        endDateLimit = addMonths(currentStart, 12);
+      }
+    }
+
+    const maxLimit = addMonths(new Date(), 12 * 5);
+    if (isAfter(endDateLimit, maxLimit)) {
+      endDateLimit = maxLimit;
+    }
+
+    const eventsToPublish: any[] = [];
+    let iterations = 0;
+    const MAX_ITERATIONS = 366 * 5;
+
+    while (iterations < MAX_ITERATIONS) {
+      const eventData: any = {
+        title,
+        description,
+        start: Math.floor(currentStart.getTime() / 1000),
+        end: currentEnd ? Math.floor(currentEnd.getTime() / 1000) : undefined,
+        location,
+        is_all_day: isAllDay,
+        color,
+        identifier:
+          initialEvent && iterations === 0
+            ? initialEvent.identifier
+            : crypto.randomUUID(),
+        old_event_id:
+          initialEvent && iterations === 0 ? initialEvent.id : undefined,
+        calendar_id: calendarId,
+        p_tags: selectedInvitees,
+      };
+
+      (eventData as any).reminder_minutes = parseInt(reminderMinutes);
+      eventsToPublish.push(eventData);
+
+      if (repeatFreq === 'none') break;
+
+      if (repeatFreq === 'daily') {
+        currentStart = addDays(currentStart, 1);
+      } else if (repeatFreq === 'weekly') {
+        currentStart = addWeeks(currentStart, 1);
+      } else if (repeatFreq === 'monthly') {
+        currentStart = addMonths(currentStart, 1);
+      } else if (repeatFreq === 'yearly') {
+        currentStart = addYears(currentStart, 1);
+      }
+
+      if (currentEnd) {
+        currentEnd = new Date(currentStart.getTime() + durationMs);
+      }
+
+      if (isAfter(currentStart, endDateLimit)) break;
+      iterations++;
+    }
+
+    await onEventPublished(eventsToPublish);
+    setIsSubmitting(false);
+    onClose();
   };
 
   const handleDelete = async () => {
@@ -753,7 +752,7 @@ export default function EditEventModal({
                           ? 'bg-green-600 hover:bg-green-700'
                           : ''
                       }
-                      onClick={() => publishRSVP('accepted')}
+                      onClick={async () => await publishRSVP('accepted')}
                     >
                       Accept
                     </Button>
@@ -768,7 +767,7 @@ export default function EditEventModal({
                           ? 'bg-red-600 hover:bg-red-700'
                           : ''
                       }
-                      onClick={() => publishRSVP('declined')}
+                      onClick={async () => await publishRSVP('declined')}
                     >
                       Decline
                     </Button>
@@ -783,7 +782,7 @@ export default function EditEventModal({
                           ? 'bg-yellow-600 hover:bg-yellow-700'
                           : ''
                       }
-                      onClick={() => publishRSVP('tentative')}
+                      onClick={async () => await publishRSVP('tentative')}
                     >
                       Tentative
                     </Button>

@@ -23,25 +23,23 @@ export default function ContactSelector({
 
   useEffect(() => {
     if (pubkey && relays.length > 0) {
-      setLoading(true);
-      nostrApi
-        .fetchContactList(pubkey, relays)
-        .then((fetchedContacts) => {
-          setContacts(fetchedContacts);
-          // Fetch profiles for these contacts
-          const pks = fetchedContacts.map((c) => c.pubkey);
-          if (pks.length > 0) {
-            nostrApi.fetchProfiles(pks, relays).then((fetchedProfiles) => {
-              const profileMap: Record<string, UserProfile> = {};
-              fetchedProfiles.forEach((p) => {
-                profileMap[p.pubkey] = p;
-              });
-              setProfiles(profileMap);
-            });
-          }
-        })
-        .catch(console.error)
-        .finally(() => setLoading(false));
+      const fetchContacts = async () => {
+        setLoading(true);
+        const fetchedContacts = await nostrApi.fetchContactList(pubkey, relays);
+        setContacts(fetchedContacts);
+        // Fetch profiles for these contacts
+        const pks = fetchedContacts.map((c) => c.pubkey);
+        if (pks.length > 0) {
+          const fetchedProfiles = await nostrApi.fetchProfiles(pks, relays);
+          const profileMap: Record<string, UserProfile> = {};
+          fetchedProfiles.forEach((p) => {
+            profileMap[p.pubkey] = p;
+          });
+          setProfiles(profileMap);
+        }
+        setLoading(false);
+      };
+      fetchContacts();
     }
   }, [pubkey, relays]);
 
@@ -81,27 +79,24 @@ export default function ContactSelector({
 
   const showManualOption = search && isNpubOrHex(search);
 
-  // Helper to handle manual entry selection
   const handleManualEntry = async () => {
     if (!search) return;
-    try {
-      const hex = search.startsWith('npub')
-        ? await nostrApi.parsePubkey(search)
-        : search;
-      toggleSelection(hex);
-      // Add to local contact list implicitly for UI consistency if not exists
-      if (!contacts.some((c) => c.pubkey === hex)) {
-        const newContact: Contact = { pubkey: hex, alias: null };
-        setContacts((prev) => [...prev, newContact]);
-        // Fetch profile in detached way
-        nostrApi.fetchProfiles([hex], relays).then((fetchedProfiles) => {
-          if (fetchedProfiles.length > 0) {
-            setProfiles((prev) => ({ ...prev, [hex]: fetchedProfiles[0] }));
-          }
-        });
-      }
-    } catch (e) {
-      console.error('Invalid pubkey', e);
+    const hex = search.startsWith('npub')
+      ? await nostrApi.parsePubkey(search)
+      : search;
+    toggleSelection(hex);
+    // Add to local contact list implicitly for UI consistency if not exists
+    if (!contacts.some((c) => c.pubkey === hex)) {
+      const newContact: Contact = { pubkey: hex, alias: null };
+      setContacts((prev) => [...prev, newContact]);
+      // Fetch profile in detached way
+      const fetchDetachedProfiles = async () => {
+        const fetchedProfiles = await nostrApi.fetchProfiles([hex], relays);
+        if (fetchedProfiles.length > 0) {
+          setProfiles((prev) => ({ ...prev, [hex]: fetchedProfiles[0] }));
+        }
+      };
+      fetchDetachedProfiles();
     }
   };
 
