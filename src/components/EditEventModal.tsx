@@ -18,9 +18,15 @@ import {
   Bell,
   Repeat,
   Send,
+  User,
+  Check,
+  X,
+  HelpCircle,
+  Clock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
+import { nostrApi, UserProfile } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -100,9 +106,12 @@ export default function EditEventModal({
   const [repeatUntil, setRepeatUntil] = useState('');
 
   // UI State
-  const { pubkey } = useAppStore();
+  const { pubkey, getAllRelays } = useAppStore();
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [selectedInvitees, setSelectedInvitees] = useState<string[]>([]);
+  const [inviteeProfiles, setInviteeProfiles] = useState<
+    Record<string, UserProfile>
+  >({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // RSVP Logic
@@ -116,6 +125,18 @@ export default function EditEventModal({
     initialEvent?.pubkey
   );
   const isCreator = initialEvent?.pubkey === pubkey;
+
+  // Fetch profiles for invitees
+  useEffect(() => {
+    if (isOpen && initialEvent?.invitees && initialEvent.invitees.length > 0) {
+      const relays = getAllRelays();
+      nostrApi.fetchProfiles(initialEvent.invitees, relays).then((fetched) => {
+        const map: Record<string, UserProfile> = {};
+        fetched.forEach((p) => (map[p.pubkey] = p));
+        setInviteeProfiles((prev) => ({ ...prev, ...map }));
+      });
+    }
+  }, [isOpen, initialEvent, getAllRelays]);
 
   // Initialize form when modal opens or props change
   useEffect(() => {
@@ -633,24 +654,94 @@ export default function EditEventModal({
 
             {initialEvent && (
               <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
-                <Label>RSVP Status</Label>
-                {isCreator ? (
-                  <div className='flex flex-wrap justify-end gap-2 text-sm'>
-                    <div className='rounded-full bg-green-100 px-3 py-1 text-green-700 dark:bg-green-900/30 dark:text-green-400'>
-                      Accepted:{' '}
+                <div className='flex items-center justify-between'>
+                  <Label>Invitee Status</Label>
+                  <div className='flex gap-2 text-xs'>
+                    <span className='flex items-center gap-1 text-green-600 dark:text-green-400'>
+                      <Check className='h-3 w-3' />{' '}
                       {rsvps.filter((r) => r.status === 'accepted').length}
-                    </div>
-                    <div className='rounded-full bg-red-100 px-3 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-400'>
-                      Declined:{' '}
+                    </span>
+                    <span className='flex items-center gap-1 text-red-600 dark:text-red-400'>
+                      <X className='h-3 w-3' />{' '}
                       {rsvps.filter((r) => r.status === 'declined').length}
-                    </div>
-                    <div className='rounded-full bg-yellow-100 px-3 py-1 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'>
-                      Tentative:{' '}
+                    </span>
+                    <span className='flex items-center gap-1 text-yellow-600 dark:text-yellow-400'>
+                      <HelpCircle className='h-3 w-3' />{' '}
                       {rsvps.filter((r) => r.status === 'tentative').length}
-                    </div>
+                    </span>
                   </div>
-                ) : (
-                  <div className='flex flex-wrap justify-end gap-2'>
+                </div>
+
+                {initialEvent.invitees.length > 0 && (
+                  <div className='mt-2 max-h-48 overflow-y-auto rounded-md border border-zinc-100 bg-zinc-50/50 p-2 dark:border-zinc-800 dark:bg-zinc-900/50'>
+                    {initialEvent.invitees.map((pk) => {
+                      const rsvp = rsvps.find((r) => r.pubkey === pk);
+                      const profile = inviteeProfiles[pk];
+                      const name =
+                        profile?.display_name ||
+                        profile?.name ||
+                        pk.substring(0, 8) + '...' + pk.substring(56);
+
+                      return (
+                        <div
+                          key={pk}
+                          className='flex items-center justify-between py-1.5'
+                        >
+                          <div className='flex min-w-0 items-center gap-2'>
+                            <div className='h-6 w-6 flex-shrink-0 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+                              {profile?.picture ? (
+                                <img
+                                  src={profile.picture}
+                                  alt={name}
+                                  className='h-full w-full object-cover'
+                                />
+                              ) : (
+                                <User className='m-1.5 h-3 w-3 text-zinc-500' />
+                              )}
+                            </div>
+                            <span className='truncate text-sm font-medium dark:text-zinc-200'>
+                              {name}
+                            </span>
+                          </div>
+                          <div className='ml-2 flex-shrink-0'>
+                            {rsvp ? (
+                              <div
+                                className={cn(
+                                  'flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase',
+                                  rsvp.status === 'accepted' &&
+                                    'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+                                  rsvp.status === 'declined' &&
+                                    'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+                                  rsvp.status === 'tentative' &&
+                                    'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
+                                )}
+                              >
+                                {rsvp.status === 'accepted' && (
+                                  <Check className='h-2.5 w-2.5' />
+                                )}
+                                {rsvp.status === 'declined' && (
+                                  <X className='h-2.5 w-2.5' />
+                                )}
+                                {rsvp.status === 'tentative' && (
+                                  <HelpCircle className='h-2.5 w-2.5' />
+                                )}
+                                {rsvp.status}
+                              </div>
+                            ) : (
+                              <div className='flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold tracking-wider text-zinc-500 uppercase dark:bg-zinc-800 dark:text-zinc-500'>
+                                <Clock className='h-2.5 w-2.5' />
+                                pending
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {!isCreator && (
+                  <div className='mt-2 flex flex-wrap justify-end gap-2'>
                     <Button
                       size='sm'
                       type='button'
@@ -701,43 +792,39 @@ export default function EditEventModal({
               </div>
             )}
 
-            {isCreator && (
-              <div className='grid gap-2'>
-                <Label className='flex items-center justify-between'>
-                  <span>Invite Guests</span>
-                  {selectedInvitees.length > 0 && (
-                    <span className='text-xs font-normal text-zinc-500'>
-                      {selectedInvitees.length} selected
-                    </span>
-                  )}
-                </Label>
-                <ContactSelector
-                  multiple
-                  selectedPubkeys={selectedInvitees}
-                  onSelect={setSelectedInvitees}
-                />
-              </div>
-            )}
+            <div className='grid gap-2'>
+              <Label className='flex items-center justify-between'>
+                <span>Invite Guests</span>
+                {selectedInvitees.length > 0 && (
+                  <span className='text-xs font-normal text-zinc-500'>
+                    {selectedInvitees.length} selected
+                  </span>
+                )}
+              </Label>
+              <ContactSelector
+                multiple
+                selectedPubkeys={selectedInvitees}
+                onSelect={setSelectedInvitees}
+              />
+            </div>
           </div>
 
-          {isCreator && (
-            <DialogFooter className='gap-2 sm:gap-0'>
-              <div className='flex w-full justify-between gap-2 sm:w-auto'>
-                <Button variant='outline' onClick={onClose}>
-                  Cancel
-                </Button>
+          <DialogFooter className='gap-2 sm:gap-0'>
+            <div className='flex w-full justify-between gap-2 sm:w-auto'>
+              <Button variant='outline' onClick={onClose}>
+                Cancel
+              </Button>
 
-                <Button
-                  onClick={handleSubmit}
-                  className='gap-2'
-                  disabled={!title || isSubmitting}
-                >
-                  <Send className='h-4 w-4' />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </Button>
-              </div>
-            </DialogFooter>
-          )}
+              <Button
+                onClick={handleSubmit}
+                className='gap-2'
+                disabled={!title || isSubmitting}
+              >
+                <Send className='h-4 w-4' />
+                {isSubmitting ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
