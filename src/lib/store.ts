@@ -21,12 +21,13 @@ interface AppState {
   setLocalRelay: (relay: string | null) => void;
   setSyncEnabled: (enabled: boolean) => void;
   setSyncIntervalMinutes: (interval: number) => void;
+  getAllRelays: () => string[];
   logout: () => void;
 }
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       nsec: null,
       pubkey: null,
       relays: [
@@ -53,6 +54,16 @@ export const useAppStore = create<AppState>()(
       setSyncEnabled: (enabled) => set({ syncEnabled: enabled }),
       setSyncIntervalMinutes: (interval) =>
         set({ syncIntervalMinutes: interval }),
+      getAllRelays: () => {
+        const state = get();
+        const allRelays = [...state.relays];
+        if (state.syncEnabled && state.localRelay) {
+          if (!allRelays.includes(state.localRelay)) {
+            allRelays.unshift(state.localRelay);
+          }
+        }
+        return allRelays;
+      },
       logout: () => set({ nsec: null, pubkey: null, selectedCalendarId: null }),
     }),
     {

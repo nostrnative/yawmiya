@@ -32,14 +32,17 @@ export function parseRSVP(event: NostrEvent): ParsedRSVP | null {
 }
 
 export function useRSVPs(eventCoordinate?: string, eventAuthor?: string) {
-  const { relays, nsec, pubkey } = useAppStore();
+  const { nsec, pubkey, getAllRelays } = useAppStore();
   const queryClient = useQueryClient();
 
   const rsvpsQuery = useQuery({
     queryKey: ['rsvps', eventCoordinate],
     queryFn: async () => {
       if (!eventCoordinate || !pubkey) return [];
-      const rawEvents = await nostrApi.fetchRSVPs(eventCoordinate, relays);
+      const rawEvents = await nostrApi.fetchRSVPs(
+        eventCoordinate,
+        getAllRelays()
+      );
       return rawEvents
         .map(parseRSVP)
         .filter((r): r is ParsedRSVP => r !== null)
@@ -54,7 +57,7 @@ export function useRSVPs(eventCoordinate?: string, eventAuthor?: string) {
       if (!nsec || !eventCoordinate) throw new Error('Missing nsec or event');
       return nostrApi.publishRSVP(
         nsec,
-        relays,
+        getAllRelays(),
         eventCoordinate,
         status,
         eventAuthor

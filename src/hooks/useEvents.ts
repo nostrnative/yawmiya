@@ -12,7 +12,7 @@ import {
 } from 'date-fns';
 
 export function useEvents(currentDate: Date, view: 'month' | 'week' | 'day') {
-  const { pubkey, relays, nsec, selectedCalendarId } = useAppStore();
+  const { pubkey, nsec, selectedCalendarId, getAllRelays } = useAppStore();
   const queryClient = useQueryClient();
 
   const eventsQuery = useQuery({
@@ -40,7 +40,7 @@ export function useEvents(currentDate: Date, view: 'month' | 'week' | 'day') {
 
       const rawEvents = await nostrApi.fetchEvents(
         pubkey,
-        relays,
+        getAllRelays(),
         rangeStart,
         rangeEnd
       );
@@ -71,7 +71,7 @@ export function useEvents(currentDate: Date, view: 'month' | 'week' | 'day') {
   const publishEventMutation = useMutation({
     mutationFn: (events: CalendarEventRequest[]) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.publishBatchEvents(nsec, relays, events);
+      return nostrApi.publishBatchEvents(nsec, getAllRelays(), events);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
@@ -81,7 +81,7 @@ export function useEvents(currentDate: Date, view: 'month' | 'week' | 'day') {
   const deleteEventMutation = useMutation({
     mutationFn: (id: string) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.deleteEvent(nsec, relays, id);
+      return nostrApi.deleteEvent(nsec, getAllRelays(), id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });

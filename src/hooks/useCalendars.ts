@@ -4,14 +4,14 @@ import { parseCalendar } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 
 export function useCalendars() {
-  const { pubkey, relays, nsec } = useAppStore();
+  const { pubkey, nsec, getAllRelays } = useAppStore();
   const queryClient = useQueryClient();
 
   const calendarsQuery = useQuery({
     queryKey: ['calendars', pubkey],
     queryFn: async () => {
       if (!pubkey) return [];
-      const events = await nostrApi.fetchCalendars(pubkey, relays);
+      const events = await nostrApi.fetchCalendars(pubkey, getAllRelays());
       return events.map(parseCalendar);
     },
     enabled: !!pubkey,
@@ -20,7 +20,7 @@ export function useCalendars() {
   const createCalendarMutation = useMutation({
     mutationFn: (calendar: CalendarRequest) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.publishCalendar(nsec, relays, calendar);
+      return nostrApi.publishCalendar(nsec, getAllRelays(), calendar);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendars', pubkey] });
@@ -30,7 +30,7 @@ export function useCalendars() {
   const deleteCalendarMutation = useMutation({
     mutationFn: (identifier: string) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.deleteCalendar(nsec, relays, identifier);
+      return nostrApi.deleteCalendar(nsec, getAllRelays(), identifier);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendars', pubkey] });

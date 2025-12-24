@@ -39,6 +39,7 @@ export default function Settings() {
     setSyncEnabled,
     syncIntervalMinutes,
     setSyncIntervalMinutes,
+    getAllRelays,
   } = useAppStore();
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
   const [inputNsec, setInputNsec] = useState(nsec || '');
@@ -58,7 +59,8 @@ export default function Settings() {
   // React Query for Contacts
   const contactsQuery = useQuery({
     queryKey: ['contacts', pubkey],
-    queryFn: () => (pubkey ? nostrApi.fetchContactList(pubkey, relays) : []),
+    queryFn: () =>
+      pubkey ? nostrApi.fetchContactList(pubkey, getAllRelays()) : [],
     enabled: !!pubkey && !!nsec,
   });
 
@@ -70,7 +72,7 @@ export default function Settings() {
     queryFn: async () => {
       const pks = contacts.map((c) => c.pubkey);
       if (pks.length === 0) return {};
-      const fetchedProfiles = await nostrApi.fetchProfiles(pks, relays);
+      const fetchedProfiles = await nostrApi.fetchProfiles(pks, getAllRelays());
       const profileMap: Record<string, UserProfile> = {};
       fetchedProfiles.forEach((p) => {
         profileMap[p.pubkey] = p;
