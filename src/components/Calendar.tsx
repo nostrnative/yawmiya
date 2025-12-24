@@ -244,6 +244,7 @@ export default function Calendar() {
                 </button>
               ))}
             </div>
+
             <button
               onClick={() =>
                 currentSelection
@@ -256,7 +257,6 @@ export default function Calendar() {
               className='flex touch-manipulation items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm'
             >
               <Plus className='h-4 w-4' />
-              <span>New</span>
             </button>
           </div>
 
