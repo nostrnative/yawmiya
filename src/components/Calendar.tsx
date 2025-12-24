@@ -20,6 +20,7 @@ import {
   ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
+  RefreshCw,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -49,7 +50,7 @@ export default function Calendar() {
   const { selectedCalendarId, pubkey } = useAppStore();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'year' | 'month' | 'week' | 'day'>('month');
-  const { events, isLoading, publishEvents, deleteEvent } = useEvents(
+  const { events, isLoading, publishEvents, deleteEvent, refetch } = useEvents(
     currentDate,
     view
   );
@@ -204,6 +205,16 @@ export default function Calendar() {
 
             <div className='flex items-center gap-2'>
               <button
+                onClick={() => refetch()}
+                className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                title='Refresh events'
+                disabled={isLoading}
+              >
+                <RefreshCw
+                  className={cn('h-5 w-5', isLoading && 'animate-spin')}
+                />
+              </button>
+              <button
                 onClick={() => handleNavigate('prev')}
                 className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               >
@@ -297,6 +308,18 @@ export default function Calendar() {
                     : format(currentDate, 'MMM yyyy')}
                 </h1>
               </div>
+
+              <button
+                onClick={() => refetch()}
+                className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                title='Refresh events'
+                disabled={isLoading}
+              >
+                <RefreshCw
+                  className={cn('h-4 w-4', isLoading && 'animate-spin')}
+                />
+              </button>
+
               <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
                 <button
                   onClick={() => handleNavigate('prev')}

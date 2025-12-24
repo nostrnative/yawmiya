@@ -117,5 +117,6 @@ export function useEvents(
     isPublishing: publishEventMutation.isPending,
     deleteEvent: deleteEventMutation.mutateAsync,
     isDeleting: deleteEventMutation.isPending,
+    refetch: eventsQuery.refetch,
   };
 }
