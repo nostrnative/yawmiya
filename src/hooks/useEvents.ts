@@ -1,19 +1,54 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useEffect, useCallback } from 'react';
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from '@tanstack/react-query';
 import { nostrApi, CalendarEventRequest } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 import {
+  addMonths,
+  subMonths,
   startOfMonth,
   endOfMonth,
   startOfWeek,
   endOfWeek,
-  startOfDay,
-  endOfDay,
   startOfYear,
   endOfYear,
   addYears,
   subYears,
 } from 'date-fns';
+
+function getFetchParams(
+  currentDate: Date,
+  view: 'year' | 'month' | 'week' | 'day'
+) {
+  let rangeStart: number;
+  let rangeEnd: number;
+  let keyRange: string;
+  let viewGroup: string;
+
+  if (view === 'year') {
+    const anchor = startOfYear(currentDate);
+    // Large range for year view: 10 years
+    rangeStart = Math.floor(subYears(anchor, 2).getTime() / 1000);
+    rangeEnd = Math.floor(endOfYear(addYears(anchor, 7)).getTime() / 1000);
+    keyRange = anchor.getFullYear().toString();
+    viewGroup = 'year';
+  } else {
+    // For month, week, day views, we unified-fetch the full month (+ padding)
+    // This allows switching between these views without refetching if same month.
+    const anchor = startOfMonth(currentDate);
+    rangeStart = Math.floor(startOfWeek(anchor).getTime() / 1000);
+    rangeEnd = Math.floor(endOfWeek(endOfMonth(anchor)).getTime() / 1000);
+    keyRange = `${anchor.getFullYear()}-${anchor.getMonth()}`;
+    viewGroup = 'detailed';
+  }
+
+  return { rangeStart, rangeEnd, keyRange, viewGroup };
+}
 
 export function useEvents(
   currentDate: Date,
@@ -23,44 +58,20 @@ export function useEvents(
     useAppStore();
   const queryClient = useQueryClient();
 
-  const eventsQuery = useQuery({
-    queryKey: ['events', pubkey, currentDate.toISOString(), view, onlyContacts],
-    queryFn: async () => {
+  const fetchEvents = useCallback(
+    async (params: ReturnType<typeof getFetchParams>) => {
       if (!pubkey) return [];
 
-      let rangeStart: number | undefined;
-      let rangeEnd: number | undefined;
-
-      if (view === 'year') {
-        rangeStart = Math.floor(
-          subYears(startOfYear(currentDate), 2).getTime() / 1000
-        );
-        rangeEnd = Math.floor(
-          endOfYear(addYears(currentDate, 7)).getTime() / 1000
-        );
-      } else if (view === 'month') {
-        rangeStart = Math.floor(
-          startOfWeek(startOfMonth(currentDate)).getTime() / 1000
-        );
-        rangeEnd = Math.floor(
-          endOfWeek(endOfMonth(currentDate)).getTime() / 1000
-        );
-      } else if (view === 'week') {
-        rangeStart = Math.floor(startOfWeek(currentDate).getTime() / 1000);
-        rangeEnd = Math.floor(endOfWeek(currentDate).getTime() / 1000);
-      } else if (view === 'day') {
-        rangeStart = Math.floor(startOfDay(currentDate).getTime() / 1000);
-        rangeEnd = Math.floor(endOfDay(currentDate).getTime() / 1000);
-      }
+      const { rangeStart, rangeEnd } = params;
 
       let authors: string[] | undefined;
       if (onlyContacts) {
-        const contacts = await nostrApi.fetchContactList(
-          pubkey,
-          getAllRelays()
-        );
-        authors = contacts.map((c) => c.pubkey);
-        // Include self as well, though the backend also fetches owned events explicitly
+        const contacts = await queryClient.fetchQuery({
+          queryKey: ['contacts', pubkey],
+          queryFn: () => nostrApi.fetchContactList(pubkey!, getAllRelays()),
+          staleTime: 300000,
+        });
+        authors = contacts.map((c: any) => c.pubkey);
         if (!authors.includes(pubkey)) {
           authors.push(pubkey);
         }
@@ -76,7 +87,6 @@ export function useEvents(
 
       const parsed = rawEvents.map(parseNostrEvent);
 
-      // Deduplicate: Keep only the latest event for each identifier
       const uniqueEventsMap = parsed.reduce(
         (acc, event) => {
           if (
@@ -92,10 +102,59 @@ export function useEvents(
 
       return Object.values(uniqueEventsMap);
     },
+    [pubkey, onlyContacts, getAllRelays]
+  );
+
+  const fetchParams = useMemo(
+    () => getFetchParams(currentDate, view),
+    [currentDate, view]
+  );
+
+  const eventsQuery = useQuery({
+    queryKey: [
+      'events',
+      pubkey,
+      fetchParams.viewGroup,
+      fetchParams.keyRange,
+      onlyContacts,
+    ],
+    queryFn: () => fetchEvents(fetchParams),
     enabled: !!pubkey,
     staleTime: 60000,
+    gcTime: 300000, // 5 minutes
     refetchInterval: 60000,
+    placeholderData: keepPreviousData,
   });
+
+  // Prefetch next/prev windows
+  useEffect(() => {
+    if (!pubkey) return;
+
+    const nextDate =
+      view === 'year' ? addYears(currentDate, 1) : addMonths(currentDate, 1);
+    const prevDate =
+      view === 'year' ? subYears(currentDate, 1) : subMonths(currentDate, 1);
+
+    const nextParams = getFetchParams(nextDate, view);
+    const prevParams = getFetchParams(prevDate, view);
+
+    const prefetch = (params: ReturnType<typeof getFetchParams>) => {
+      queryClient.prefetchQuery({
+        queryKey: [
+          'events',
+          pubkey,
+          params.viewGroup,
+          params.keyRange,
+          onlyContacts,
+        ],
+        queryFn: () => fetchEvents(params),
+        staleTime: 60000,
+      });
+    };
+
+    prefetch(nextParams);
+    prefetch(prevParams);
+  }, [currentDate, view, pubkey, onlyContacts, queryClient, fetchEvents]);
 
   const publishEventMutation = useMutation({
     mutationFn: (events: CalendarEventRequest[]) => {
