@@ -94,7 +94,7 @@ export default function EditEventModal({
   const [color, setColor] = useState('#3b82f6');
 
   // Date/Time State
-  const [eventType, setEventType] = useState<'time' | 'date'>('time');
+  const [eventType, setEventType] = useState<'time' | 'date'>('date');
   const [startDateStr, setStartDateStr] = useState('');
   const [startTimeStr, setStartTimeStr] = useState('');
   const [endDateStr, setEndDateStr] = useState('');
@@ -475,18 +475,6 @@ export default function EditEventModal({
               <div className='flex w-full rounded-md border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
                 <button
                   type='button'
-                  onClick={() => setEventType('time')}
-                  className={cn(
-                    'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
-                    eventType === 'time'
-                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
-                  )}
-                >
-                  Time
-                </button>
-                <button
-                  type='button'
                   onClick={() => setEventType('date')}
                   className={cn(
                     'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
@@ -496,6 +484,18 @@ export default function EditEventModal({
                   )}
                 >
                   All Day
+                </button>
+                <button
+                  type='button'
+                  onClick={() => setEventType('time')}
+                  className={cn(
+                    'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
+                    eventType === 'time'
+                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
+                  )}
+                >
+                  Time
                 </button>
               </div>
             </div>
