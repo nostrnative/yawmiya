@@ -50,6 +50,7 @@ export default function Settings() {
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
+  const [contactSearch, setContactSearch] = useState('');
   const queryClient = useQueryClient();
 
   const handleLocalRelayChange = (value: string) => {
@@ -518,6 +519,13 @@ export default function Settings() {
             <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
               Contacts
             </h3>
+            <input
+              type='text'
+              className='w-full rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
+              placeholder='Search contacts...'
+              value={contactSearch}
+              onChange={(e) => setContactSearch(e.target.value)}
+            />
             {contactsQuery.isLoading && contacts.length === 0 ? (
               <p className='py-4 text-center text-sm text-zinc-500'>
                 Loading contacts...
@@ -528,52 +536,66 @@ export default function Settings() {
               </p>
             ) : (
               <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-                {contacts.map((contact) => {
-                  const profile = profiles[contact.pubkey];
-                  const name =
-                    profile?.display_name ||
-                    profile?.name ||
-                    contact.alias ||
-                    'Unknown';
-                  return (
-                    <div
-                      key={contact.pubkey}
-                      className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/50'
-                    >
-                      <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
-                        {profile?.picture ? (
-                          <img
-                            src={profile.picture}
-                            alt={name}
-                            className='h-full w-full object-cover'
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).style.display =
-                                'none';
-                            }}
-                          />
-                        ) : (
-                          <User className='h-5 w-5 text-zinc-400' />
-                        )}
-                      </div>
-                      <div className='min-w-0 flex-1'>
-                        <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
-                          {name}
+                {contacts
+                  .filter((contact) => {
+                    const profile = profiles[contact.pubkey];
+                    const name =
+                      profile?.display_name ||
+                      profile?.name ||
+                      contact.alias ||
+                      'Unknown';
+                    const searchTerm = contactSearch.toLowerCase();
+                    return (
+                      name.toLowerCase().includes(searchTerm) ||
+                      contact.pubkey.toLowerCase().includes(searchTerm)
+                    );
+                  })
+                  .map((contact) => {
+                    const profile = profiles[contact.pubkey];
+                    const name =
+                      profile?.display_name ||
+                      profile?.name ||
+                      contact.alias ||
+                      'Unknown';
+                    return (
+                      <div
+                        key={contact.pubkey}
+                        className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/50'
+                      >
+                        <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+                          {profile?.picture ? (
+                            <img
+                              src={profile.picture}
+                              alt={name}
+                              className='h-full w-full object-cover'
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display =
+                                  'none';
+                              }}
+                            />
+                          ) : (
+                            <User className='h-5 w-5 text-zinc-400' />
+                          )}
                         </div>
-                        <div className='flex items-center gap-1 truncate text-xs text-zinc-500'>
-                          <span className='truncate'>{contact.pubkey}</span>
-                          <a
-                            href={`https://njump.me/${contact.pubkey}`}
-                            target='_blank'
-                            rel='noreferrer'
-                            className='text-indigo-500 hover:text-indigo-600'
-                          >
-                            <ExternalLink size={12} />
-                          </a>
+                        <div className='min-w-0 flex-1'>
+                          <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
+                            {name}
+                          </div>
+                          <div className='flex items-center gap-1 truncate text-xs text-zinc-500'>
+                            <span className='truncate'>{contact.pubkey}</span>
+                            <a
+                              href={`https://njump.me/${contact.pubkey}`}
+                              target='_blank'
+                              rel='noreferrer'
+                              className='text-indigo-500 hover:text-indigo-600'
+                            >
+                              <ExternalLink size={12} />
+                            </a>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
               </div>
             )}
           </section>
