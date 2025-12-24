@@ -14,6 +14,7 @@ pub struct CalendarEventRequest {
     pub reminder_minutes: Option<i64>,
     pub old_event_id: Option<String>,
     pub calendar_id: Option<String>,
+    pub color: Option<String>,
 }
 
 #[derive(serde::Deserialize, Debug)]
@@ -351,6 +352,13 @@ pub async fn publish_batch_calendar_events(
             }
         }
 
+        if let Some(c) = &event_data.color {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("color")),
+                vec![c.clone()],
+            ));
+        }
+
         let content = event_data.description.clone().unwrap_or_default();
         let mut event_builder = EventBuilder::new(kind, content).tags(tags);
 
@@ -430,6 +438,13 @@ pub async fn publish_calendar_event(
                 vec![reminder.to_string()],
             ));
         }
+    }
+
+    if let Some(c) = event_data.color {
+        tags.push(Tag::custom(
+            TagKind::Custom(Cow::Borrowed("color")),
+            vec![c],
+        ));
     }
 
     let content = event_data.description.unwrap_or_default();

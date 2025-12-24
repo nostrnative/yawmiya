@@ -394,16 +394,21 @@ export default function MonthView({
                           left: 0,
                           right: 0,
                           zIndex: 10 - level,
+                          backgroundColor: event.color,
+                          borderColor: event.color,
                         }}
                         className={cn(
                           'group relative touch-manipulation border border-transparent',
-                          color.bg,
-                          color.text,
-                          color.darkBg,
-                          color.darkText,
+                          !event.color && [
+                            color.bg,
+                            color.text,
+                            color.darkBg,
+                            color.darkText,
+                            `hover:${color.border}`,
+                          ],
+                          event.color && 'text-white',
                           'p-1 text-xs sm:p-1.5',
                           'hover:opacity-90 active:opacity-80',
-                          `hover:${color.border}`,
                           !isMultiDay && 'mx-0.5 rounded sm:mx-1',
                           isMultiDay && [
                             isStartDay && '-mr-px ml-0.5 rounded-l sm:ml-1',

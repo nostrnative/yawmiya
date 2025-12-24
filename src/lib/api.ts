@@ -11,6 +11,7 @@ export interface CalendarEventRequest {
   is_all_day: boolean;
   old_event_id?: string;
   calendar_id?: string;
+  color?: string;
 }
 
 export interface CalendarRequest {

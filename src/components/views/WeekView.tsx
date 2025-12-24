@@ -443,16 +443,21 @@ export default function WeekView({
                           }}
                           className={cn(
                             'absolute z-20 mx-1 cursor-pointer overflow-hidden rounded border border-white/20 p-1 text-xs shadow-sm hover:opacity-90',
-                            color.bg,
-                            color.text,
-                            color.darkBg,
-                            color.darkText
+                            !event.color && [
+                              color.bg,
+                              color.text,
+                              color.darkBg,
+                              color.darkText,
+                            ],
+                            event.color && 'text-white'
                           )}
                           style={{
                             top: `${startMin * PIXELS_PER_MINUTE}px`,
                             height: `${duration * PIXELS_PER_MINUTE}px`,
                             left: `${left}%`,
                             width: `${width}%`,
+                            backgroundColor: event.color,
+                            borderColor: event.color,
                           }}
                         >
                           <div className='truncate font-semibold'>

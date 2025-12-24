@@ -34,6 +34,25 @@ import {
 import { Select } from '@/components/ui/select';
 import SendReminderModal from './SendReminderModal';
 
+const PRESET_COLORS = [
+  '#ef4444', // Red
+  '#f97316', // Orange
+  '#f59e0b', // Amber
+  '#eab308', // Yellow
+  '#84cc16', // Lime
+  '#22c55e', // Green
+  '#10b981', // Emerald
+  '#06b6d4', // Cyan
+  '#0ea5e9', // Sky
+  '#3b82f6', // Blue
+  '#6366f1', // Indigo
+  '#a855f7', // Purple
+  '#d946ef', // Fuchsia
+  '#ec4899', // Pink
+  '#f43f5e', // Rose
+  '#71717a', // Zinc
+];
+
 interface EditEventModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -62,6 +81,7 @@ export default function EditEventModal({
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [calendarId, setCalendarId] = useState('');
+  const [color, setColor] = useState('#3b82f6');
 
   // Date/Time State
   const [eventType, setEventType] = useState<'time' | 'date'>('time');
@@ -88,6 +108,7 @@ export default function EditEventModal({
         setDescription(initialEvent.description);
         setLocation(initialEvent.location || '');
         setCalendarId(initialEvent.calendarIds[0] || '');
+        setColor(initialEvent.color || '#3b82f6');
         setReminderMinutes(initialEvent.reminderMinutes?.toString() || '0');
         setRepeatFreq('none');
         setRepeatUntil('');
@@ -177,6 +198,7 @@ export default function EditEventModal({
     setTitle('');
     setDescription('');
     setLocation('');
+    setColor('#3b82f6');
     setReminderMinutes('0');
     setRepeatFreq('none');
     setRepeatUntil('');
@@ -272,6 +294,7 @@ export default function EditEventModal({
           end: currentEnd ? Math.floor(currentEnd.getTime() / 1000) : undefined,
           location,
           is_all_day: isAllDay,
+          color,
           identifier:
             initialEvent && iterations === 0
               ? initialEvent.identifier
@@ -503,6 +526,53 @@ export default function EditEventModal({
                     className='dark:bg-zinc-900 dark:text-zinc-100'
                   />
                 )}
+              </div>
+            </div>
+
+            <div className='grid gap-2'>
+              <Label>Color</Label>
+              <div className='flex flex-wrap items-center gap-2'>
+                {PRESET_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type='button'
+                    onClick={() => setColor(c)}
+                    className={cn(
+                      'h-6 w-6 rounded-full border border-zinc-200 transition-all dark:border-zinc-700',
+                      color === c
+                        ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
+                        : 'hover:scale-110'
+                    )}
+                    style={{ backgroundColor: c }}
+                    title={c}
+                  />
+                ))}
+                <div className='relative ml-2'>
+                  <Label htmlFor='custom-color' className='sr-only'>
+                    Custom Color
+                  </Label>
+                  <div
+                    className={cn(
+                      'h-6 w-6 overflow-hidden rounded-full border border-zinc-200 transition-all dark:border-zinc-700',
+                      !PRESET_COLORS.includes(color)
+                        ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
+                        : ''
+                    )}
+                    style={{
+                      background: PRESET_COLORS.includes(color)
+                        ? 'conic-gradient(from 90deg, #ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444)'
+                        : color,
+                    }}
+                  >
+                    <input
+                      id='custom-color'
+                      type='color'
+                      value={color}
+                      onChange={(e) => setColor(e.target.value)}
+                      className='absolute -top-1 -left-1 h-8 w-8 cursor-pointer opacity-0'
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </div>

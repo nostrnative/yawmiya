@@ -13,6 +13,7 @@ export interface ParsedEvent {
   createdAt: number;
   kind: number;
   calendarIds: string[];
+  color?: string;
 }
 
 export interface ParsedCalendar {
@@ -30,11 +31,13 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   let location = '';
   let identifier = '';
   let reminderMinutes: number | undefined;
+  let color: string | undefined;
   const calendarIds: string[] = [];
 
   for (const tag of event.tags) {
     const [tagName, value] = tag;
     if (tagName === 'title') title = value;
+    if (tagName === 'color') color = value;
     if (tagName === 'start') start = parseInt(value);
     if (tagName === 'end') end = parseInt(value);
     if (tagName === 'location') location = value;
@@ -63,6 +66,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     createdAt: event.created_at,
     kind: event.kind,
     calendarIds,
+    color,
   };
 }
 
