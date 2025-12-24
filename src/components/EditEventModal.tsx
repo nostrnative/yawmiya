@@ -749,7 +749,7 @@ export default function EditEventModal({
                       }
                       className={
                         myRSVP?.status === 'accepted'
-                          ? 'bg-green-600 hover:bg-green-700'
+                          ? 'bg-green-600 text-white hover:bg-green-700'
                           : ''
                       }
                       onClick={async () => await publishRSVP('accepted')}
@@ -764,7 +764,7 @@ export default function EditEventModal({
                       }
                       className={
                         myRSVP?.status === 'declined'
-                          ? 'bg-red-600 hover:bg-red-700'
+                          ? 'bg-red-600 text-white hover:bg-red-700'
                           : ''
                       }
                       onClick={async () => await publishRSVP('declined')}
@@ -779,7 +779,7 @@ export default function EditEventModal({
                       }
                       className={
                         myRSVP?.status === 'tentative'
-                          ? 'bg-yellow-600 hover:bg-yellow-700'
+                          ? 'bg-yellow-600 text-white hover:bg-yellow-700'
                           : ''
                       }
                       onClick={async () => await publishRSVP('tentative')}
