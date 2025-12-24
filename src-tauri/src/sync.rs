@@ -5,6 +5,8 @@ use std::time::Duration;
 use tauri::AppHandle;
 use tokio::sync::RwLock;
 
+const SYNC_KINDS: &[u16] = &[31922, 31923, 31924, 31925, 3];
+
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SyncSettings {
     pub local_relay: Option<String>,
@@ -162,7 +164,7 @@ impl SyncManager {
 
         let local_events_map: HashMap<String, Event> = local_events
             .into_iter()
-            .filter(|e| e.kind.as_u16() == 31922 || e.kind.as_u16() == 31923)
+            .filter(|e| SYNC_KINDS.contains(&e.kind.as_u16()))
             .map(|e| (e.id.to_hex(), e))
             .collect();
 
@@ -283,7 +285,7 @@ impl SyncManager {
 
         let filter = Filter::new()
             .authors(vec![*public_key])
-            .kinds([Kind::from(31922), Kind::from(31923)]);
+            .kinds(SYNC_KINDS.iter().map(|&k| Kind::from(k)));
 
         // for now we just sync all events
         // if let Some(since) = since_timestamp {
@@ -311,7 +313,7 @@ impl SyncManager {
 
         let filter = Filter::new()
             .authors(vec![public_key])
-            .kinds([Kind::from(31922), Kind::from(31923)]);
+            .kinds(SYNC_KINDS.iter().map(|&k| Kind::from(k)));
 
         // for now we just sync all events
         // let since_timestamp = {
