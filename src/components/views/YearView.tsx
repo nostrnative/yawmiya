@@ -32,21 +32,20 @@ export default function YearView({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const currentMonthRef = useRef<HTMLDivElement>(null);
 
-  // Range of years relative to mount date or currentDate
-  const [baseDate] = useState(currentDate);
+  // Range of years relative to currentDate
   const years = Array.from({ length: 10 }, (_, i) =>
-    addYears(subYears(startOfYear(baseDate), 2), i)
+    addYears(subYears(startOfYear(currentDate), 2), i)
   );
 
   useEffect(() => {
-    // Scroll to current month on mount or mode change
-    if (currentMonthRef.current) {
+    // Scroll to target month on mount, mode change, or when loading finishes
+    if (!isLoading && currentMonthRef.current) {
       currentMonthRef.current.scrollIntoView({
         behavior: 'smooth',
         block: 'start',
       });
     }
-  }, [displayMode]);
+  }, [displayMode, isLoading, currentDate]);
 
   const viewToggle = (
     <div className='hidden items-center gap-1 rounded-lg bg-zinc-100 p-1 shadow-sm md:flex dark:bg-zinc-900'>
@@ -113,14 +112,14 @@ export default function YearView({
                     start: startOfYear(yearDate),
                     end: endOfYear(yearDate),
                   }).map((monthDate) => {
-                    const isCurrentMonth =
-                      isSameMonth(monthDate, new Date()) &&
-                      isSameYear(monthDate, new Date());
+                    const isTargetMonth =
+                      isSameMonth(monthDate, currentDate) &&
+                      isSameYear(monthDate, currentDate);
 
                     return (
                       <div
                         key={monthDate.toString()}
-                        ref={isCurrentMonth ? currentMonthRef : null}
+                        ref={isTargetMonth ? currentMonthRef : null}
                       >
                         {displayMode === 'grid' ? (
                           <MonthSmallGrid
