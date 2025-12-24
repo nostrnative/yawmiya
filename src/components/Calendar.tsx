@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   format,
   addMonths,
@@ -16,6 +16,8 @@ import {
   Menu,
   X,
   ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -29,12 +31,22 @@ import MonthView from './views/MonthView';
 import WeekView from './views/WeekView';
 import DayView from './views/DayView';
 
+export interface ViewProps {
+  currentDate: Date;
+  events: ParsedEvent[];
+  onDateClick: (date: Date, endDate?: Date) => void;
+  onEventClick: (event: ParsedEvent) => void;
+  onViewSwitch: (view: 'month' | 'week' | 'day', date?: Date) => void;
+  onSelectionChange?: (selection: { start: Date; end: Date } | null) => void;
+}
+
 export default function Calendar() {
   const { selectedCalendarId } = useAppStore();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');
   const { events, publishEvents, deleteEvent } = useEvents(currentDate, view);
   const { calendars } = useCalendars();
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   const [currentSelection, setCurrentSelection] = useState<{
     start: Date;
@@ -133,25 +145,27 @@ export default function Calendar() {
   return (
     <div className='flex h-full w-full bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>
       {/* Desktop Sidebar */}
-      <div className='hidden w-64 flex-col border-r border-zinc-200 lg:flex dark:border-zinc-800'>
-        <div className='flex items-center gap-3 p-6 pb-2'>
-          <img
-            src='/icon.png'
-            alt='Logo'
-            className='h-8 w-8 rounded-xl shadow-sm'
-          />
-          <h1 className='text-lg font-bold tracking-tight'>Yawmiya</h1>
+      {!isSidebarCollapsed && (
+        <div className='hidden w-64 flex-col border-r border-zinc-200 lg:flex dark:border-zinc-800'>
+          <div className='flex items-center gap-3 p-6 pb-2'>
+            <img
+              src='/icon.png'
+              alt='Logo'
+              className='h-8 w-8 rounded-xl shadow-sm'
+            />
+            <h1 className='text-lg font-bold tracking-tight'>Yawmiya</h1>
+          </div>
+          <div className='flex-1 overflow-y-auto'>
+            <CalendarSwitcher />
+          </div>
         </div>
-        <div className='flex-1 overflow-y-auto'>
-          <CalendarSwitcher />
-        </div>
-      </div>
+      )}
 
       <div className='flex flex-1 flex-col overflow-hidden'>
         {/* Header - Mobile First */}
         <div className='sticky top-0 z-40 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950'>
           {/* Mobile Header */}
-          <div className='flex items-center justify-between px-4 py-3 md:hidden'>
+          <div className='flex items-center justify-between px-4 py-3 lg:hidden'>
             <div className='flex items-center gap-3'>
               <img
                 src='/icon.png'
@@ -186,7 +200,7 @@ export default function Calendar() {
           </div>
 
           {/* Mobile Sub-header */}
-          <div className='flex items-center justify-between px-4 pb-3 md:hidden'>
+          <div className='flex items-center justify-between px-4 pb-3 lg:hidden'>
             <button
               onClick={() => setShowCalendarSwitcher(true)}
               className='flex touch-manipulation items-center gap-1 text-sm font-medium text-indigo-600 outline-none dark:text-indigo-400'
@@ -233,8 +247,19 @@ export default function Calendar() {
           </div>
 
           {/* Desktop Header */}
-          <div className='hidden items-center justify-between px-6 py-4 md:flex'>
+          <div className='hidden items-center justify-between px-6 py-4 lg:flex'>
             <div className='flex items-center gap-4'>
+              <button
+                onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                title={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+              >
+                {isSidebarCollapsed ? (
+                  <PanelLeftOpen className='h-5 w-5' />
+                ) : (
+                  <PanelLeftClose className='h-5 w-5' />
+                )}
+              </button>
               <div className='flex items-center gap-3'>
                 <img
                   src='/icon.png'
