@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import {
   format,
   addMonths,
+  addYears,
   addWeeks,
   addDays,
   isAfter,
@@ -239,12 +240,21 @@ export default function EditEventModal({
   const isDailyAllowed = dateDiff >= 0 && dateDiff < 1;
   const isWeeklyAllowed = dateDiff >= 0 && dateDiff < 7;
   const isMonthlyAllowed = dateDiff >= 0 && dateDiff < 28;
+  const isYearlyAllowed = dateDiff >= 0 && dateDiff < 365;
 
   useEffect(() => {
     if (repeatFreq === 'daily' && !isDailyAllowed) setRepeatFreq('none');
     if (repeatFreq === 'weekly' && !isWeeklyAllowed) setRepeatFreq('none');
     if (repeatFreq === 'monthly' && !isMonthlyAllowed) setRepeatFreq('none');
-  }, [dateDiff, repeatFreq, isDailyAllowed, isWeeklyAllowed, isMonthlyAllowed]);
+    if (repeatFreq === 'yearly' && !isYearlyAllowed) setRepeatFreq('none');
+  }, [
+    dateDiff,
+    repeatFreq,
+    isDailyAllowed,
+    isWeeklyAllowed,
+    isMonthlyAllowed,
+    isYearlyAllowed,
+  ]);
 
   const handleSubmit = async () => {
     if (!title || !startDateStr) return;
@@ -335,6 +345,8 @@ export default function EditEventModal({
           currentStart = addWeeks(currentStart, 1);
         } else if (repeatFreq === 'monthly') {
           currentStart = addMonths(currentStart, 1);
+        } else if (repeatFreq === 'yearly') {
+          currentStart = addYears(currentStart, 1);
         }
 
         if (currentEnd) {
@@ -555,6 +567,9 @@ export default function EditEventModal({
                   </option>
                   <option value='monthly' disabled={!isMonthlyAllowed}>
                     Monthly
+                  </option>
+                  <option value='yearly' disabled={!isYearlyAllowed}>
+                    Yearly
                   </option>
                 </Select>
                 {repeatFreq !== 'none' && (
