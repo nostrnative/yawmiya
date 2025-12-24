@@ -29,17 +29,8 @@ import MonthView from './views/MonthView';
 import WeekView from './views/WeekView';
 import DayView from './views/DayView';
 
-export interface ViewProps {
-  currentDate: Date;
-  events: ParsedEvent[];
-  onDateClick: (date: Date, endDate?: Date) => void;
-  onEventClick: (event: ParsedEvent) => void;
-  onViewSwitch?: (view: 'month' | 'week' | 'day', date?: Date) => void;
-  onSelectionChange?: (selection: { start: Date; end: Date } | null) => void;
-}
-
 export default function Calendar() {
-  const { notificationsEnabled, selectedCalendarId } = useAppStore();
+  const { selectedCalendarId } = useAppStore();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');
   const { events, publishEvents, deleteEvent } = useEvents(currentDate, view);
@@ -65,43 +56,6 @@ export default function Calendar() {
   const [showCalendarSwitcher, setShowCalendarSwitcher] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<ParsedEvent | null>(null);
-
-  // Notification Scheduler
-  useEffect(() => {
-    if (!notificationsEnabled) return;
-
-    // Check every minute
-    const checkInterval = setInterval(async () => {
-      const now = Math.floor(Date.now() / 1000);
-      // Find events starting in the next minute relative to reminder
-      // e.g. Event at 10:00, Reminder 15m.
-      // Trigger at 09:45.
-      // We look for events where (start - reminder*60) is roughly "now"
-
-      for (const event of events) {
-        if (!event.reminderMinutes || event.reminderMinutes <= 0) continue;
-
-        const remindAt = event.start - event.reminderMinutes * 60;
-
-        // Check if we are within the minute of the reminder (0 to 60s window)
-        // This is simple logic; state-based tracking is better but this works for open calendars
-        if (now >= remindAt && now < remindAt + 60) {
-          try {
-            const { sendNotification } =
-              await import('@tauri-apps/plugin-notification');
-            sendNotification({
-              title: `Reminder: ${event.title}`,
-              body: `Starts in ${event.reminderMinutes} minutes.`,
-            });
-          } catch (e) {
-            console.error('Notify failed', e);
-          }
-        }
-      }
-    }, 60000);
-
-    return () => clearInterval(checkInterval);
-  }, [events, notificationsEnabled]);
 
   const handleOpenCreateModal = (date: Date, endDate?: Date) => {
     setSelectedDate(date);
