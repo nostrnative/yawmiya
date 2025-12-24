@@ -19,14 +19,27 @@ pub async fn fetch_calendar_events(
     let ephemeral_keys = Keys::generate();
     let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
 
-    let filter = Filter::new()
-        .authors(vec![public_key])
-        .kinds([Kind::from(31922), Kind::from(31923)]);
-
-    let events = client
-        .fetch_events(filter, Duration::from_secs(10))
+    let owned_events = client
+        .fetch_events(
+            Filter::new()
+                .authors(vec![public_key])
+                .kinds([Kind::from(31922), Kind::from(31923)]),
+            Duration::from_secs(10),
+        )
         .await
         .map_err(|e| e.to_string())?;
+
+    let invited_events = client
+        .fetch_events(
+            Filter::new()
+                .kinds([Kind::from(31922), Kind::from(31923)])
+                .pubkey(public_key),
+            Duration::from_secs(10),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let events: Vec<_> = owned_events.into_iter().chain(invited_events).collect();
 
     let response = events
         .into_iter()
