@@ -113,6 +113,7 @@ export default function EditEventModal({
     Record<string, UserProfile>
   >({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isEdit = !initialEvent;
 
   // RSVP Logic
   const eventCoordinate =
@@ -470,35 +471,37 @@ export default function EditEventModal({
               />
             </div>
 
-            <div className='grid gap-2'>
-              <Label htmlFor='type'>Type</Label>
-              <div className='flex w-full rounded-md border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
-                <button
-                  type='button'
-                  onClick={() => setEventType('date')}
-                  className={cn(
-                    'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
-                    eventType === 'date'
-                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
-                  )}
-                >
-                  All Day
-                </button>
-                <button
-                  type='button'
-                  onClick={() => setEventType('time')}
-                  className={cn(
-                    'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
-                    eventType === 'time'
-                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
-                  )}
-                >
-                  Time
-                </button>
+            {isEdit && (
+              <div className='grid gap-2'>
+                <Label htmlFor='type'>Type</Label>
+                <div className='flex w-full rounded-md border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
+                  <button
+                    type='button'
+                    onClick={() => setEventType('date')}
+                    className={cn(
+                      'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
+                      eventType === 'date'
+                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
+                    )}
+                  >
+                    All Day
+                  </button>
+                  <button
+                    type='button'
+                    onClick={() => setEventType('time')}
+                    className={cn(
+                      'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
+                      eventType === 'time'
+                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
+                    )}
+                  >
+                    Time
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className='grid grid-cols-2 gap-4'>
               <div className='grid gap-2'>
