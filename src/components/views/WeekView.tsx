@@ -74,10 +74,25 @@ function packEvents(events: DayEventLayout[]) {
       }
     }
 
-    const width = 100 / groupColumns.length;
+    const nCols = groupColumns.length;
     for (const event of group) {
-      event.left = event.col * width;
-      event.width = width;
+      // Find how many columns this event can span
+      let span = 1;
+      while (event.col + span < nCols) {
+        const nextCol = event.col + span;
+        const hasOverlap = group.some(
+          (other) =>
+            other !== event &&
+            other.col === nextCol &&
+            other.startMin < event.endMin &&
+            other.endMin > event.startMin
+        );
+        if (hasOverlap) break;
+        span++;
+      }
+
+      event.left = (event.col / nCols) * 100;
+      event.width = (span / nCols) * 100;
     }
   }
 
@@ -110,6 +125,12 @@ export default function WeekView({
   const [dragState, setDragState] = useState<
     'creating' | 'resizing-start' | 'resizing-end' | null
   >(null);
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Sync selection to parent
   useEffect(() => {
@@ -376,8 +397,21 @@ export default function WeekView({
               return (
                 <div
                   key={day.toString()}
-                  className='relative bg-white dark:bg-zinc-950/50'
+                  className='group/day relative bg-white transition-colors duration-200 hover:bg-zinc-50/50 dark:bg-zinc-950/20 dark:hover:bg-zinc-900/30'
                 >
+                  {/* Current time indicator */}
+                  {isToday(day) && (
+                    <div
+                      className='pointer-events-none absolute right-0 left-0 z-40 border-t-2 border-red-500 before:absolute before:-top-[5px] before:-left-1 before:h-2 before:w-2 before:rounded-full before:bg-red-500'
+                      style={{
+                        top: `${
+                          (now.getHours() * 60 + now.getMinutes()) *
+                          PIXELS_PER_MINUTE
+                        }px`,
+                      }}
+                    />
+                  )}
+
                   {/* Hour lines */}
                   {hours.map((hour) => (
                     <div
@@ -393,7 +427,7 @@ export default function WeekView({
                   {/* Selection Overlay */}
                   {isOverlapping && renderSelection && (
                     <div
-                      className='absolute right-2 left-1 z-30 rounded-md border-2 border-indigo-600 bg-indigo-500/20 select-none dark:border-indigo-400'
+                      className='absolute right-1 left-1 z-30 rounded-lg border-2 border-indigo-500 bg-indigo-500/10 shadow-lg ring-1 ring-white/20 select-none dark:border-indigo-400 dark:bg-indigo-400/10'
                       style={{
                         top: `${visualStartMin * PIXELS_PER_MINUTE}px`,
                         height: `${Math.max(
@@ -403,6 +437,13 @@ export default function WeekView({
                         display: 'block',
                       }}
                     >
+                      {/* Label for selection */}
+                      <div className='pointer-events-none absolute inset-0 flex items-center justify-center'>
+                        <span className='rounded bg-indigo-500/80 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm backdrop-blur-sm'>
+                          New Event
+                        </span>
+                      </div>
+
                       {/* Overlay Click Handler */}
                       <div
                         className='absolute inset-0 z-30 cursor-pointer'
@@ -422,7 +463,7 @@ export default function WeekView({
                           onPointerCancel={handlePointerUp}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                          <div className='h-2 w-10 rounded-full border-2 border-white bg-indigo-500 shadow-md transition-transform hover:scale-110 active:scale-95 dark:border-zinc-900' />
                         </div>
                       )}
 
@@ -438,7 +479,7 @@ export default function WeekView({
                           onPointerCancel={handlePointerUp}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <div className='h-1.5 w-8 rounded-full border border-white bg-indigo-600 shadow-sm dark:border-zinc-900 dark:bg-indigo-400' />
+                          <div className='h-2 w-10 rounded-full border-2 border-white bg-indigo-500 shadow-md transition-transform hover:scale-110 active:scale-95 dark:border-zinc-900' />
                         </div>
                       )}
                     </div>
@@ -463,37 +504,69 @@ export default function WeekView({
                             onEventClick(event);
                           }}
                           className={cn(
-                            'absolute z-20 mx-1 cursor-pointer overflow-hidden rounded border border-white/20 p-1 text-xs shadow-sm hover:opacity-90',
+                            'group/event absolute z-20 cursor-pointer overflow-hidden rounded-md border p-1.5 text-[10px] shadow-sm transition-all duration-200 hover:z-50 hover:scale-[1.02] hover:shadow-md sm:text-xs',
                             !event.color && [
                               color.bg,
+                              color.border,
                               color.text,
                               color.darkBg,
                               color.darkText,
+                              'dark:border-white/10',
                             ],
                             event.color && 'text-white'
                           )}
                           style={{
                             top: `${startMin * PIXELS_PER_MINUTE}px`,
                             height: `${duration * PIXELS_PER_MINUTE}px`,
-                            left: `${left}%`,
-                            width: `${width}%`,
+                            left: `calc(${left}% + 1px)`,
+                            width: `calc(${width}% - 2px)`,
                             backgroundColor: event.color,
                             borderColor: event.color,
                           }}
                         >
-                          <div className='flex items-center gap-1 overflow-hidden font-semibold'>
-                            <span className='truncate'>{event.title}</span>
-                            {event.invitees.length > 0 && (
-                              <>
-                                {event.pubkey === pubkey ? (
-                                  <PersonStanding className='h-3 w-3 flex-shrink-0' />
-                                ) : (
-                                  <Users className='h-3 w-3 flex-shrink-0' />
+                          {/* Left accent bar */}
+                          <div
+                            className={cn(
+                              'absolute top-0 bottom-0 left-0 w-1 opacity-60 transition-opacity group-hover/event:opacity-100',
+                              !event.color &&
+                                color.text.replace('text-', 'bg-'),
+                              event.color && 'bg-white/40'
+                            )}
+                          />
+
+                          <div className='flex items-start justify-between gap-1 overflow-hidden pl-1'>
+                            <div
+                              className={cn(
+                                'flex flex-col overflow-hidden',
+                                width < 25 && 'w-full'
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  'leading-tight font-bold',
+                                  width < 25
+                                    ? 'max-h-full py-1 [writing-mode:vertical-lr]'
+                                    : 'truncate'
                                 )}
-                              </>
+                              >
+                                {event.title}
+                              </span>
+                              {width >= 25 && (
+                                <span className='truncate opacity-80'>
+                                  {formattedTime}
+                                </span>
+                              )}
+                            </div>
+                            {event.invitees.length > 0 && width >= 15 && (
+                              <div className='flex-shrink-0 pt-0.5'>
+                                {event.pubkey === pubkey ? (
+                                  <PersonStanding className='h-3 w-3' />
+                                ) : (
+                                  <Users className='h-3 w-3' />
+                                )}
+                              </div>
                             )}
                           </div>
-                          <div className='truncate'>{formattedTime}</div>
                         </div>
                       );
                     }
