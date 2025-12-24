@@ -13,6 +13,13 @@ interface AppState {
   syncEnabled: boolean;
   syncIntervalMinutes: number;
   onlyContacts: boolean;
+  hideDeclinedEvents: boolean;
+  statusFilters: {
+    accepted: boolean;
+    tentative: boolean;
+    declined: boolean;
+    self: boolean;
+  };
   setCredentials: (nsec: string, pubkey: string) => void;
   setRelays: (relays: string[]) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
@@ -23,6 +30,13 @@ interface AppState {
   setSyncEnabled: (enabled: boolean) => void;
   setSyncIntervalMinutes: (interval: number) => void;
   setOnlyContacts: (only: boolean) => void;
+  setHideDeclinedEvents: (hide: boolean) => void;
+  setStatusFilters: (filters: {
+    accepted: boolean;
+    tentative: boolean;
+    declined: boolean;
+    self: boolean;
+  }) => void;
   getAllRelays: () => string[];
   logout: () => void;
 }
@@ -46,6 +60,13 @@ export const useAppStore = create<AppState>()(
       syncEnabled: false,
       syncIntervalMinutes: 5,
       onlyContacts: true,
+      hideDeclinedEvents: false,
+      statusFilters: {
+        accepted: true,
+        tentative: true,
+        declined: true,
+        self: true,
+      },
       setCredentials: (nsec, pubkey) => set({ nsec, pubkey }),
       setRelays: (relays) => set({ relays }),
       setNotificationsEnabled: (enabled) =>
@@ -58,6 +79,8 @@ export const useAppStore = create<AppState>()(
       setSyncIntervalMinutes: (interval) =>
         set({ syncIntervalMinutes: interval }),
       setOnlyContacts: (only) => set({ onlyContacts: only }),
+      setHideDeclinedEvents: (hide) => set({ hideDeclinedEvents: hide }),
+      setStatusFilters: (filters) => set({ statusFilters: filters }),
       getAllRelays: () => {
         const state = get();
         const allRelays = [...state.relays];

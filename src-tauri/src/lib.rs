@@ -89,6 +89,7 @@ pub fn run() {
             commands::nostr::publish_calendar,
             commands::nostr::delete_calendar,
             commands::nostr::fetch_rsvps,
+            commands::nostr::fetch_user_rsvps,
             commands::nostr::publish_rsvp,
             update_reminder_settings,
             update_sync_settings,

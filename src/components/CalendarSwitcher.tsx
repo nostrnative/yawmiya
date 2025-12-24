@@ -17,8 +17,15 @@ interface CalendarSwitcherProps {
 
 export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
-  const { selectedCalendarId, setSelectedCalendarId } = useAppStore();
+  const {
+    selectedCalendarId,
+    setSelectedCalendarId,
+    statusFilters,
+    setStatusFilters,
+    hideDeclinedEvents,
+  } = useAppStore();
   const [isExpanded, setIsExpanded] = useState(true);
+  const [isStatusExpanded, setIsStatusExpanded] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newCalName, setNewCalName] = useState('');
   const [newCalDesc, setNewCalDesc] = useState('');
@@ -55,6 +62,15 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
   const handleSelect = (id: string | null) => {
     setSelectedCalendarId(id);
     onSelect?.();
+  };
+
+  const toggleStatus = (
+    key: 'accepted' | 'tentative' | 'declined' | 'self'
+  ) => {
+    setStatusFilters({
+      ...statusFilters,
+      [key]: !statusFilters[key],
+    });
   };
 
   return (
@@ -139,6 +155,67 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      <div className='mt-2 flex items-center justify-between px-2 py-1'>
+        <button
+          onClick={() => setIsStatusExpanded(!isStatusExpanded)}
+          className='flex items-center gap-1'
+        >
+          <ChevronDown
+            className={cn(
+              'h-3 w-3 transition-transform',
+              isStatusExpanded ? '' : '-rotate-90'
+            )}
+          />
+          <span className='text-xs font-semibold text-zinc-500 uppercase'>
+            Status
+          </span>
+        </button>
+      </div>
+
+      {isStatusExpanded && (
+        <div className='flex flex-col gap-1'>
+          {[
+            { key: 'self', label: 'Created by Me' },
+            { key: 'accepted', label: 'Accepted' },
+            { key: 'tentative', label: 'Tentative' },
+            { key: 'declined', label: 'Declined' },
+          ].map(({ key, label }) => {
+            const filterKey = key as keyof typeof statusFilters;
+            const isDisabled = key === 'declined' && hideDeclinedEvents;
+            const isChecked = isDisabled ? false : statusFilters[filterKey];
+
+            return (
+              <button
+                key={key}
+                disabled={isDisabled}
+                onClick={() => toggleStatus(filterKey)}
+                className={cn(
+                  'flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  isChecked
+                    ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+                    : 'text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800/50',
+                  isDisabled && 'cursor-not-allowed opacity-50'
+                )}
+              >
+                <div className='flex items-center gap-3'>
+                  <div
+                    className={cn(
+                      'flex h-4 w-4 items-center justify-center rounded border',
+                      isChecked
+                        ? 'border-indigo-600 bg-indigo-600 dark:border-indigo-400 dark:bg-indigo-400'
+                        : 'border-zinc-300 bg-transparent dark:border-zinc-600'
+                    )}
+                  >
+                    {isChecked && <Check className='h-3 w-3 text-white' />}
+                  </div>
+                  <span>{label}</span>
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
 

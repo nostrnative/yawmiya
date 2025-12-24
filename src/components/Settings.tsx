@@ -43,6 +43,8 @@ export default function Settings() {
     setSyncIntervalMinutes,
     onlyContacts,
     setOnlyContacts,
+    hideDeclinedEvents,
+    setHideDeclinedEvents,
     getAllRelays,
   } = useAppStore();
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
@@ -267,6 +269,28 @@ export default function Settings() {
               >
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${onlyContacts ? 'translate-x-6' : 'translate-x-1'}`}
+                />
+              </button>
+            </div>
+
+            <div className='flex items-center justify-between'>
+              <div className='flex items-center gap-3'>
+                <BellOff className='text-zinc-400' />
+                <div className='flex flex-col'>
+                  <span className='text-sm font-medium'>
+                    Hide Declined Events
+                  </span>
+                  <span className='text-xs text-zinc-500'>
+                    Globally hide events you have declined
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setHideDeclinedEvents(!hideDeclinedEvents)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${hideDeclinedEvents ? 'bg-indigo-600' : 'bg-zinc-300'}`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hideDeclinedEvents ? 'translate-x-6' : 'translate-x-1'}`}
                 />
               </button>
             </div>

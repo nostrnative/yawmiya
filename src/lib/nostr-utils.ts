@@ -111,3 +111,31 @@ export function parseCalendar(event: NostrEvent): ParsedCalendar {
     eventCoordinates,
   };
 }
+
+export function parseRSVP(event: NostrEvent): ParsedRSVP | null {
+  if (event.kind !== 31925) return null;
+
+  let status: 'accepted' | 'declined' | 'tentative' | null = null;
+  let eventId = '';
+
+  for (const tag of event.tags) {
+    const [tagName, value] = tag;
+    if (tagName === 'status') {
+      if (['accepted', 'declined', 'tentative'].includes(value)) {
+        status = value as 'accepted' | 'declined' | 'tentative';
+      }
+    }
+    if (tagName === 'a') eventId = value;
+    if (tagName === 'e' && !eventId) eventId = value;
+  }
+
+  if (!status || !eventId) return null;
+
+  return {
+    id: event.id,
+    pubkey: event.pubkey,
+    status,
+    eventId,
+    createdAt: event.created_at,
+  };
+}

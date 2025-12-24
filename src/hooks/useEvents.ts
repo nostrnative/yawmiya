@@ -6,7 +6,7 @@ import {
   keepPreviousData,
 } from '@tanstack/react-query';
 import { nostrApi, CalendarEventRequest } from '@/lib/api';
-import { parseNostrEvent, ParsedEvent } from '@/lib/nostr-utils';
+import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 import {
   addMonths,
@@ -54,8 +54,15 @@ export function useEvents(
   currentDate: Date,
   view: 'year' | 'month' | 'week' | 'day'
 ) {
-  const { pubkey, nsec, selectedCalendarId, getAllRelays, onlyContacts } =
-    useAppStore();
+  const {
+    pubkey,
+    nsec,
+    selectedCalendarId,
+    getAllRelays,
+    onlyContacts,
+    hideDeclinedEvents,
+    statusFilters,
+  } = useAppStore();
   const queryClient = useQueryClient();
 
   const fetchEvents = useCallback(
@@ -126,6 +133,33 @@ export function useEvents(
     placeholderData: keepPreviousData,
   });
 
+  // Fetch my RSVPs for filtering
+  const userRSVPsQuery = useQuery({
+    queryKey: ['userRSVPs', pubkey],
+    queryFn: () =>
+      pubkey ? nostrApi.fetchUserRSVPs(pubkey, getAllRelays()) : [],
+    enabled: !!pubkey,
+    staleTime: 60000,
+  });
+
+  const userRSVPMap = useMemo(() => {
+    const map = new Map<string, 'accepted' | 'declined' | 'tentative'>();
+    if (!userRSVPsQuery.data) return map;
+
+    // Sort by created_at desc to get latest status
+    const sorted = [...userRSVPsQuery.data].sort(
+      (a, b) => b.created_at - a.created_at
+    );
+
+    sorted.forEach((ev) => {
+      const parsed = parseRSVP(ev);
+      if (parsed && !map.has(parsed.eventId)) {
+        map.set(parsed.eventId, parsed.status);
+      }
+    });
+    return map;
+  }, [userRSVPsQuery.data]);
+
   // Prefetch next/prev windows
   useEffect(() => {
     if (!pubkey) return;
@@ -176,12 +210,48 @@ export function useEvents(
     },
   });
 
-  const filteredEvents = eventsQuery.data
-    ? eventsQuery.data.filter((event) => {
-        if (!selectedCalendarId) return true;
-        return event.calendarIds.includes(selectedCalendarId);
-      })
-    : [];
+  const filteredEvents = useMemo(() => {
+    if (!eventsQuery.data) return [];
+
+    return eventsQuery.data.filter((event) => {
+      // 1. Calendar Filter
+      if (
+        selectedCalendarId &&
+        !event.calendarIds.includes(selectedCalendarId)
+      ) {
+        return false;
+      }
+
+      // 2. Status Filter
+      const isSelf = event.pubkey === pubkey;
+      if (isSelf) {
+        return statusFilters.self;
+      }
+
+      // Check RSVP for this event
+      // Construct coordinate for a-tag match
+      const coordinate = `${event.kind}:${event.pubkey}:${event.identifier}`;
+      const status = userRSVPMap.get(coordinate) || userRSVPMap.get(event.id);
+
+      if (status === 'declined') {
+        if (hideDeclinedEvents) return false;
+        return statusFilters.declined;
+      }
+      if (status === 'accepted') return statusFilters.accepted;
+      if (status === 'tentative') return statusFilters.tentative;
+
+      // No status (Invited/None) - Show by default unless we add a filter for it
+      // For now, treat as visible
+      return true;
+    });
+  }, [
+    eventsQuery.data,
+    selectedCalendarId,
+    hideDeclinedEvents,
+    statusFilters,
+    pubkey,
+    userRSVPMap,
+  ]);
 
   return {
     events: filteredEvents,

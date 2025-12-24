@@ -21,6 +21,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  FilterIcon,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -238,18 +239,18 @@ export default function Calendar() {
           </div>
 
           {/* Mobile Sub-header */}
-          <div className='flex items-center justify-between px-4 pb-3 lg:hidden'>
+          <div className='flex items-center justify-between px-2 pb-3 lg:hidden'>
             <button
               onClick={() => setShowCalendarSwitcher(true)}
               className='flex touch-manipulation items-center gap-1 text-sm font-medium text-indigo-600 outline-none dark:text-indigo-400'
             >
-              <span className='max-w-[120px] truncate'>
+              <span className='max-w-[80px] truncate'>
                 {selectedCalendarId
                   ? calendars.find((c) => c.identifier === selectedCalendarId)
                       ?.name
                   : 'All Events'}
               </span>
-              <ChevronDown className='h-4 w-4' />
+              <FilterIcon className='h-3 w-3' />
             </button>
             {/* Mobile View Switcher */}
             <div className='flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900'>

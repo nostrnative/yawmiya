@@ -179,6 +179,13 @@ export const nostrApi = {
     return await invoke('fetch_rsvps', { eventCoordinate, relays });
   },
 
+  fetchUserRSVPs: async (
+    pubkey: string,
+    relays: string[]
+  ): Promise<NostrEvent[]> => {
+    return await invoke('fetch_user_rsvps', { pubkey, relays });
+  },
+
   publishRSVP: async (
     nsec: string,
     relays: string[],
