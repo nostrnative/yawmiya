@@ -21,11 +21,13 @@ import {
   PanelLeftOpen,
   RefreshCw,
   FilterIcon,
+  Bell,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { useEvents } from '@/hooks/useEvents';
 import { useCalendars } from '@/hooks/useCalendars';
+import { useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
 import Settings from './Settings';
 import CalendarSwitcher from './CalendarSwitcher';
@@ -35,6 +37,7 @@ import MonthView from './views/MonthView';
 import WeekView from './views/WeekView';
 import DayView from './views/DayView';
 import YearView from './views/YearView';
+import NotificationsView from './views/NotificationsView';
 
 export interface ViewProps {
   currentDate: Date;
@@ -49,12 +52,15 @@ export interface ViewProps {
 export default function Calendar() {
   const { selectedCalendarId, pubkey } = useAppStore();
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [view, setView] = useState<'year' | 'month' | 'week' | 'day'>('month');
+  const [view, setView] = useState<
+    'year' | 'month' | 'week' | 'day' | 'notifications'
+  >('month');
   const { events, isLoading, publishEvents, deleteEvent, refetch } = useEvents(
     currentDate,
-    view
+    view === 'notifications' ? 'month' : view // fallback view for events hook
   );
   const { calendars } = useCalendars();
+  const { hasUnread } = useNotifications();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   const [currentSelection, setCurrentSelection] = useState<{
@@ -215,6 +221,20 @@ export default function Calendar() {
                 <RefreshCw
                   className={cn('h-5 w-5', isLoading && 'animate-spin')}
                 />
+              </button>
+              <button
+                onClick={() => setView('notifications')}
+                className='relative touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+              >
+                <Bell
+                  className={cn(
+                    'h-5 w-5',
+                    view === 'notifications' && 'fill-current text-indigo-600'
+                  )}
+                />
+                {hasUnread && (
+                  <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
+                )}
               </button>
               <button
                 onClick={() => handleNavigate('prev')}
@@ -395,6 +415,21 @@ export default function Calendar() {
 
             <div className='flex items-center gap-3'>
               <button
+                onClick={() => setView('notifications')}
+                className='relative rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                title='Notifications'
+              >
+                <Bell
+                  className={cn(
+                    'h-5 w-5',
+                    view === 'notifications' && 'fill-current text-indigo-600'
+                  )}
+                />
+                {hasUnread && (
+                  <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
+                )}
+              </button>
+              <button
                 onClick={() => setShowSettingsModal(true)}
                 className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
               >
@@ -462,6 +497,8 @@ export default function Calendar() {
             onSelectionChange={setCurrentSelection}
           />
         )}
+
+        {view === 'notifications' && <NotificationsView />}
 
         {/* Modal - Mobile First */}
         {showCalendarSwitcher && (

@@ -15,6 +15,7 @@ interface AppState {
   onlyContacts: boolean;
   hideDeclinedEvents: boolean;
   lastSyncTimestamp: number | null;
+  lastNotificationVisit: number;
   statusFilters: {
     accepted: boolean;
     tentative: boolean;
@@ -33,6 +34,7 @@ interface AppState {
   setOnlyContacts: (only: boolean) => void;
   setHideDeclinedEvents: (hide: boolean) => void;
   setLastSyncTimestamp: (timestamp: number | null) => void;
+  setLastNotificationVisit: (timestamp: number) => void;
   setStatusFilters: (filters: {
     accepted: boolean;
     tentative: boolean;
@@ -64,6 +66,7 @@ export const useAppStore = create<AppState>()(
       onlyContacts: true,
       hideDeclinedEvents: false,
       lastSyncTimestamp: null,
+      lastNotificationVisit: 0,
       statusFilters: {
         accepted: true,
         tentative: true,
@@ -85,6 +88,8 @@ export const useAppStore = create<AppState>()(
       setHideDeclinedEvents: (hide) => set({ hideDeclinedEvents: hide }),
       setLastSyncTimestamp: (timestamp) =>
         set({ lastSyncTimestamp: timestamp }),
+      setLastNotificationVisit: (timestamp) =>
+        set({ lastNotificationVisit: timestamp }),
       setStatusFilters: (filters) => set({ statusFilters: filters }),
       getAllRelays: () => {
         const state = get();

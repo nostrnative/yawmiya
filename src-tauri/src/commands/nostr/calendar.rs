@@ -182,6 +182,166 @@ pub async fn fetch_calendar_events(
 }
 
 #[tauri::command]
+pub async fn fetch_event_details(
+    nsec: Option<String>,
+    event_ids: Vec<String>,
+    relays: Vec<String>,
+    sync_settings_state: tauri::State<'_, SyncSettingsState>,
+) -> Result<Vec<EventResponse>, String> {
+    let prioritized_relays = get_prioritized_relays(&sync_settings_state, &relays).await;
+
+    let keys = if let Some(ns) = nsec {
+        Some(Keys::parse(&ns).map_err(|e| e.to_string())?)
+    } else {
+        None
+    };
+
+    let ephemeral_keys = Keys::generate();
+    let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
+
+    let mut ids = Vec::new();
+    let mut coords: Vec<(Kind, PublicKey, String)> = Vec::new();
+
+    for id in event_ids {
+        if id.contains(':') {
+            let parts: Vec<&str> = id.splitn(3, ':').collect();
+            if parts.len() == 3 {
+                if let (Ok(k), Ok(p)) = (parts[0].parse::<u16>(), PublicKey::from_hex(parts[1])) {
+                    coords.push((Kind::from(k), p, parts[2].to_string()));
+                }
+            }
+        } else {
+            if let Ok(eid) = EventId::from_hex(&id) {
+                ids.push(eid);
+            }
+        }
+    }
+
+    let mut filters = Vec::new();
+
+    if !ids.is_empty() {
+        filters.push(Filter::new().ids(ids));
+    }
+
+    if !coords.is_empty() {
+        let mut kinds: Vec<Kind> = coords.iter().map(|c| c.0).collect();
+        let mut authors: Vec<PublicKey> = coords.iter().map(|c| c.1).collect();
+        let mut identifiers: Vec<String> = coords.iter().map(|c| c.2.clone()).collect();
+
+        kinds.sort();
+        kinds.dedup();
+        authors.sort();
+        authors.dedup();
+        identifiers.sort();
+        identifiers.dedup();
+
+        filters.push(
+            Filter::new()
+                .kinds(kinds)
+                .authors(authors)
+                .identifiers(identifiers),
+        );
+    }
+
+    if filters.is_empty() {
+        return Ok(vec![]);
+    }
+
+    let mut all_events = Vec::new();
+    for filter in filters {
+        let events = client
+            .fetch_events(filter, Duration::from_secs(10))
+            .await
+            .map_err(|e| e.to_string())?;
+        all_events.extend(events);
+    }
+
+    let mut unique_events = std::collections::HashMap::new();
+    for event in all_events {
+        unique_events.insert(event.id, event);
+    }
+
+    let response = unique_events
+        .values()
+        .map(|e| {
+            let mut is_private = false;
+            let mut private_title: Option<String> = None;
+            let mut private_description: Option<String> = None;
+
+            for tag in e.tags.iter() {
+                let t = tag.clone().to_vec();
+                if t.len() >= 2 && t[0] == "private" {
+                    is_private = true;
+                }
+            }
+
+            if is_private {
+                if let Some(k) = &keys {
+                    if let Ok(decrypted) = nip04::decrypt(k.secret_key(), &e.pubkey, &e.content) {
+                        if let Ok(json_content) =
+                            serde_json::from_str::<serde_json::Value>(&decrypted)
+                        {
+                            private_title = json_content["title"].as_str().map(|s| s.to_string());
+                            private_description =
+                                json_content["description"].as_str().map(|s| s.to_string());
+                        }
+                    }
+                }
+            }
+
+            let title_tag = e
+                .tags
+                .iter()
+                .find(|t| t.as_slice().first().map(|s| s.as_str()) == Some("title"));
+            let _public_title = title_tag
+                .and_then(|t| t.as_slice().get(1))
+                .cloned()
+                .unwrap_or_default();
+
+            let (final_title, final_content) = if is_private {
+                if let (Some(t), Some(d)) = (private_title, private_description) {
+                    (Some(t), d)
+                } else {
+                    (None, "Encrypted Content".to_string())
+                }
+            } else {
+                (None, e.content.to_string())
+            };
+
+            let mut response_tags = e
+                .tags
+                .iter()
+                .map(|t| t.clone().to_vec())
+                .collect::<Vec<_>>();
+
+            if let Some(t) = final_title {
+                response_tags.retain(|tag| tag.is_empty() || tag[0] != "title");
+                response_tags.push(vec!["title".to_string(), t]);
+            } else if is_private {
+                if !response_tags
+                    .iter()
+                    .any(|tag| !tag.is_empty() && tag[0] == "title")
+                {
+                    response_tags.push(vec!["title".to_string(), "Private Event".to_string()]);
+                }
+            }
+
+            EventResponse {
+                id: e.id.to_hex(),
+                pubkey: e.pubkey.to_hex(),
+                created_at: e.created_at.as_secs() as i64,
+                kind: e.kind.as_u16(),
+                tags: response_tags,
+                content: final_content,
+                is_private,
+            }
+        })
+        .collect();
+
+    Ok(response)
+}
+
+#[tauri::command]
 pub async fn publish_batch_calendar_events(
     nsec: String,
     relays: Vec<String>,

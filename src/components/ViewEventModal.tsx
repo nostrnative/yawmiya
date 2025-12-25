@@ -16,6 +16,7 @@ interface ViewEventModalProps {
   onClose: () => void;
   event: ParsedEvent;
   calendars: { identifier: string; name: string }[];
+  isCreator: boolean;
 }
 
 export default function ViewEventModal({
@@ -23,6 +24,7 @@ export default function ViewEventModal({
   onClose,
   event,
   calendars,
+  isCreator = false,
 }: ViewEventModalProps) {
   const eventCoordinate =
     event.kind === 31922 || event.kind === 31923
@@ -155,58 +157,66 @@ export default function ViewEventModal({
             </div>
           )}
 
-          <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
-            <div className='flex flex-wrap justify-end gap-2'>
-              <Button
-                size='sm'
-                type='button'
-                variant={myRSVP?.status === 'accepted' ? 'default' : 'outline'}
-                disabled={isPublishing}
-                className={
-                  myRSVP?.status === 'accepted'
-                    ? 'bg-green-600 text-white hover:bg-green-700'
-                    : ''
-                }
-                onClick={async () => await publishRSVP('accepted')}
-              >
-                {isPublishing && myRSVP?.status !== 'accepted'
-                  ? 'Loading...'
-                  : 'Accept'}
-              </Button>
-              <Button
-                size='sm'
-                type='button'
-                variant={myRSVP?.status === 'declined' ? 'default' : 'outline'}
-                disabled={isPublishing}
-                className={
-                  myRSVP?.status === 'declined'
-                    ? 'bg-red-600 text-white hover:bg-red-700'
-                    : ''
-                }
-                onClick={async () => await publishRSVP('declined')}
-              >
-                {isPublishing && myRSVP?.status !== 'declined'
-                  ? 'Loading...'
-                  : 'Decline'}
-              </Button>
-              <Button
-                size='sm'
-                type='button'
-                variant={myRSVP?.status === 'tentative' ? 'default' : 'outline'}
-                disabled={isPublishing}
-                className={
-                  myRSVP?.status === 'tentative'
-                    ? 'bg-yellow-600 text-white hover:bg-yellow-700'
-                    : ''
-                }
-                onClick={async () => await publishRSVP('tentative')}
-              >
-                {isPublishing && myRSVP?.status !== 'tentative'
-                  ? 'Loading...'
-                  : 'Tentative'}
-              </Button>
+          {!isCreator && (
+            <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
+              <div className='flex flex-wrap justify-end gap-2'>
+                <Button
+                  size='sm'
+                  type='button'
+                  variant={
+                    myRSVP?.status === 'accepted' ? 'default' : 'outline'
+                  }
+                  disabled={isPublishing}
+                  className={
+                    myRSVP?.status === 'accepted'
+                      ? 'bg-green-600 text-white hover:bg-green-700'
+                      : ''
+                  }
+                  onClick={async () => await publishRSVP('accepted')}
+                >
+                  {isPublishing && myRSVP?.status !== 'accepted'
+                    ? 'Loading...'
+                    : 'Accept'}
+                </Button>
+                <Button
+                  size='sm'
+                  type='button'
+                  variant={
+                    myRSVP?.status === 'declined' ? 'default' : 'outline'
+                  }
+                  disabled={isPublishing}
+                  className={
+                    myRSVP?.status === 'declined'
+                      ? 'bg-red-600 text-white hover:bg-red-700'
+                      : ''
+                  }
+                  onClick={async () => await publishRSVP('declined')}
+                >
+                  {isPublishing && myRSVP?.status !== 'declined'
+                    ? 'Loading...'
+                    : 'Decline'}
+                </Button>
+                <Button
+                  size='sm'
+                  type='button'
+                  variant={
+                    myRSVP?.status === 'tentative' ? 'default' : 'outline'
+                  }
+                  disabled={isPublishing}
+                  className={
+                    myRSVP?.status === 'tentative'
+                      ? 'bg-yellow-600 text-white hover:bg-yellow-700'
+                      : ''
+                  }
+                  onClick={async () => await publishRSVP('tentative')}
+                >
+                  {isPublishing && myRSVP?.status !== 'tentative'
+                    ? 'Loading...'
+                    : 'Tentative'}
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
