@@ -14,7 +14,7 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
-import { PersonStanding, Loader2, Users } from 'lucide-react';
+import { PersonStanding, Loader2, Users, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -114,7 +114,8 @@ export default function WeekView({
   });
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
-  const PIXELS_PER_MINUTE = 1;
+  const [isCompact, setIsCompact] = useState(true);
+  const PIXELS_PER_MINUTE = isCompact ? 0.28 : 1;
   const containerRef = useRef<HTMLDivElement>(null);
   const { pubkey } = useAppStore();
 
@@ -256,7 +257,18 @@ export default function WeekView({
     >
       {/* Header */}
       <div className='flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
-        <div className='w-16 flex-shrink-0 border-r border-zinc-200 dark:border-zinc-800' />
+        <div className='flex w-16 flex-shrink-0 items-center justify-center border-r border-zinc-200 dark:border-zinc-800'>
+          <button
+            onClick={() => setIsCompact(!isCompact)}
+            className='p-1 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+          >
+            {isCompact ? (
+              <ZoomIn className='h-4 w-4' />
+            ) : (
+              <ZoomOut className='h-4 w-4' />
+            )}
+          </button>
+        </div>
         <div className='grid flex-1 grid-cols-7'>
           {days.map((day) => (
             <div key={day.toString()} className='py-3 text-center sm:py-2'>
@@ -287,7 +299,10 @@ export default function WeekView({
 
       {/* Scrollable Time Grid */}
       <div className='flex flex-1 overflow-y-auto' ref={containerRef}>
-        <div className='relative flex min-h-[1440px] w-full'>
+        <div
+          className='relative flex w-full'
+          style={{ minHeight: `${1440 * PIXELS_PER_MINUTE}px` }}
+        >
           {isLoading && (
             <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
               <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
@@ -300,7 +315,8 @@ export default function WeekView({
             {hours.map((hour) => (
               <div
                 key={hour}
-                className='relative h-[60px] border-b border-transparent pr-2 text-right'
+                className='relative border-b border-transparent pr-2 text-right'
+                style={{ height: `${60 * PIXELS_PER_MINUTE}px` }}
               >
                 <span className='absolute -top-2 right-2 hidden sm:block'>
                   {format(setHours(new Date(), hour), 'HH:mm')}
@@ -416,11 +432,21 @@ export default function WeekView({
                   {hours.map((hour) => (
                     <div
                       key={hour}
-                      className='pointer-events-none relative h-[60px] border-b border-zinc-100 dark:border-zinc-800/50'
+                      className='pointer-events-none relative border-b border-zinc-100 dark:border-zinc-800/50'
+                      style={{ height: `${60 * PIXELS_PER_MINUTE}px` }}
                     >
-                      <div className='absolute top-[15px] right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20' />
-                      <div className='absolute top-[30px] right-0 left-0 border-t border-dashed border-zinc-100/60 dark:border-zinc-800/30' />
-                      <div className='absolute top-[45px] right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20' />
+                      <div
+                        className='absolute right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20'
+                        style={{ top: `${15 * PIXELS_PER_MINUTE}px` }}
+                      />
+                      <div
+                        className='absolute right-0 left-0 border-t border-dashed border-zinc-100/60 dark:border-zinc-800/30'
+                        style={{ top: `${30 * PIXELS_PER_MINUTE}px` }}
+                      />
+                      <div
+                        className='absolute right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20'
+                        style={{ top: `${45 * PIXELS_PER_MINUTE}px` }}
+                      />
                     </div>
                   ))}
 
