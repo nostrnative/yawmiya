@@ -6,7 +6,6 @@ import {
   eachDayOfInterval,
   isToday,
   addMinutes,
-  setHours,
   startOfDay,
   differenceInMinutes,
   endOfDay,
@@ -115,7 +114,6 @@ export default function WeekView({
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const [isCompact, setIsCompact] = useState(true);
-  const PIXELS_PER_MINUTE = isCompact ? 0.28 : 1;
   const containerRef = useRef<HTMLDivElement>(null);
   const { pubkey } = useAppStore();
 
@@ -126,12 +124,7 @@ export default function WeekView({
   const [dragState, setDragState] = useState<
     'creating' | 'resizing-start' | 'resizing-end' | null
   >(null);
-  const [now, setNow] = useState(new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = new Date();
 
   // Sync selection to parent
   useEffect(() => {
@@ -151,7 +144,10 @@ export default function WeekView({
   }, [selection, onSelectionChange]);
 
   const getMinuteFromY = (y: number) => {
-    const raw = y / PIXELS_PER_MINUTE;
+    const containerHeight =
+      containerRef.current?.scrollHeight || (isCompact ? 403 : 1440);
+    const pixelsPerMinute = containerHeight / 1440;
+    const raw = y / pixelsPerMinute;
     return Math.round(raw / 15) * 15;
   };
 
@@ -301,7 +297,10 @@ export default function WeekView({
       <div className='flex flex-1 overflow-y-auto' ref={containerRef}>
         <div
           className='relative flex w-full'
-          style={{ minHeight: `${1440 * PIXELS_PER_MINUTE}px` }}
+          style={{
+            height: isCompact ? '100%' : '1440px',
+            minHeight: '100%',
+          }}
         >
           {isLoading && (
             <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
@@ -311,15 +310,14 @@ export default function WeekView({
               </p>
             </div>
           )}
-          <div className='w-16 flex-shrink-0 border-r border-zinc-200 bg-zinc-50/30 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30'>
+          <div className='flex w-16 flex-shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/30 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30'>
             {hours.map((hour) => (
               <div
                 key={hour}
-                className='relative border-b border-transparent pr-2 text-right'
-                style={{ height: `${60 * PIXELS_PER_MINUTE}px` }}
+                className='relative flex-1 border-b border-transparent pr-2 text-right'
               >
                 <span className='absolute top-0 right-2 hidden sm:block'>
-                  {format(setHours(new Date(), hour), 'HH:mm')}
+                  {hour.toString().padStart(2, '0')}:00
                 </span>
                 <span className='absolute top-0 right-2 sm:hidden'>{hour}</span>
               </div>
@@ -411,7 +409,7 @@ export default function WeekView({
               return (
                 <div
                   key={day.toString()}
-                  className='group/day relative bg-white transition-colors duration-200 hover:bg-zinc-50/50 dark:bg-zinc-950/20 dark:hover:bg-zinc-900/30'
+                  className='group/day relative flex flex-1 flex-col bg-white transition-colors duration-200 hover:bg-zinc-50/50 dark:bg-zinc-950/20 dark:hover:bg-zinc-900/30'
                 >
                   {/* Current time indicator */}
                   {isToday(day) && (
@@ -419,9 +417,9 @@ export default function WeekView({
                       className='pointer-events-none absolute right-0 left-0 z-40 border-t-2 border-red-500 before:absolute before:-top-[5px] before:-left-1 before:h-2 before:w-2 before:rounded-full before:bg-red-500'
                       style={{
                         top: `${
-                          (now.getHours() * 60 + now.getMinutes()) *
-                          PIXELS_PER_MINUTE
-                        }px`,
+                          ((now.getHours() * 60 + now.getMinutes()) / 1440) *
+                          100
+                        }%`,
                       }}
                     />
                   )}
@@ -430,20 +428,19 @@ export default function WeekView({
                   {hours.map((hour) => (
                     <div
                       key={hour}
-                      className='pointer-events-none relative border-b border-zinc-100 dark:border-zinc-800/50'
-                      style={{ height: `${60 * PIXELS_PER_MINUTE}px` }}
+                      className='pointer-events-none relative flex-1 border-b border-zinc-100 dark:border-zinc-800/50'
                     >
                       <div
                         className='absolute right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20'
-                        style={{ top: `${15 * PIXELS_PER_MINUTE}px` }}
+                        style={{ top: '25%' }}
                       />
                       <div
                         className='absolute right-0 left-0 border-t border-dashed border-zinc-100/60 dark:border-zinc-800/30'
-                        style={{ top: `${30 * PIXELS_PER_MINUTE}px` }}
+                        style={{ top: '50%' }}
                       />
                       <div
                         className='absolute right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20'
-                        style={{ top: `${45 * PIXELS_PER_MINUTE}px` }}
+                        style={{ top: '75%' }}
                       />
                     </div>
                   ))}
@@ -453,11 +450,11 @@ export default function WeekView({
                     <div
                       className='absolute right-1 left-1 z-30 rounded-lg border-2 border-indigo-500 bg-indigo-500/10 shadow-lg ring-1 ring-white/20 select-none dark:border-indigo-400 dark:bg-indigo-400/10'
                       style={{
-                        top: `${visualStartMin * PIXELS_PER_MINUTE}px`,
+                        top: `${(visualStartMin / 1440) * 100}%`,
                         height: `${Math.max(
-                          (visualEndMin - visualStartMin) * PIXELS_PER_MINUTE,
-                          1
-                        )}px`,
+                          ((visualEndMin - visualStartMin) / 1440) * 100,
+                          0.1
+                        )}%`,
                         display: 'block',
                       }}
                     >
@@ -533,8 +530,8 @@ export default function WeekView({
                             event.color && 'text-white'
                           )}
                           style={{
-                            top: `${startMin * PIXELS_PER_MINUTE}px`,
-                            height: `${duration * PIXELS_PER_MINUTE}px`,
+                            top: `${(startMin / 1440) * 100}%`,
+                            height: `${(duration / 1440) * 100}%`,
                             left: `calc(${left}% + 1px)`,
                             width: `calc(${width}% - 2px)`,
                             backgroundColor: event.color,
