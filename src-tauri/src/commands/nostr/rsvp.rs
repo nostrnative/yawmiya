@@ -44,6 +44,7 @@ pub async fn fetch_rsvps(
             kind: e.kind.as_u16(),
             tags: e.tags.iter().map(|t| t.clone().to_vec()).collect(),
             content: e.content.to_string(),
+            is_private: false,
         })
         .collect();
 
@@ -79,6 +80,7 @@ pub async fn fetch_user_rsvps(
             kind: e.kind.as_u16(),
             tags: e.tags.iter().map(|t| t.clone().to_vec()).collect(),
             content: e.content.to_string(),
+            is_private: false,
         })
         .collect();
 

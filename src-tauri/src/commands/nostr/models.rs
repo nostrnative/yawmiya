@@ -14,6 +14,7 @@ pub struct CalendarEventRequest {
     pub calendar_id: Option<String>,
     pub color: Option<String>,
     pub p_tags: Option<Vec<String>>,
+    pub is_private: Option<bool>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -49,4 +50,5 @@ pub struct EventResponse {
     pub kind: u16,
     pub tags: Vec<Vec<String>>,
     pub content: String,
+    pub is_private: bool,
 }

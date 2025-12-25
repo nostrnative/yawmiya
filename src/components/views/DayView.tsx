@@ -8,7 +8,14 @@ import {
   endOfDay,
   differenceInMinutes,
 } from 'date-fns';
-import { PersonStanding, Loader2, Users, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Lock,
+  PersonStanding,
+  Loader2,
+  Users,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -465,6 +472,9 @@ export default function DayView({
                         >
                           <div className='flex items-center gap-1 overflow-hidden font-semibold'>
                             <span className='truncate'>{event.title}</span>
+                            {event.isPrivate && (
+                              <Lock className='h-3 w-3 flex-shrink-0' />
+                            )}
                             {event.invitees.length > 0 && (
                               <>
                                 {event.pubkey === pubkey ? (

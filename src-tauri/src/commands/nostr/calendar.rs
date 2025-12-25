@@ -1,4 +1,5 @@
 use nostr_sdk::prelude::*;
+use serde_json::json;
 use std::borrow::Cow;
 use std::time::Duration;
 
@@ -9,6 +10,7 @@ use crate::SyncSettingsState;
 #[tauri::command]
 pub async fn fetch_calendar_events(
     pubkey: String,
+    nsec: Option<String>,
     relays: Vec<String>,
     range_start: Option<i64>,
     range_end: Option<i64>,
@@ -17,12 +19,20 @@ pub async fn fetch_calendar_events(
 ) -> Result<Vec<EventResponse>, String> {
     let public_key = parse_public_key(&pubkey)?;
     let prioritized_relays = get_prioritized_relays(&sync_settings_state, &relays).await;
+
+    // If nsec is provided, use it to create keys for decryption
+    let keys = if let Some(ns) = nsec {
+        Some(Keys::parse(&ns).map_err(|e| e.to_string())?)
+    } else {
+        None
+    };
+
     let ephemeral_keys = Keys::generate();
     let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
 
     let owned_events = client
         .fetch_events(
-            Filter::new()
+            Filter::new() // owned events
                 .authors(vec![public_key])
                 .kinds([Kind::from(31922), Kind::from(31923)]),
             Duration::from_secs(10),
@@ -54,6 +64,9 @@ pub async fn fetch_calendar_events(
         .filter_map(|e| {
             let mut start_val: Option<i64> = None;
             let mut end_val: Option<i64> = None;
+            let mut is_private = false;
+            let mut private_title: Option<String> = None;
+            let mut private_description: Option<String> = None;
 
             for tag in e.tags.iter() {
                 let t = tag.clone().to_vec();
@@ -62,6 +75,15 @@ pub async fn fetch_calendar_events(
                         start_val = t[1].parse::<i64>().ok();
                     } else if t[0] == "end" {
                         end_val = t[1].parse::<i64>().ok();
+                    } else if t[0] == "private" {
+                        match t.len() > 1 && t[1] == "true" {
+                            true => {
+                                is_private = true;
+                            }
+                            false => {
+                                is_private = true;
+                            }
+                        }
                     }
                 }
             }
@@ -86,13 +108,69 @@ pub async fn fetch_calendar_events(
             }
 
             if include {
+                // Decrypt if private and keys available
+                if is_private {
+                    if let Some(k) = &keys {
+                        if let Ok(decrypted) = nip04::decrypt(k.secret_key(), &e.pubkey, &e.content)
+                        {
+                            if let Ok(json_content) =
+                                serde_json::from_str::<serde_json::Value>(&decrypted)
+                            {
+                                private_title =
+                                    json_content["title"].as_str().map(|s| s.to_string());
+                                private_description =
+                                    json_content["description"].as_str().map(|s| s.to_string());
+                            }
+                        }
+                    }
+                }
+
+                let title_tag = e
+                    .tags
+                    .iter()
+                    .find(|t| t.as_slice().first().map(|s| s.as_str()) == Some("title"));
+                let _public_title = title_tag
+                    .and_then(|t| t.as_slice().get(1))
+                    .cloned()
+                    .unwrap_or_default();
+
+                let (final_title, final_content) = if is_private {
+                    if let (Some(t), Some(d)) = (private_title, private_description) {
+                        (Some(t), d)
+                    } else {
+                        (None, "Encrypted Content".to_string())
+                    }
+                } else {
+                    (None, e.content.to_string())
+                };
+
+                let mut response_tags = e
+                    .tags
+                    .iter()
+                    .map(|t| t.clone().to_vec())
+                    .collect::<Vec<_>>();
+
+                if let Some(t) = final_title {
+                    response_tags.retain(|tag| tag.is_empty() || tag[0] != "title");
+                    response_tags.push(vec!["title".to_string(), t]);
+                } else if is_private {
+                    if response_tags
+                        .iter()
+                        .any(|tag| !tag.is_empty() && tag[0] == "title")
+                    {
+                    } else {
+                        response_tags.push(vec!["title".to_string(), "Private Event".to_string()]);
+                    }
+                }
+
                 Some(EventResponse {
                     id: e.id.to_hex(),
                     pubkey: e.pubkey.to_hex(),
                     created_at: e.created_at.as_secs() as i64,
                     kind: e.kind.as_u16(),
-                    tags: e.tags.iter().map(|t| t.clone().to_vec()).collect(),
-                    content: e.content.to_string(),
+                    tags: response_tags,
+                    content: final_content,
+                    is_private,
                 })
             } else {
                 None
@@ -132,14 +210,34 @@ pub async fn publish_batch_calendar_events(
         let mut tags = vec![
             Tag::identifier(&event_data.identifier),
             Tag::custom(
-                TagKind::Custom(Cow::Borrowed("title")),
-                vec![event_data.title.clone()],
-            ),
-            Tag::custom(
                 TagKind::Custom(Cow::Borrowed("start")),
                 vec![event_data.start.to_string()],
             ),
         ];
+
+        let content = if event_data.is_private.unwrap_or(false) {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("private")),
+                vec!["true".to_string()],
+            ));
+
+            // For private events, content is encrypted JSON of title and description
+            let payload = json!({
+                "title": event_data.title,
+                "description": event_data.description.clone().unwrap_or_default()
+            });
+
+            match nip04::encrypt(keys.secret_key(), &keys.public_key(), payload.to_string()) {
+                Ok(c) => c,
+                Err(e) => return Err(format!("Failed to encrypt event: {e}")),
+            }
+        } else {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("title")),
+                vec![event_data.title.clone()],
+            ));
+            event_data.description.clone().unwrap_or_default()
+        };
 
         if let Some(end) = event_data.end {
             tags.push(Tag::custom(
@@ -180,7 +278,6 @@ pub async fn publish_batch_calendar_events(
             }
         }
 
-        let content = event_data.description.clone().unwrap_or_default();
         let mut event_builder = EventBuilder::new(kind, content).tags(tags);
 
         if let Some(cal_id) = &event_data.calendar_id {
@@ -229,14 +326,33 @@ pub async fn publish_calendar_event(
     let mut tags = vec![
         Tag::identifier(&event_data.identifier),
         Tag::custom(
-            TagKind::Custom(Cow::Borrowed("title")),
-            vec![event_data.title],
-        ),
-        Tag::custom(
             TagKind::Custom(Cow::Borrowed("start")),
             vec![event_data.start.to_string()],
         ),
     ];
+
+    let content = if event_data.is_private.unwrap_or(false) {
+        tags.push(Tag::custom(
+            TagKind::Custom(Cow::Borrowed("private")),
+            vec!["true".to_string()],
+        ));
+
+        let payload = json!({
+            "title": event_data.title,
+            "description": event_data.description.clone().unwrap_or_default()
+        });
+
+        match nip04::encrypt(keys.secret_key(), &keys.public_key(), payload.to_string()) {
+            Ok(c) => c,
+            Err(e) => return Err(format!("Failed to encrypt event: {e}")),
+        }
+    } else {
+        tags.push(Tag::custom(
+            TagKind::Custom(Cow::Borrowed("title")),
+            vec![event_data.title.clone()],
+        ));
+        event_data.description.unwrap_or_default()
+    };
 
     if let Some(end) = event_data.end {
         tags.push(Tag::custom(
@@ -274,7 +390,6 @@ pub async fn publish_calendar_event(
         }
     }
 
-    let content = event_data.description.unwrap_or_default();
     let mut event_builder = EventBuilder::new(kind, content).tags(tags);
 
     if let Some(cal_id) = event_data.calendar_id {
@@ -347,6 +462,7 @@ pub async fn fetch_calendars(
             kind: e.kind.as_u16(),
             tags: e.tags.iter().map(|t| t.clone().to_vec()).collect(),
             content: e.content.to_string(),
+            is_private: false,
         })
         .collect();
 

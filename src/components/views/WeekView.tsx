@@ -13,7 +13,14 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
-import { PersonStanding, Loader2, Users, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Lock,
+  PersonStanding,
+  Loader2,
+  Users,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -565,6 +572,9 @@ export default function WeekView({
                               >
                                 {event.title}
                               </span>
+                              {event.isPrivate && (
+                                <Lock className='h-3 w-3 flex-shrink-0' />
+                              )}
                               {width >= 25 && (
                                 <span className='truncate opacity-80'>
                                   {formattedTime}

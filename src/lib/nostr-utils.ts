@@ -16,6 +16,7 @@ export interface ParsedEvent {
   color?: string;
   pubkey: string;
   invitees: string[];
+  isPrivate: boolean;
 }
 
 export interface ParsedCalendar {
@@ -81,6 +82,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     color,
     pubkey: event.pubkey,
     invitees,
+    isPrivate: event.is_private,
   };
 }
 

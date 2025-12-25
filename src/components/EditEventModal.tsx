@@ -23,6 +23,7 @@ import {
   X,
   HelpCircle,
   Clock,
+  Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -39,6 +40,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Select } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useRSVPs } from '@/hooks/useRSVPs';
 import { useAppStore } from '@/lib/store';
 import SendReminderModal from './SendReminderModal';
@@ -105,6 +107,9 @@ export default function EditEventModal({
   const [repeatFreq, setRepeatFreq] = useState('none');
   const [repeatUntil, setRepeatUntil] = useState('');
 
+  // Private State
+  const [isPrivate, setIsPrivate] = useState(false);
+
   // UI State
   const { pubkey, getAllRelays } = useAppStore();
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -158,6 +163,7 @@ export default function EditEventModal({
         setSelectedInvitees(initialEvent.invitees);
         setRepeatFreq('none');
         setRepeatUntil('');
+        setIsPrivate(initialEvent.isPrivate || false);
 
         const start = new Date(initialEvent.start * 1000);
         setStartDateStr(format(start, 'yyyy-MM-dd'));
@@ -249,6 +255,7 @@ export default function EditEventModal({
     setRepeatFreq('none');
     setRepeatUntil('');
     setSelectedInvitees([]);
+    setIsPrivate(false);
     setEventType('time');
     setStartTimeStr('');
     setEndTimeStr('');
@@ -357,7 +364,8 @@ export default function EditEventModal({
         old_event_id:
           initialEvent && iterations === 0 ? initialEvent.id : undefined,
         calendar_id: calendarId,
-        p_tags: selectedInvitees,
+        p_tags: isPrivate ? [] : selectedInvitees,
+        is_private: isPrivate,
       };
 
       (eventData as any).reminder_minutes = parseInt(reminderMinutes);
@@ -416,6 +424,33 @@ export default function EditEventModal({
           </DialogHeader>
 
           <div className='grid gap-4 py-4'>
+            <div className='flex items-center justify-between rounded-md border border-zinc-200 p-3 dark:border-zinc-800'>
+              <div className='flex items-center gap-3'>
+                <Lock
+                  className={cn(
+                    'h-5 w-5',
+                    isPrivate ? 'text-indigo-600' : 'text-zinc-400'
+                  )}
+                />
+                <div className='flex flex-col'>
+                  <span className='text-sm font-medium'>
+                    {isPrivate ? 'Private Event' : 'Public Event'}
+                  </span>
+                  <span className='text-xs text-zinc-500'>
+                    {initialEvent
+                      ? 'Visibility cannot be changed'
+                      : isPrivate
+                        ? 'Encrypted'
+                        : 'Visible to everyone'}
+                  </span>
+                </div>
+              </div>
+              <Switch
+                checked={isPrivate}
+                onCheckedChange={setIsPrivate}
+                disabled={!!initialEvent}
+              />
+            </div>
             {initialEvent && (
               <div className='mr-auto flex w-full items-center justify-between gap-2 sm:w-auto'>
                 <Button
@@ -586,6 +621,7 @@ export default function EditEventModal({
                 <Repeat className='h-4 w-4 text-zinc-500' />
                 Repeat
               </Label>
+
               <div className='grid grid-cols-2 gap-4'>
                 <Select
                   value={repeatFreq}
@@ -665,7 +701,7 @@ export default function EditEventModal({
               </div>
             </div>
 
-            {initialEvent && (
+            {initialEvent && !isPrivate && (
               <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
                 <div className='flex items-center justify-between'>
                   <Label>Invitee Status</Label>
@@ -814,21 +850,23 @@ export default function EditEventModal({
               </div>
             )}
 
-            <div className='grid gap-2'>
-              <Label className='flex items-center justify-between'>
-                <span>Invite Guests</span>
-                {selectedInvitees.length > 0 && (
-                  <span className='text-xs font-normal text-zinc-500'>
-                    {selectedInvitees.length} selected
-                  </span>
-                )}
-              </Label>
-              <ContactSelector
-                multiple
-                selectedPubkeys={selectedInvitees}
-                onSelect={setSelectedInvitees}
-              />
-            </div>
+            {!isPrivate && (
+              <div className='grid gap-2'>
+                <Label className='flex items-center justify-between'>
+                  <span>Invite Guests</span>
+                  {selectedInvitees.length > 0 && (
+                    <span className='text-xs font-normal text-zinc-500'>
+                      {selectedInvitees.length} selected
+                    </span>
+                  )}
+                </Label>
+                <ContactSelector
+                  multiple
+                  selectedPubkeys={selectedInvitees}
+                  onSelect={setSelectedInvitees}
+                />
+              </div>
+            )}
           </div>
 
           <DialogFooter className='gap-2 sm:gap-0'>

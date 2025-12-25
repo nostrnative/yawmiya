@@ -87,6 +87,7 @@ export function useEvents(
       const rawEvents = await nostrApi.fetchEvents(
         pubkey,
         getAllRelays(),
+        nsec || undefined,
         rangeStart,
         rangeEnd,
         authors
@@ -240,6 +241,7 @@ export function useEvents(
               color: req.color,
               pubkey: pubkey!,
               invitees: req.p_tags || [],
+              isPrivate: req.is_private || false,
             };
             updatedList.push(tempEvent);
           });

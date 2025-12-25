@@ -13,7 +13,13 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
-import { Bell, LucidePersonStanding, LucideUsers, Loader2 } from 'lucide-react';
+import {
+  Bell,
+  LucidePersonStanding,
+  LucideUsers,
+  Loader2,
+  Lock,
+} from 'lucide-react';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -439,6 +445,9 @@ export default function MonthView({
                                   <Bell className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />
                                 )}
                               <span className='truncate'>{event.title}</span>
+                              {event.isPrivate && (
+                                <Lock className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />
+                              )}
                               {event.invitees.length > 0 && (
                                 <>
                                   {event.pubkey === pubkey ? (

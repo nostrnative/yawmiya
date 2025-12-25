@@ -13,6 +13,7 @@ export interface CalendarEventRequest {
   calendar_id?: string;
   color?: string;
   p_tags?: string[];
+  is_private?: boolean;
 }
 
 export interface CalendarRequest {
@@ -28,6 +29,7 @@ export interface NostrEvent {
   kind: number;
   tags: string[][];
   content: string;
+  is_private: boolean;
 }
 
 export interface Contact {
@@ -62,12 +64,14 @@ export const nostrApi = {
   fetchEvents: async (
     pubkey: string,
     relays: string[],
+    nsec?: string,
     rangeStart?: number,
     rangeEnd?: number,
     authors?: string[]
   ): Promise<NostrEvent[]> => {
     return await invoke('fetch_calendar_events', {
       pubkey,
+      nsec,
       relays,
       range_start: rangeStart,
       range_end: rangeEnd,
