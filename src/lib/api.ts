@@ -79,18 +79,6 @@ export const nostrApi = {
     });
   },
 
-  fetchEventDetails: async (
-    nsec: string | null | undefined,
-    eventIds: string[],
-    relays: string[]
-  ): Promise<NostrEvent[]> => {
-    return await invoke('fetch_event_details', {
-      nsec,
-      event_ids: eventIds,
-      relays,
-    });
-  },
-
   publishEvent: async (
     nsec: string,
     relays: string[],

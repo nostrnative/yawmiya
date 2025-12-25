@@ -81,7 +81,6 @@ pub fn run() {
             commands::nostr::parse_pubkey,
             commands::nostr::generate_new_nsec,
             commands::nostr::fetch_calendar_events,
-            commands::nostr::fetch_event_details,
             commands::nostr::publish_calendar_event,
             commands::nostr::publish_batch_calendar_events,
             commands::nostr::delete_calendar_event,
