@@ -17,7 +17,6 @@ import {
   Settings as SettingsIcon,
   Menu,
   X,
-  ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,

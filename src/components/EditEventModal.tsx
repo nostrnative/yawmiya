@@ -405,7 +405,10 @@ export default function EditEventModal({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className='max-h-[90vh] w-full overflow-x-hidden overflow-y-auto sm:max-w-[500px]'>
+        <DialogContent
+          className='max-h-[90vh] w-full overflow-x-hidden overflow-y-auto sm:max-w-[500px]'
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle>
               {initialEvent ? 'Edit Event' : 'Create Event'}
