@@ -390,16 +390,13 @@ pub async fn delete_calendar(
     let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
     let client = get_client(&keys, &relays).await?;
 
-    let coordinate = format!("31924:{}:{identifier}", keys.public_key().to_hex());
-    let deletion_req = EventDeletionRequest::new().ids([EventId::from_hex(&coordinate)
-        .unwrap_or_else(|_| {
-            // Fallback or handle differently if it's a coordinate
-            EventId::all_zeros()
-        })]);
+    let coordinate = Coordinate::new(Kind::from(31924), keys.public_key()).identifier(identifier);
+    let deletion_req = EventDeletionRequest::new().coordinate(coordinate);
 
+    // NIP-09: Add 'k' tag for the kind of event being deleted
     let event_builder = EventBuilder::delete(deletion_req).tag(Tag::custom(
-        TagKind::Custom(Cow::Borrowed("a")),
-        vec![coordinate],
+        TagKind::Custom(Cow::Borrowed("k")),
+        vec![Kind::from(31924).as_u16().to_string()],
     ));
 
     let deletion_id = client
