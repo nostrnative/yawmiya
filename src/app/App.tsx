@@ -19,7 +19,20 @@ function AppContent() {
     syncEnabled,
     syncIntervalMinutes,
     onlyContacts,
+    lastSyncTimestamp,
+    setLastSyncTimestamp,
   } = useAppStore();
+
+  useEffect(() => {
+    import('@tauri-apps/api/event').then(({ listen }) => {
+      const unlisten = listen<number>('sync-completed', (event) => {
+        setLastSyncTimestamp(event.payload);
+      });
+      return () => {
+        unlisten.then((f) => f());
+      };
+    });
+  }, [setLastSyncTimestamp]);
 
   useEffect(() => {
     const root = window.document.documentElement;
@@ -60,6 +73,7 @@ function AppContent() {
       interval_minutes: syncIntervalMinutes,
       enabled: syncEnabled,
       only_contacts: onlyContacts,
+      last_sync_timestamp: lastSyncTimestamp,
     });
   }, [
     localRelay,
@@ -69,6 +83,7 @@ function AppContent() {
     syncIntervalMinutes,
     syncEnabled,
     onlyContacts,
+    lastSyncTimestamp,
   ]);
 
   return (

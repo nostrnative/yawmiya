@@ -14,6 +14,7 @@ interface AppState {
   syncIntervalMinutes: number;
   onlyContacts: boolean;
   hideDeclinedEvents: boolean;
+  lastSyncTimestamp: number | null;
   statusFilters: {
     accepted: boolean;
     tentative: boolean;
@@ -31,6 +32,7 @@ interface AppState {
   setSyncIntervalMinutes: (interval: number) => void;
   setOnlyContacts: (only: boolean) => void;
   setHideDeclinedEvents: (hide: boolean) => void;
+  setLastSyncTimestamp: (timestamp: number | null) => void;
   setStatusFilters: (filters: {
     accepted: boolean;
     tentative: boolean;
@@ -61,6 +63,7 @@ export const useAppStore = create<AppState>()(
       syncIntervalMinutes: 5,
       onlyContacts: true,
       hideDeclinedEvents: false,
+      lastSyncTimestamp: null,
       statusFilters: {
         accepted: true,
         tentative: true,
@@ -80,6 +83,8 @@ export const useAppStore = create<AppState>()(
         set({ syncIntervalMinutes: interval }),
       setOnlyContacts: (only) => set({ onlyContacts: only }),
       setHideDeclinedEvents: (hide) => set({ hideDeclinedEvents: hide }),
+      setLastSyncTimestamp: (timestamp) =>
+        set({ lastSyncTimestamp: timestamp }),
       setStatusFilters: (filters) => set({ statusFilters: filters }),
       getAllRelays: () => {
         const state = get();

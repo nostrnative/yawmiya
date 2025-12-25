@@ -210,6 +210,7 @@ export const nostrApi = {
     interval_minutes: number;
     enabled: boolean;
     only_contacts: boolean;
+    last_sync_timestamp: number | null;
   }): Promise<void> => {
     return await invoke('update_sync_settings', { settings });
   },

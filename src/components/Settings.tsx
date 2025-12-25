@@ -45,6 +45,7 @@ export default function Settings() {
     setOnlyContacts,
     hideDeclinedEvents,
     setHideDeclinedEvents,
+    lastSyncTimestamp,
     getAllRelays,
   } = useAppStore();
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
@@ -422,6 +423,12 @@ export default function Settings() {
                         remote relays. Only new or modified events are synced
                         for efficiency.
                       </p>
+                      {lastSyncTimestamp && (
+                        <p className='mt-2 text-[10px] text-indigo-600 dark:text-indigo-400'>
+                          Last Synced:{' '}
+                          {new Date(lastSyncTimestamp * 1000).toLocaleString()}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

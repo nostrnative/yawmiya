@@ -34,8 +34,11 @@ async fn update_sync_settings(
 }
 
 #[tauri::command]
-async fn trigger_sync(manager: tauri::State<'_, SyncManager>) -> Result<(), String> {
-    manager.manual_sync().await
+async fn trigger_sync(
+    manager: tauri::State<'_, SyncManager>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    manager.manual_sync(app).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

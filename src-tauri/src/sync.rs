@@ -16,6 +16,7 @@ pub struct SyncSettings {
     pub interval_minutes: u64,
     pub enabled: bool,
     pub only_contacts: bool,
+    pub last_sync_timestamp: Option<u64>,
 }
 
 impl Default for SyncSettings {
@@ -28,6 +29,7 @@ impl Default for SyncSettings {
             interval_minutes: 5,
             enabled: false,
             only_contacts: true,
+            last_sync_timestamp: None,
         }
     }
 }
@@ -57,7 +59,7 @@ impl SyncManager {
         *settings = new_settings;
     }
 
-    pub async fn manual_sync(&self) -> Result<(), String> {
+    pub async fn manual_sync(&self, app: AppHandle) -> Result<(), String> {
         let current_settings = self.settings.read().await.clone();
 
         if !current_settings.enabled {
@@ -77,7 +79,7 @@ impl SyncManager {
 
         let public_key = PublicKey::from_hex(&pubkey_str).map_err(|e| e.to_string())?;
 
-        self.perform_bidirectional_sync(&local_relay, &remote_relays, &nsec, public_key)
+        self.perform_bidirectional_sync(&app, &local_relay, &remote_relays, &nsec, public_key)
             .await
     }
 
@@ -109,7 +111,13 @@ impl SyncManager {
 
             if let Ok(public_key) = PublicKey::from_hex(&pubkey_str) {
                 let _ = self
-                    .perform_bidirectional_sync(&local_relay, &remote_relays, &nsec, public_key)
+                    .perform_bidirectional_sync(
+                        &_app,
+                        &local_relay,
+                        &remote_relays,
+                        &nsec,
+                        public_key,
+                    )
                     .await;
             }
         }
@@ -117,12 +125,14 @@ impl SyncManager {
 
     async fn perform_bidirectional_sync(
         &self,
+        app: &AppHandle,
         local_relay: &str,
         remote_relays: &[String],
         nsec: &str,
         public_key: PublicKey,
     ) -> Result<(), String> {
         let local_available = self.check_relay_available(local_relay).await;
+        let mut max_timestamp = 0;
 
         if local_available {
             let mut states = self.relay_states.write().await;
@@ -131,12 +141,19 @@ impl SyncManager {
                 .or_insert_with(RelaySyncState::default);
             drop(states);
 
-            let _ = self
+            let mut success = true;
+            let mut current_ts = 0;
+
+            match self
                 .sync_local_to_remotes(local_relay, remote_relays, nsec, public_key)
-                .await;
+                .await
+            {
+                Ok(ts) => current_ts = current_ts.max(ts),
+                Err(_) => success = false,
+            }
 
             for remote_relay in remote_relays {
-                let _ = self
+                match self
                     .sync_missing_to_local(
                         local_relay,
                         remote_relay,
@@ -144,17 +161,35 @@ impl SyncManager {
                         public_key,
                         local_available,
                     )
-                    .await;
+                    .await
+                {
+                    Ok(ts) => current_ts = current_ts.max(ts),
+                    Err(_) => success = false,
+                }
+            }
+
+            if success {
+                max_timestamp = current_ts;
             }
         } else {
             let remote_available = self.check_any_remote_available(remote_relays).await;
             if remote_available {
                 for remote_relay in remote_relays {
-                    let _ = self
+                    if let Ok(ts) = self
                         .fetch_from_remote_to_cache(remote_relay, nsec, public_key)
-                        .await;
+                        .await
+                    {
+                        max_timestamp = max_timestamp.max(ts);
+                    }
                 }
             }
+        }
+
+        if max_timestamp > 0 {
+            let mut settings = self.settings.write().await;
+            settings.last_sync_timestamp = Some(max_timestamp);
+            use tauri::Emitter;
+            let _ = app.emit("sync-completed", max_timestamp);
         }
 
         Ok(())
@@ -194,12 +229,17 @@ impl SyncManager {
         remote_relays: &[String],
         nsec: &str,
         public_key: PublicKey,
-    ) -> Result<(), String> {
+    ) -> Result<u64, String> {
         let keys = Keys::parse(nsec).map_err(|e| e.to_string())?;
+        let mut max_ts = 0;
 
         let (local_events, _) = self
             .fetch_events_with_last_synced(local_relay, &public_key, local_relay)
             .await?;
+
+        for event in &local_events {
+            max_ts = max_ts.max(event.created_at.as_secs());
+        }
 
         let local_events_map: HashMap<String, Event> = local_events
             .into_iter()
@@ -218,6 +258,10 @@ impl SyncManager {
             let (remote_events, _) = self
                 .fetch_events_with_last_synced(remote_relay, &public_key, remote_relay)
                 .await?;
+
+            for event in &remote_events {
+                max_ts = max_ts.max(event.created_at.as_secs());
+            }
 
             let remote_ids: std::collections::HashSet<String> =
                 remote_events.iter().map(|e| e.id.to_hex()).collect();
@@ -248,7 +292,7 @@ impl SyncManager {
             state.local_last_synced = Some(Timestamp::now().as_secs());
         }
 
-        Ok(())
+        Ok(max_ts)
     }
 
     async fn sync_missing_to_local(
@@ -258,20 +302,29 @@ impl SyncManager {
         nsec: &str,
         public_key: PublicKey,
         local_available: bool,
-    ) -> Result<(), String> {
+    ) -> Result<u64, String> {
         if !local_available {
-            return Ok(());
+            return Ok(0);
         }
 
         let keys = Keys::parse(nsec).map_err(|e| e.to_string())?;
+        let mut max_ts = 0;
 
         let (local_events, _) = self
             .fetch_events_with_last_synced(local_relay, &public_key, local_relay)
             .await?;
 
+        for event in &local_events {
+            max_ts = max_ts.max(event.created_at.as_secs());
+        }
+
         let (remote_events, _) = self
             .fetch_events_with_last_synced(remote_relay, &public_key, remote_relay)
             .await?;
+
+        for event in &remote_events {
+            max_ts = max_ts.max(event.created_at.as_secs());
+        }
 
         let local_ids: std::collections::HashSet<String> =
             local_events.iter().map(|e| e.id.to_hex()).collect();
@@ -301,14 +354,14 @@ impl SyncManager {
             }
         }
 
-        Ok(())
+        Ok(max_ts)
     }
 
     async fn fetch_events_with_last_synced(
         &self,
         relay_url: &str,
         public_key: &PublicKey,
-        relay_id: &str,
+        _relay_id: &str,
     ) -> Result<(Vec<Event>, Option<u64>), String> {
         let keys = Keys::generate();
         let client = self
@@ -317,20 +370,18 @@ impl SyncManager {
 
         let settings = self.settings.read().await.clone();
 
-        let since_timestamp = {
-            let states = self.relay_states.read().await;
-            states
-                .get(relay_id)
-                .and_then(|s| s.local_last_synced.or(s.remote_last_synced))
-        };
-
-        let owned_filter = Filter::new()
+        let mut owned_filter = Filter::new()
             .authors(vec![*public_key])
             .kinds(SYNC_KINDS.iter().map(|&k| Kind::from(k)));
 
-        let invite_filter = Filter::new()
+        let mut invite_filter = Filter::new()
             .kinds([Kind::from(31922), Kind::from(31923)])
             .pubkey(*public_key);
+
+        if let Some(since) = settings.last_sync_timestamp {
+            owned_filter = owned_filter.since(Timestamp::from(since));
+            invite_filter = invite_filter.since(Timestamp::from(since));
+        }
 
         let mut events: Vec<Event> = client
             .fetch_events(owned_filter, Duration::from_secs(10))
@@ -400,7 +451,7 @@ impl SyncManager {
             }
         }
 
-        Ok((events, since_timestamp))
+        Ok((events, settings.last_sync_timestamp))
     }
 
     async fn fetch_from_remote_to_cache(
@@ -408,21 +459,29 @@ impl SyncManager {
         relay_url: &str,
         _nsec: &str,
         public_key: PublicKey,
-    ) -> Result<(), String> {
+    ) -> Result<u64, String> {
         let keys = Keys::generate();
         let client = self
             .get_client_with_keys(&keys, &[relay_url.to_string()])
             .await?;
 
         let settings = self.settings.read().await.clone();
+        let mut max_ts = 0;
 
-        let owned_filter = Filter::new()
+        let mut owned_filter = Filter::new()
             .authors(vec![public_key])
             .kinds(SYNC_KINDS.iter().map(|&k| Kind::from(k)));
 
-        let invite_filter = Filter::new()
+        let mut invite_filter = Filter::new()
             .kinds([Kind::from(31922), Kind::from(31923)])
             .pubkey(public_key);
+
+        if let Some(since) = settings.last_sync_timestamp {
+            owned_filter = owned_filter.since(Timestamp::from(since));
+            invite_filter = invite_filter.since(Timestamp::from(since));
+        }
+
+        println!("{:?}", settings.last_sync_timestamp);
 
         let mut events: Vec<Event> = client
             .fetch_events(owned_filter, Duration::from_secs(10))
@@ -436,6 +495,10 @@ impl SyncManager {
             .await
         {
             events.extend(invites);
+        }
+
+        for event in &events {
+            max_ts = max_ts.max(event.created_at.as_secs());
         }
 
         if settings.only_contacts {
@@ -497,7 +560,7 @@ impl SyncManager {
             state.remote_last_synced = Some(Timestamp::now().as_secs());
         }
 
-        Ok(())
+        Ok(max_ts)
     }
 
     async fn get_client_with_keys(&self, keys: &Keys, relays: &[String]) -> Result<Client, String> {
