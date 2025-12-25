@@ -195,7 +195,69 @@ export function useEvents(
       if (!nsec) throw new Error('No nsec');
       return nostrApi.publishBatchEvents(nsec, getAllRelays(), events);
     },
-    onSuccess: () => {
+    onMutate: async (newEvents) => {
+      await queryClient.cancelQueries({ queryKey: ['events'] });
+      const previousEvents = queryClient.getQueriesData({
+        queryKey: ['events'],
+      });
+
+      queryClient.setQueriesData(
+        { queryKey: ['events'] },
+        (old: ParsedEvent[] | undefined) => {
+          if (!old) return undefined;
+
+          let updatedList = [...old];
+
+          newEvents.forEach((req) => {
+            // If editing, remove old event first
+            if (req.old_event_id) {
+              updatedList = updatedList.filter(
+                (e) => e.id !== req.old_event_id
+              );
+            } else if (req.identifier) {
+              // Try to remove by identifier if checking purely for update by d-tag (optional safety)
+              // But usually old_event_id is passed for edits.
+              // If not passed, we might duplicate if we don't check identifier.
+              // Let's filter by identifier if it exists to be safe for updates/overwrites
+              updatedList = updatedList.filter(
+                (e) => e.identifier !== req.identifier || e.pubkey !== pubkey
+              );
+            }
+
+            const tempEvent: ParsedEvent = {
+              id: req.old_event_id || `temp-${Date.now()}-${Math.random()}`, // Use old ID or temp
+              title: req.title,
+              description: req.description || '',
+              start: req.start,
+              end: req.end,
+              location: req.location,
+              isAllDay: req.is_all_day,
+              identifier: req.identifier,
+              reminderMinutes: req.reminder_minutes,
+              createdAt: Math.floor(Date.now() / 1000),
+              kind: req.is_all_day ? 31922 : 31923,
+              calendarIds: req.calendar_id ? [req.calendar_id] : [],
+              color: req.color,
+              pubkey: pubkey!,
+              invitees: req.p_tags || [],
+            };
+            updatedList.push(tempEvent);
+          });
+
+          return updatedList;
+        }
+      );
+
+      return { previousEvents };
+    },
+    onError: (_err, _newEvents, context) => {
+      if (context?.previousEvents) {
+        context.previousEvents.forEach(([key, data]) => {
+          queryClient.setQueryData(key, data);
+        });
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
     },
   });
@@ -205,7 +267,30 @@ export function useEvents(
       if (!nsec) throw new Error('No nsec');
       return nostrApi.deleteEvent(nsec, getAllRelays(), id);
     },
-    onSuccess: () => {
+    onMutate: async (deletedEventId) => {
+      await queryClient.cancelQueries({ queryKey: ['events'] });
+      const previousEvents = queryClient.getQueriesData({
+        queryKey: ['events'],
+      });
+
+      queryClient.setQueriesData(
+        { queryKey: ['events'] },
+        (old: ParsedEvent[] | undefined) => {
+          if (!old) return undefined;
+          return old.filter((event) => event.id !== deletedEventId);
+        }
+      );
+
+      return { previousEvents };
+    },
+    onError: (_err, _id, context) => {
+      if (context?.previousEvents) {
+        context.previousEvents.forEach(([key, data]) => {
+          queryClient.setQueryData(key, data);
+        });
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
     },
   });
