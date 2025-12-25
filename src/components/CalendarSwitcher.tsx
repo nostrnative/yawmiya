@@ -148,7 +148,7 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
                 )}
                 <button
                   onClick={(e) => handleDelete(cal.identifier, e)}
-                  className='opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500'
+                  className='text-red-500 transition-opacity'
                 >
                   <Trash2 className='h-3.5 w-3.5' />
                 </button>

@@ -559,7 +559,7 @@ export default function Settings() {
                         e.stopPropagation();
                         handleDeleteCalendar(cal.identifier);
                       }}
-                      className='text-zinc-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500'
+                      className='text-red-500 transition-opacity'
                     >
                       <Trash2 size={16} />
                     </button>
