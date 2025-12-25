@@ -48,7 +48,7 @@ export default function YearView({
   }, [displayMode, isLoading, currentDate]);
 
   const viewToggle = (
-    <div className='hidden items-center gap-1 rounded-lg bg-zinc-100 p-1 shadow-sm md:flex dark:bg-zinc-900'>
+    <div className='flex items-center gap-1 rounded-lg bg-zinc-100 p-1 shadow-sm dark:bg-zinc-900'>
       <button
         onClick={() => setDisplayMode('grid')}
         className={cn(
