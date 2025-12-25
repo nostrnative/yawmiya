@@ -2,6 +2,10 @@ import { format } from 'date-fns';
 import { MapPin, Calendar as CalendarIcon, Bell } from 'lucide-react';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { Label } from '@/components/ui/label';
+import { useState, useEffect } from 'react';
+import { useAppStore } from '@/lib/store';
+import { nostrApi, UserProfile } from '@/lib/api';
+import InviteeList from './InviteeList';
 import {
   Dialog,
   DialogContent,
@@ -16,7 +20,7 @@ interface ViewEventModalProps {
   onClose: () => void;
   event: ParsedEvent;
   calendars: { identifier: string; name: string }[];
-  isCreator: boolean;
+  isCreator?: boolean;
 }
 
 export default function ViewEventModal({
@@ -26,6 +30,11 @@ export default function ViewEventModal({
   calendars,
   isCreator = false,
 }: ViewEventModalProps) {
+  const { getAllRelays } = useAppStore();
+  const [inviteeProfiles, setInviteeProfiles] = useState<
+    Record<string, UserProfile>
+  >({});
+
   const eventCoordinate =
     event.kind === 31922 || event.kind === 31923
       ? `${event.kind}:${event.pubkey}:${event.identifier}`
@@ -35,6 +44,20 @@ export default function ViewEventModal({
     eventCoordinate,
     event.pubkey
   );
+
+  // Fetch profiles for invitees
+  useEffect(() => {
+    if (isOpen && event.invitees && event.invitees.length > 0) {
+      const fetchInvitees = async () => {
+        const relays = getAllRelays();
+        const fetched = await nostrApi.fetchProfiles(event.invitees, relays);
+        const map: Record<string, UserProfile> = {};
+        fetched.forEach((p) => (map[p.pubkey] = p));
+        setInviteeProfiles((prev) => ({ ...prev, ...map }));
+      };
+      fetchInvitees();
+    }
+  }, [isOpen, event, getAllRelays]);
 
   const calendarName =
     calendars.find((cal) => cal.identifier === event.calendarIds[0])?.name ||
@@ -154,6 +177,14 @@ export default function ViewEventModal({
                   {rsvps.filter((r) => r.status === 'tentative').length}
                 </div>
               </div>
+              {isCreator && (
+                <InviteeList
+                  invitees={event.invitees}
+                  rsvps={rsvps}
+                  inviteeProfiles={inviteeProfiles}
+                  className='mt-2'
+                />
+              )}
             </div>
           )}
 
