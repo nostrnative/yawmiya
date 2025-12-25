@@ -263,12 +263,10 @@ export default function DayView({
                 className='relative border-b border-transparent pr-2 text-right'
                 style={{ height: `${60 * PIXELS_PER_MINUTE}px` }}
               >
-                <span className='absolute -top-2 right-2 hidden sm:block'>
+                <span className='absolute top-0 right-2 hidden sm:block'>
                   {format(setHours(new Date(), hour), 'HH:mm')}
                 </span>
-                <span className='absolute -top-2 right-2 sm:hidden'>
-                  {hour}
-                </span>
+                <span className='absolute top-0 right-2 sm:hidden'>{hour}</span>
               </div>
             ))}
           </div>
