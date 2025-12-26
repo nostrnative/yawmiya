@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { MapPin, Calendar as CalendarIcon, Bell, Repeat } from 'lucide-react';
+import { MapPin, Bell, Repeat } from 'lucide-react';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { Label } from '@/components/ui/label';
 import { useState, useEffect } from 'react';
@@ -19,7 +19,6 @@ interface ViewEventModalProps {
   isOpen: boolean;
   onClose: () => void;
   event: ParsedEvent;
-  calendars: { identifier: string; name: string }[];
   isCreator?: boolean;
 }
 
@@ -27,7 +26,6 @@ export default function ViewEventModal({
   isOpen,
   onClose,
   event,
-  calendars,
   isCreator = false,
 }: ViewEventModalProps) {
   const { getAllRelays } = useAppStore();
@@ -58,10 +56,6 @@ export default function ViewEventModal({
       fetchInvitees();
     }
   }, [isOpen, event, getAllRelays]);
-
-  const calendarName =
-    calendars.find((cal) => cal.identifier === event.calendarIds[0])?.name ||
-    'Personal';
 
   const startDate = new Date(event.start * 1000);
   const endDate = event.end ? new Date(event.end * 1000) : null;
@@ -142,16 +136,6 @@ export default function ViewEventModal({
           </div>
 
           <div className='grid grid-cols-2 gap-4'>
-            <div className='grid gap-2'>
-              <Label className='flex items-center gap-2'>
-                <CalendarIcon className='h-4 w-4 text-zinc-500' />
-                Calendar
-              </Label>
-              <div className='rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100'>
-                {calendarName}
-              </div>
-            </div>
-
             <div className='grid gap-2'>
               <Label className='flex items-center gap-2'>
                 <Bell className='h-4 w-4 text-zinc-500' />

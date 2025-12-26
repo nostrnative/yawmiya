@@ -121,6 +121,8 @@ export default function EditEventModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteFuture, setDeleteFuture] = useState(false);
+  const [showUpdateConfirm, setShowUpdateConfirm] = useState(false);
+  const [updateFuture, setUpdateFuture] = useState(false);
   const isEdit = !initialEvent;
 
   // RSVP Logic
@@ -164,12 +166,20 @@ export default function EditEventModal({
         setColor(initialEvent.color || '#3b82f6');
         setReminderMinutes(initialEvent.reminderMinutes?.toString() || '0');
         setSelectedInvitees(initialEvent.invitees);
-        setRepeatFreq(initialEvent.freq || 'none');
-        setRepeatUntil(
-          initialEvent.until
-            ? format(initialEvent.until * 1000, 'yyyy-MM-dd')
-            : ''
-        );
+        // Detect frequency and until date from series if missing on current occurrence
+        const freq =
+          initialEvent.freq ||
+          events.find((e) => e.parent === initialEvent.parent && e.freq)
+            ?.freq ||
+          'none';
+        setRepeatFreq(freq);
+
+        const until =
+          initialEvent.until ||
+          events.find((e) => e.parent === initialEvent.parent && e.until)
+            ?.until;
+        setRepeatUntil(until ? format(until * 1000, 'yyyy-MM-dd') : '');
+
         setIsPrivate(initialEvent.isPrivate || false);
 
         const start = new Date(initialEvent.start * 1000);
@@ -299,6 +309,18 @@ export default function EditEventModal({
 
   const handleSubmit = async () => {
     if (!title || !startDateStr) return;
+
+    if (initialEvent && initialEvent.parent) {
+      setUpdateFuture(false);
+      setShowUpdateConfirm(true);
+      return;
+    }
+
+    await executeSubmit(false);
+  };
+
+  const executeSubmit = async (shouldUpdateSeries: boolean) => {
+    if (!title || !startDateStr) return;
     setIsSubmitting(true);
 
     const isAllDay = eventType === 'date';
@@ -338,7 +360,10 @@ export default function EditEventModal({
 
     // Repeat Logic
     let endDateLimit = currentStart;
-    if (repeatFreq !== 'none') {
+    const effectiveRepeatFreq =
+      initialEvent?.parent && !shouldUpdateSeries ? 'none' : repeatFreq;
+
+    if (effectiveRepeatFreq !== 'none') {
       if (repeatUntil) {
         endDateLimit = new Date(`${repeatUntil}T23:59:59`);
       } else {
@@ -372,25 +397,6 @@ export default function EditEventModal({
     if (initialEvent) {
       idsToDelete.push(initialEvent.id);
 
-      // If it's a series and user wants to update all or repeat settings changed
-      let shouldUpdateSeries = false;
-      if (initialEvent.parent) {
-        if (repeatChanged) {
-          if (
-            confirm(
-              'Changing repetition will update all future occurrences. Proceed?'
-            )
-          ) {
-            shouldUpdateSeries = true;
-          } else {
-            setIsSubmitting(false);
-            return;
-          }
-        } else if (confirm('Apply changes to all future occurrences?')) {
-          shouldUpdateSeries = true;
-        }
-      }
-
       if (shouldUpdateSeries) {
         const futureEvents = events.filter(
           (e) =>
@@ -419,26 +425,28 @@ export default function EditEventModal({
         is_private: isPrivate,
       };
 
-      if (repeatFreq !== 'none') {
+      if (effectiveRepeatFreq !== 'none') {
         eventData.parent = parentId;
-        eventData.freq = repeatFreq;
+        eventData.freq = effectiveRepeatFreq;
         if (repeatUntil) {
           eventData.until = Math.floor(new Date(repeatUntil).getTime() / 1000);
         }
+      } else if (initialEvent?.parent) {
+        eventData.parent = initialEvent.parent;
       }
 
       (eventData as any).reminder_minutes = parseInt(reminderMinutes);
       eventsToPublish.push(eventData);
 
-      if (repeatFreq === 'none') break;
+      if (effectiveRepeatFreq === 'none') break;
 
-      if (repeatFreq === 'daily') {
+      if (effectiveRepeatFreq === 'daily') {
         currentStart = addDays(currentStart, 1);
-      } else if (repeatFreq === 'weekly') {
+      } else if (effectiveRepeatFreq === 'weekly') {
         currentStart = addWeeks(currentStart, 1);
-      } else if (repeatFreq === 'monthly') {
+      } else if (effectiveRepeatFreq === 'monthly') {
         currentStart = addMonths(currentStart, 1);
-      } else if (repeatFreq === 'yearly') {
+      } else if (effectiveRepeatFreq === 'yearly') {
         currentStart = addYears(currentStart, 1);
       }
 
@@ -627,6 +635,7 @@ export default function EditEventModal({
                   value={startDateStr}
                   onChange={(e) => setStartDateStr(e.target.value)}
                   className='dark:bg-zinc-900 dark:text-zinc-100'
+                  disabled={!!initialEvent?.parent}
                 />
                 {eventType === 'time' && (
                   <Input
@@ -644,6 +653,7 @@ export default function EditEventModal({
                   value={endDateStr}
                   onChange={(e) => setEndDateStr(e.target.value)}
                   className='dark:bg-zinc-900 dark:text-zinc-100'
+                  disabled={!!initialEvent?.parent}
                 />
                 {eventType === 'time' && (
                   <Input
@@ -740,11 +750,14 @@ export default function EditEventModal({
                     key={c}
                     type='button'
                     onClick={() => setColor(c)}
+                    disabled={!!initialEvent?.parent}
                     className={cn(
                       'h-6 w-6 rounded-full border border-zinc-200 transition-all dark:border-zinc-700',
                       color === c
                         ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
-                        : 'hover:scale-110'
+                        : !!initialEvent?.parent
+                          ? 'cursor-not-allowed opacity-50'
+                          : 'hover:scale-110'
                     )}
                     style={{ backgroundColor: c }}
                     title={c}
@@ -759,7 +772,8 @@ export default function EditEventModal({
                       'h-6 w-6 overflow-hidden rounded-full border border-zinc-200 transition-all dark:border-zinc-700',
                       !PRESET_COLORS.includes(color)
                         ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
-                        : ''
+                        : '',
+                      !!initialEvent?.parent && 'cursor-not-allowed opacity-50'
                     )}
                     style={{
                       background: PRESET_COLORS.includes(color)
@@ -772,7 +786,8 @@ export default function EditEventModal({
                       type='color'
                       value={color}
                       onChange={(e) => setColor(e.target.value)}
-                      className='absolute -top-1 -left-1 h-8 w-8 cursor-pointer opacity-0'
+                      disabled={!!initialEvent?.parent}
+                      className='absolute -top-1 -left-1 h-8 w-8 cursor-pointer opacity-0 disabled:cursor-not-allowed'
                     />
                   </div>
                 </div>
@@ -959,6 +974,55 @@ export default function EditEventModal({
               disabled={isSubmitting}
             >
               {isSubmitting ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={showUpdateConfirm}
+        onOpenChange={(open) => !open && setShowUpdateConfirm(false)}
+      >
+        <DialogContent className='sm:max-w-[425px]'>
+          <DialogHeader>
+            <DialogTitle>Update Event</DialogTitle>
+          </DialogHeader>
+          <div className='py-4'>
+            <p className='text-sm text-zinc-500'>
+              Are you sure you want to save these changes?
+            </p>
+
+            <div className='mt-6 flex items-center justify-between rounded-lg border border-zinc-200 p-4 dark:border-zinc-800'>
+              <div className='flex flex-col gap-1'>
+                <Label className='text-sm font-medium'>
+                  Update future occurrences
+                </Label>
+                <p className='text-xs text-zinc-500'>
+                  Apply changes to all following events in this series
+                </p>
+              </div>
+              <Switch
+                checked={updateFuture}
+                onCheckedChange={setUpdateFuture}
+              />
+            </div>
+          </div>
+          <DialogFooter className='gap-2 sm:gap-0'>
+            <Button
+              variant='outline'
+              onClick={() => setShowUpdateConfirm(false)}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setShowUpdateConfirm(false);
+                executeSubmit(updateFuture);
+              }}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Saving...' : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>

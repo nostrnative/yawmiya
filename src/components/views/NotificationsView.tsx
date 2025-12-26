@@ -171,7 +171,6 @@ export default function NotificationsView() {
           isOpen={!!selectedNotification}
           onClose={() => setSelectedNotification(null)}
           event={selectedNotification.event}
-          calendars={calendars}
           isCreator={true}
         />
       )}
