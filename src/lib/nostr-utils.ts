@@ -17,6 +17,9 @@ export interface ParsedEvent {
   pubkey: string;
   invitees: string[];
   isPrivate: boolean;
+  parent?: string;
+  freq?: string;
+  until?: number;
 }
 
 export interface ParsedCalendar {
@@ -45,6 +48,9 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   let color: string | undefined;
   const calendarIds: string[] = [];
   const invitees: string[] = [];
+  let parent: string | undefined;
+  let freq: string | undefined;
+  let until: number | undefined;
 
   for (const tag of event.tags) {
     const [tagName, value] = tag;
@@ -55,6 +61,9 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     if (tagName === 'location') location = value;
     if (tagName === 'd') identifier = value;
     if (tagName === 'reminder') reminderMinutes = parseInt(value);
+    if (tagName === 'parent') parent = value;
+    if (tagName === 'freq') freq = value;
+    if (tagName === 'until') until = parseInt(value);
     if (tagName === 'p') invitees.push(value);
     if (tagName === 'a' && value.startsWith('31924:')) {
       const parts = value.split(':');
@@ -83,6 +92,9 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     pubkey: event.pubkey,
     invitees,
     isPrivate: event.is_private,
+    parent,
+    freq,
+    until,
   };
 }
 

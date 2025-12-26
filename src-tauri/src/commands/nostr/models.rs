@@ -15,6 +15,9 @@ pub struct CalendarEventRequest {
     pub color: Option<String>,
     pub p_tags: Option<Vec<String>>,
     pub is_private: Option<bool>,
+    pub parent: Option<String>,
+    pub freq: Option<String>,
+    pub until: Option<i64>,
 }
 
 #[derive(Deserialize, Debug)]

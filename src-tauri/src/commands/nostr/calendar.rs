@@ -278,6 +278,48 @@ pub async fn publish_batch_calendar_events(
             }
         }
 
+        if let Some(parent) = &event_data.parent {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("parent")),
+                vec![parent.clone()],
+            ));
+        }
+
+        if let Some(freq) = &event_data.freq {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("freq")),
+                vec![freq.clone()],
+            ));
+        }
+
+        if let Some(until) = &event_data.until {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("until")),
+                vec![until.to_string()],
+            ));
+        }
+
+        if let Some(parent) = event_data.parent {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("parent")),
+                vec![parent],
+            ));
+        }
+
+        if let Some(freq) = event_data.freq {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("freq")),
+                vec![freq],
+            ));
+        }
+
+        if let Some(until) = event_data.until {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("until")),
+                vec![until.to_string()],
+            ));
+        }
+
         let mut event_builder = EventBuilder::new(kind, content).tags(tags);
 
         if let Some(cal_id) = &event_data.calendar_id {
@@ -415,14 +457,23 @@ pub async fn publish_calendar_event(
 pub async fn delete_calendar_event(
     nsec: String,
     relays: Vec<String>,
-    event_id: String,
+    event_ids: Vec<String>,
 ) -> Result<String, String> {
     let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
     let client = get_client(&keys, &relays).await?;
 
-    let event_id_obj = EventId::from_hex(&event_id).map_err(|e| e.to_string())?;
+    let mut event_id_objs = Vec::new();
+    for id in event_ids {
+        if let Ok(oid) = EventId::from_hex(&id) {
+            event_id_objs.push(oid);
+        }
+    }
 
-    let request = EventDeletionRequest::new().ids([event_id_obj]);
+    if event_id_objs.is_empty() {
+        return Ok("".to_string());
+    }
+
+    let request = EventDeletionRequest::new().ids(event_id_objs);
     let event_builder = EventBuilder::delete(request);
 
     let deletion_id = client

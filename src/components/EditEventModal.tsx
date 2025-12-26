@@ -73,7 +73,8 @@ interface EditEventModalProps {
   calendars: { identifier: string; name: string }[];
   defaultCalendarId: string | null;
   onEventPublished: (events: any[]) => Promise<void>;
-  onEventDeleted: (id: string) => Promise<void>;
+  onEventDeleted: (id: string | string[]) => Promise<void>;
+  events: ParsedEvent[];
 }
 
 export default function EditEventModal({
@@ -86,6 +87,7 @@ export default function EditEventModal({
   defaultCalendarId,
   onEventPublished,
   onEventDeleted,
+  events,
 }: EditEventModalProps) {
   // Form State
   const [title, setTitle] = useState('');
@@ -117,6 +119,8 @@ export default function EditEventModal({
     Record<string, UserProfile>
   >({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteFuture, setDeleteFuture] = useState(false);
   const isEdit = !initialEvent;
 
   // RSVP Logic
@@ -160,8 +164,12 @@ export default function EditEventModal({
         setColor(initialEvent.color || '#3b82f6');
         setReminderMinutes(initialEvent.reminderMinutes?.toString() || '0');
         setSelectedInvitees(initialEvent.invitees);
-        setRepeatFreq('none');
-        setRepeatUntil('');
+        setRepeatFreq(initialEvent.freq || 'none');
+        setRepeatUntil(
+          initialEvent.until
+            ? format(initialEvent.until * 1000, 'yyyy-MM-dd')
+            : ''
+        );
         setIsPrivate(initialEvent.isPrivate || false);
 
         const start = new Date(initialEvent.start * 1000);
@@ -343,9 +351,54 @@ export default function EditEventModal({
       endDateLimit = maxLimit;
     }
 
-    const eventsToPublish: any[] = [];
+    const repeatChanged =
+      initialEvent?.freq !== repeatFreq ||
+      (initialEvent?.until
+        ? format(initialEvent.until * 1000, 'yyyy-MM-dd')
+        : '') !== repeatUntil;
+
     let iterations = 0;
     const MAX_ITERATIONS = 366 * 5;
+    let parentId = initialEvent?.parent || crypto.randomUUID();
+
+    // If repeat settings changed, we must start a new series/id
+    if (repeatChanged) {
+      parentId = crypto.randomUUID();
+    }
+
+    const eventsToPublish: any[] = [];
+    const idsToDelete: string[] = [];
+
+    if (initialEvent) {
+      idsToDelete.push(initialEvent.id);
+
+      // If it's a series and user wants to update all or repeat settings changed
+      let shouldUpdateSeries = false;
+      if (initialEvent.parent) {
+        if (repeatChanged) {
+          if (
+            confirm(
+              'Changing repetition will update all future occurrences. Proceed?'
+            )
+          ) {
+            shouldUpdateSeries = true;
+          } else {
+            setIsSubmitting(false);
+            return;
+          }
+        } else if (confirm('Apply changes to all future occurrences?')) {
+          shouldUpdateSeries = true;
+        }
+      }
+
+      if (shouldUpdateSeries) {
+        const futureEvents = events.filter(
+          (e) =>
+            e.parent === initialEvent.parent && e.start > initialEvent.start
+        );
+        idsToDelete.push(...futureEvents.map((e) => e.id));
+      }
+    }
 
     while (iterations < MAX_ITERATIONS) {
       const eventData: any = {
@@ -360,12 +413,19 @@ export default function EditEventModal({
           initialEvent && iterations === 0
             ? initialEvent.identifier
             : crypto.randomUUID(),
-        old_event_id:
-          initialEvent && iterations === 0 ? initialEvent.id : undefined,
+        old_event_id: undefined,
         calendar_id: calendarId,
         p_tags: isPrivate ? [] : selectedInvitees,
         is_private: isPrivate,
       };
+
+      if (repeatFreq !== 'none') {
+        eventData.parent = parentId;
+        eventData.freq = repeatFreq;
+        if (repeatUntil) {
+          eventData.until = Math.floor(new Date(repeatUntil).getTime() / 1000);
+        }
+      }
 
       (eventData as any).reminder_minutes = parseInt(reminderMinutes);
       eventsToPublish.push(eventData);
@@ -390,22 +450,41 @@ export default function EditEventModal({
       iterations++;
     }
 
+    if (idsToDelete.length > 0) {
+      await onEventDeleted(idsToDelete);
+    }
+
     await onEventPublished(eventsToPublish);
     setIsSubmitting(false);
     onClose();
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!initialEvent) return;
-    if (confirm('Delete this event?')) {
-      setIsSubmitting(true);
-      try {
-        await onEventDeleted(initialEvent.id);
-        onClose();
-      } catch (error) {
-        console.error('Failed to delete event:', error);
-        setIsSubmitting(false);
-      }
+    setShowDeleteConfirm(true);
+    setDeleteFuture(false);
+  };
+
+  const confirmDelete = async () => {
+    if (!initialEvent) return;
+    setIsSubmitting(true);
+    let idsToDelete: string[] = [initialEvent.id];
+
+    if (deleteFuture && initialEvent.parent) {
+      const futureEvents = events.filter(
+        (e) => e.parent === initialEvent.parent && e.start >= initialEvent.start
+      );
+      idsToDelete = futureEvents.map((e) => e.id);
+    }
+
+    try {
+      await onEventDeleted(idsToDelete);
+      setShowDeleteConfirm(false);
+      onClose();
+    } catch (error) {
+      console.error('Failed to delete event:', error);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -834,6 +913,56 @@ export default function EditEventModal({
           onClose={() => setShowReminderModal(false)}
         />
       )}
+
+      <Dialog
+        open={showDeleteConfirm}
+        onOpenChange={(open) => !open && setShowDeleteConfirm(false)}
+      >
+        <DialogContent className='sm:max-w-[425px]'>
+          <DialogHeader>
+            <DialogTitle>Delete Event</DialogTitle>
+          </DialogHeader>
+          <div className='py-4'>
+            <p className='text-sm text-zinc-500'>
+              Are you sure you want to delete this event? This action cannot be
+              undone.
+            </p>
+
+            {initialEvent?.parent && (
+              <div className='mt-6 flex items-center justify-between rounded-lg border border-zinc-200 p-4 dark:border-zinc-800'>
+                <div className='flex flex-col gap-1'>
+                  <Label className='text-sm font-medium'>
+                    Delete future occurrences
+                  </Label>
+                  <p className='text-xs text-zinc-500'>
+                    Delete all following events in this series
+                  </p>
+                </div>
+                <Switch
+                  checked={deleteFuture}
+                  onCheckedChange={setDeleteFuture}
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter className='gap-2 sm:gap-0'>
+            <Button
+              variant='outline'
+              onClick={() => setShowDeleteConfirm(false)}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant='destructive'
+              onClick={confirmDelete}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

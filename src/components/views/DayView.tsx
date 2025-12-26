@@ -15,6 +15,7 @@ import {
   Users,
   ZoomIn,
   ZoomOut,
+  Repeat,
 } from 'lucide-react';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -474,6 +475,9 @@ export default function DayView({
                             <span className='truncate'>{event.title}</span>
                             {event.isPrivate && (
                               <Lock className='h-3 w-3 flex-shrink-0' />
+                            )}
+                            {event.parent && (
+                              <Repeat className='h-3 w-3 flex-shrink-0' />
                             )}
                             {event.invitees.length > 0 && (
                               <>

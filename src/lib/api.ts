@@ -14,6 +14,9 @@ export interface CalendarEventRequest {
   color?: string;
   p_tags?: string[];
   is_private?: boolean;
+  parent?: string;
+  freq?: string;
+  until?: number;
 }
 
 export interface CalendarRequest {
@@ -102,9 +105,10 @@ export const nostrApi = {
   deleteEvent: async (
     nsec: string,
     relays: string[],
-    eventId: string
+    eventId: string | string[]
   ): Promise<string> => {
-    return await invoke('delete_calendar_event', { nsec, relays, eventId });
+    const eventIds = Array.isArray(eventId) ? eventId : [eventId];
+    return await invoke('delete_calendar_event', { nsec, relays, eventIds });
   },
 
   fetchContactList: async (

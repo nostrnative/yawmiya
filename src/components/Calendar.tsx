@@ -106,7 +106,7 @@ export default function Calendar() {
     }
   };
 
-  const handleEventDeleted = async (id: string) => {
+  const handleEventDeleted = async (id: string | string[]) => {
     try {
       await deleteEvent(id);
       setShowCreateModal(false);
@@ -533,6 +533,7 @@ export default function Calendar() {
           defaultCalendarId={selectedCalendarId}
           onEventPublished={handleEventPublished}
           onEventDeleted={handleEventDeleted}
+          events={events}
         />
 
         {viewingEvent && (

@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { MapPin, Calendar as CalendarIcon, Bell } from 'lucide-react';
+import { MapPin, Calendar as CalendarIcon, Bell, Repeat } from 'lucide-react';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { Label } from '@/components/ui/label';
 import { useState, useEffect } from 'react';
@@ -83,8 +83,11 @@ export default function ViewEventModal({
         <div className='grid gap-4 py-4'>
           <div className='grid gap-2'>
             <Label>Title</Label>
-            <div className='rounded-md border border-zinc-200 bg-zinc-50 p-3 text-lg font-medium dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100'>
-              {event.title}
+            <div className='flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-3 text-lg font-medium dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100'>
+              <span className='flex-1'>{event.title}</span>
+              {event.parent && (
+                <Repeat className='h-5 w-5 text-indigo-600 opacity-70' />
+              )}
             </div>
           </div>
 

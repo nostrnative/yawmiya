@@ -265,7 +265,7 @@ export function useEvents(
   });
 
   const deleteEventMutation = useMutation({
-    mutationFn: (id: string) => {
+    mutationFn: (id: string | string[]) => {
       if (!nsec) throw new Error('No nsec');
       return nostrApi.deleteEvent(nsec, getAllRelays(), id);
     },
@@ -275,11 +275,15 @@ export function useEvents(
         queryKey: ['events'],
       });
 
+      const idsToDelete = Array.isArray(deletedEventId)
+        ? deletedEventId
+        : [deletedEventId];
+
       queryClient.setQueriesData(
         { queryKey: ['events'] },
         (old: ParsedEvent[] | undefined) => {
           if (!old) return undefined;
-          return old.filter((event) => event.id !== deletedEventId);
+          return old.filter((event) => !idsToDelete.includes(event.id));
         }
       );
 

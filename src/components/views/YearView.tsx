@@ -17,7 +17,7 @@ import {
   startOfDay,
   isSameDay,
 } from 'date-fns';
-import { ExternalLink, LayoutGrid, List, Loader2 } from 'lucide-react';
+import { ExternalLink, LayoutGrid, List, Loader2, Repeat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -314,6 +314,9 @@ function MonthListView({
                   </div>
                   <h4 className='truncate font-bold text-zinc-800 dark:text-zinc-200'>
                     {event.title}
+                    {event.parent && (
+                      <Repeat className='ml-1 inline-block h-3 w-3 opacity-60' />
+                    )}
                   </h4>
                   {event.location && (
                     <p className='mt-1 truncate text-xs text-zinc-500'>

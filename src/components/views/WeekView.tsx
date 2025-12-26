@@ -20,6 +20,7 @@ import {
   Users,
   ZoomIn,
   ZoomOut,
+  Repeat,
 } from 'lucide-react';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -574,6 +575,9 @@ export default function WeekView({
                               </span>
                               {event.isPrivate && (
                                 <Lock className='h-3 w-3 flex-shrink-0' />
+                              )}
+                              {event.parent && (
+                                <Repeat className='h-3 w-3 flex-shrink-0' />
                               )}
                               {width >= 25 && (
                                 <span className='truncate opacity-80'>
