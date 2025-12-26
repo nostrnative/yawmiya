@@ -159,65 +159,67 @@ export default function ContactSelector({
           </div>
         )}
 
-        {filteredContacts.map((contact) => {
-          const profile = profiles[contact.pubkey];
-          const name =
-            profile?.display_name ||
-            profile?.name ||
-            contact.alias ||
-            contact.pubkey.substring(0, 8) +
-              '...' +
-              contact.pubkey.substring(56);
+        {filteredContacts
+          .filter((c) => c.pubkey !== pubkey)
+          .map((contact) => {
+            const profile = profiles[contact.pubkey];
+            const name =
+              profile?.display_name ||
+              profile?.name ||
+              contact.alias ||
+              contact.pubkey.substring(0, 8) +
+                '...' +
+                contact.pubkey.substring(56);
 
-          const isSelected = selectedPubkeys.includes(contact.pubkey);
-          const showPubkey =
-            profile?.display_name || profile?.name || contact.alias;
+            const isSelected = selectedPubkeys.includes(contact.pubkey);
+            const showPubkey =
+              profile?.display_name || profile?.name || contact.alias;
 
-          return (
-            <button
-              key={contact.pubkey}
-              onClick={() => toggleSelection(contact.pubkey)}
-              type='button'
-              className={cn(
-                'mb-1 flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors',
-                isSelected
-                  ? 'border border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-900/30'
-                  : 'border border-transparent hover:bg-white dark:hover:bg-zinc-700/50'
-              )}
-            >
-              <div className='flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-600'>
-                {profile?.picture ? (
-                  <img
-                    src={profile.picture}
-                    alt={name}
-                    className='h-full w-full object-cover'
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = '';
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                ) : null}
-                {(!profile?.picture ||
-                  (profile?.picture &&
-                    profiles[contact.pubkey]?.picture === '')) && (
-                  <User className='h-4 w-4 text-zinc-500 dark:text-zinc-300' />
+            return (
+              <button
+                key={contact.pubkey}
+                onClick={() => toggleSelection(contact.pubkey)}
+                type='button'
+                className={cn(
+                  'mb-1 flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors',
+                  isSelected
+                    ? 'border border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-900/30'
+                    : 'border border-transparent hover:bg-white dark:hover:bg-zinc-700/50'
                 )}
-              </div>
-              <div className='min-w-0 flex-1'>
-                <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
-                  {name}
+              >
+                <div className='flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-600'>
+                  {profile?.picture ? (
+                    <img
+                      src={profile.picture}
+                      alt={name}
+                      className='h-full w-full object-cover'
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = '';
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                  ) : null}
+                  {(!profile?.picture ||
+                    (profile?.picture &&
+                      profiles[contact.pubkey]?.picture === '')) && (
+                    <User className='h-4 w-4 text-zinc-500 dark:text-zinc-300' />
+                  )}
                 </div>
-                {showPubkey && (
-                  <div className='truncate text-xs text-zinc-500'>
-                    {contact.pubkey.substring(0, 12)}...
-                    {contact.pubkey.substring(52)}
+                <div className='min-w-0 flex-1'>
+                  <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
+                    {name}
                   </div>
-                )}
-              </div>
-              {isSelected && <Check className='h-4 w-4 text-indigo-600' />}
-            </button>
-          );
-        })}
+                  {showPubkey && (
+                    <div className='truncate text-xs text-zinc-500'>
+                      {contact.pubkey.substring(0, 12)}...
+                      {contact.pubkey.substring(52)}
+                    </div>
+                  )}
+                </div>
+                {isSelected && <Check className='h-4 w-4 text-indigo-600' />}
+              </button>
+            );
+          })}
       </div>
     </div>
   );
