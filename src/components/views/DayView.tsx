@@ -206,7 +206,7 @@ export default function DayView({
     >
       {/* Header */}
       <div className='flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
-        <div className='flex w-16 flex-shrink-0 items-center justify-center border-r border-zinc-200 dark:border-zinc-800'>
+        <div className='flex w-8 flex-shrink-0 items-center justify-center border-r border-zinc-200 dark:border-zinc-800'>
           <button
             onClick={() => setIsCompact(!isCompact)}
             className='p-1 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -267,14 +267,14 @@ export default function DayView({
               </p>
             </div>
           )}
-          <div className='flex w-16 flex-shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/30 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30'>
+          <div className='flex w-8 flex-shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/30 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30'>
             {hours.map((hour) => (
               <div
                 key={hour}
                 className='relative flex-1 border-b border-transparent pr-2 text-right'
               >
                 <span className='absolute top-0 right-2 hidden sm:block'>
-                  {hour.toString().padStart(2, '0')}:00
+                  {hour.toString()}
                 </span>
                 <span className='absolute top-0 right-2 sm:hidden'>{hour}</span>
               </div>
