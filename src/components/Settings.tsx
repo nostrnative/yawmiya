@@ -45,6 +45,8 @@ export default function Settings() {
     setOnlyContacts,
     hideDeclinedEvents,
     setHideDeclinedEvents,
+    useDifferentTimestamp,
+    setUseDifferentTimestamp,
     lastSyncTimestamp,
     getAllRelays,
   } = useAppStore();
@@ -292,6 +294,30 @@ export default function Settings() {
               >
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hideDeclinedEvents ? 'translate-x-6' : 'translate-x-1'}`}
+                />
+              </button>
+            </div>
+
+            <div className='flex items-start justify-between'>
+              <div className='flex items-center gap-3'>
+                <RefreshCw className='mt-1 text-zinc-400' />
+                <div className='flex flex-col pr-4'>
+                  <span className='text-sm font-medium'>
+                    Efficient Event Filtering
+                  </span>
+                  <span className='text-xs text-zinc-500'>
+                    Store events using their start time as the publication date.
+                    This allows relays to filter events efficiently without
+                    downloading everything.
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setUseDifferentTimestamp(!useDifferentTimestamp)}
+                className={`relative mt-1 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${useDifferentTimestamp ? 'bg-indigo-600' : 'bg-zinc-300'}`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${useDifferentTimestamp ? 'translate-x-6' : 'translate-x-1'}`}
                 />
               </button>
             </div>

@@ -13,8 +13,6 @@ import {
   subMonths,
   startOfMonth,
   endOfMonth,
-  startOfWeek,
-  endOfWeek,
   startOfYear,
   endOfYear,
   addYears,
@@ -38,12 +36,15 @@ function getFetchParams(
     keyRange = anchor.getFullYear().toString();
     viewGroup = 'year';
   } else {
-    // For month, week, day views, we unified-fetch the full month (+ padding)
-    // This allows switching between these views without refetching if same month.
-    const anchor = startOfMonth(currentDate);
-    rangeStart = Math.floor(startOfWeek(anchor).getTime() / 1000);
-    rangeEnd = Math.floor(endOfWeek(endOfMonth(anchor)).getTime() / 1000);
-    keyRange = `${anchor.getFullYear()}-${anchor.getMonth()}`;
+    // Fetch 3 months: Previous, Current, Next
+    const currentMonth = startOfMonth(currentDate);
+    rangeStart = Math.floor(
+      startOfMonth(subMonths(currentMonth, 1)).getTime() / 1000
+    );
+    rangeEnd = Math.floor(
+      endOfMonth(addMonths(currentMonth, 1)).getTime() / 1000
+    );
+    keyRange = `${currentMonth.getFullYear()}-${currentMonth.getMonth()}`;
     viewGroup = 'detailed';
   }
 
@@ -61,6 +62,7 @@ export function useEvents(
     getAllRelays,
     onlyContacts,
     hideDeclinedEvents,
+    useDifferentTimestamp,
     statusFilters,
   } = useAppStore();
   const queryClient = useQueryClient();
@@ -71,6 +73,7 @@ export function useEvents(
 
       const { rangeStart, rangeEnd } = params;
 
+      console.log(params);
       let authors: string[] | undefined;
       if (onlyContacts) {
         const contacts = await queryClient.fetchQuery({
@@ -88,8 +91,8 @@ export function useEvents(
         pubkey,
         getAllRelays(),
         nsec || undefined,
-        rangeStart,
-        rangeEnd,
+        useDifferentTimestamp ? rangeStart : undefined,
+        useDifferentTimestamp ? rangeEnd : undefined,
         authors
       );
 
@@ -110,7 +113,7 @@ export function useEvents(
 
       return Object.values(uniqueEventsMap);
     },
-    [pubkey, onlyContacts, getAllRelays]
+    [pubkey, onlyContacts, getAllRelays, useDifferentTimestamp, nsec]
   );
 
   const fetchParams = useMemo(
@@ -125,6 +128,7 @@ export function useEvents(
       fetchParams.viewGroup,
       fetchParams.keyRange,
       onlyContacts,
+      useDifferentTimestamp,
     ],
     queryFn: () => fetchEvents(fetchParams),
     enabled: !!pubkey,
@@ -181,6 +185,7 @@ export function useEvents(
           params.viewGroup,
           params.keyRange,
           onlyContacts,
+          useDifferentTimestamp,
         ],
         queryFn: () => fetchEvents(params),
         staleTime: 60000,
@@ -194,7 +199,15 @@ export function useEvents(
   const publishEventMutation = useMutation({
     mutationFn: (events: CalendarEventRequest[]) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.publishBatchEvents(nsec, getAllRelays(), events);
+      const eventsWithTimestamp = events.map((e) => ({
+        ...e,
+        use_different_timestamp: useDifferentTimestamp,
+      }));
+      return nostrApi.publishBatchEvents(
+        nsec,
+        getAllRelays(),
+        eventsWithTimestamp
+      );
     },
     onMutate: async (newEvents) => {
       await queryClient.cancelQueries({ queryKey: ['events'] });

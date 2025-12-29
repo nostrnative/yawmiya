@@ -18,6 +18,7 @@ pub struct CalendarEventRequest {
     pub parent: Option<String>,
     pub freq: Option<String>,
     pub until: Option<i64>,
+    pub use_different_timestamp: Option<bool>,
 }
 
 #[derive(Deserialize, Debug)]

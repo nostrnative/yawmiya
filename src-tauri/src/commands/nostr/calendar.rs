@@ -30,19 +30,33 @@ pub async fn fetch_calendar_events(
     let ephemeral_keys = Keys::generate();
     let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
 
+    let mut filter = Filter::new() // owned events
+        .authors(vec![public_key])
+        .kinds([Kind::from(31922), Kind::from(31923)]);
+
+    println!("{:?} {:?}", range_start, range_end);
+    if let Some(start) = range_start {
+        filter = filter.since(Timestamp::from(start as u64));
+    }
+    if let Some(end) = range_end {
+        filter = filter.until(Timestamp::from(end as u64));
+    }
+
     let owned_events = client
-        .fetch_events(
-            Filter::new() // owned events
-                .authors(vec![public_key])
-                .kinds([Kind::from(31922), Kind::from(31923)]),
-            Duration::from_secs(10),
-        )
+        .fetch_events(filter, Duration::from_secs(10))
         .await
         .map_err(|e| e.to_string())?;
 
     let mut invited_filter = Filter::new()
         .kinds([Kind::from(31922), Kind::from(31923)])
         .pubkey(public_key);
+
+    if let Some(start) = range_start {
+        invited_filter = invited_filter.since(Timestamp::from(start as u64));
+    }
+    if let Some(end) = range_end {
+        invited_filter = invited_filter.until(Timestamp::from(end as u64));
+    }
 
     if let Some(auths) = authors {
         let pks: Result<Vec<PublicKey>, String> = auths
@@ -322,6 +336,16 @@ pub async fn publish_batch_calendar_events(
 
         let mut event_builder = EventBuilder::new(kind, content).tags(tags);
 
+        if event_data.use_different_timestamp.unwrap_or(false) {
+            let real_created_at = Timestamp::now();
+            event_builder =
+                event_builder.custom_created_at(Timestamp::from(event_data.start as u64));
+            event_builder = event_builder.tag(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("created_at")),
+                vec![real_created_at.as_secs().to_string()],
+            ));
+        }
+
         if let Some(cal_id) = &event_data.calendar_id {
             if !cal_id.is_empty() {
                 let author = keys.public_key().to_hex();
@@ -433,6 +457,15 @@ pub async fn publish_calendar_event(
     }
 
     let mut event_builder = EventBuilder::new(kind, content).tags(tags);
+
+    if event_data.use_different_timestamp.unwrap_or(false) {
+        let real_created_at = Timestamp::now();
+        event_builder = event_builder.custom_created_at(Timestamp::from(event_data.start as u64));
+        event_builder = event_builder.tag(Tag::custom(
+            TagKind::Custom(Cow::Borrowed("created_at")),
+            vec![real_created_at.as_secs().to_string()],
+        ));
+    }
 
     if let Some(cal_id) = event_data.calendar_id {
         if !cal_id.is_empty() {

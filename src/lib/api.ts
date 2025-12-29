@@ -17,6 +17,7 @@ export interface CalendarEventRequest {
   parent?: string;
   freq?: string;
   until?: number;
+  use_different_timestamp?: boolean;
 }
 
 export interface CalendarRequest {
@@ -76,8 +77,8 @@ export const nostrApi = {
       pubkey,
       nsec,
       relays,
-      range_start: rangeStart,
-      range_end: rangeEnd,
+      rangeStart,
+      rangeEnd,
       authors,
     });
   },
