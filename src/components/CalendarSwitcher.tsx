@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCalendars } from '@/hooks/useCalendars';
 import { useAppStore } from '@/lib/store';
+import ContactSelector from './ContactSelector';
 import {
   Plus,
   Trash2,
@@ -17,15 +19,19 @@ interface CalendarSwitcherProps {
 
 export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
+  const queryClient = useQueryClient();
   const {
     selectedCalendarId,
     setSelectedCalendarId,
     statusFilters,
     setStatusFilters,
     hideDeclinedEvents,
+    selectedContactPubkeys,
+    setSelectedContactPubkeys,
   } = useAppStore();
   const [isExpanded, setIsExpanded] = useState(true);
   const [isStatusExpanded, setIsStatusExpanded] = useState(true);
+  const [isContactsExpanded, setIsContactsExpanded] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newCalName, setNewCalName] = useState('');
   const [newCalDesc, setNewCalDesc] = useState('');
@@ -61,6 +67,8 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
 
   const handleSelect = (id: string | null) => {
     setSelectedCalendarId(id);
+    setSelectedContactPubkeys([]);
+    queryClient.invalidateQueries({ queryKey: ['events'] });
     onSelect?.();
   };
 
@@ -155,6 +163,50 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Contacts View Section */}
+      <div className='mt-2 flex items-center justify-between px-2 py-1'>
+        <button
+          onClick={() => setIsContactsExpanded(!isContactsExpanded)}
+          className='flex items-center gap-1'
+        >
+          <ChevronDown
+            className={cn(
+              'h-3 w-3 transition-transform',
+              isContactsExpanded ? '' : '-rotate-90'
+            )}
+          />
+          <span className='text-xs font-semibold text-zinc-500 uppercase'>
+            View Contact
+          </span>
+        </button>
+      </div>
+
+      {isContactsExpanded && (
+        <div className='flex flex-col gap-2 px-1 pb-2'>
+          <ContactSelector
+            selectedPubkeys={selectedContactPubkeys}
+            onSelect={(pks) => {
+              setSelectedContactPubkeys(pks);
+              setSelectedCalendarId(null);
+              queryClient.invalidateQueries({ queryKey: ['events'] });
+            }}
+            multiple={true}
+          />
+          {selectedContactPubkeys.length > 0 && (
+            <button
+              onClick={() => {
+                setSelectedContactPubkeys([]);
+                queryClient.invalidateQueries({ queryKey: ['events'] });
+              }}
+              className='flex items-center justify-center gap-2 rounded-lg py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
+            >
+              <X className='h-3 w-3' />
+              Clear Contact Filter
+            </button>
+          )}
         </div>
       )}
 

@@ -123,7 +123,7 @@ export default function WeekView({
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const [isCompact, setIsCompact] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { pubkey } = useAppStore();
+  const { pubkey, selectedContactPubkeys } = useAppStore();
 
   const [selection, setSelection] = useState<{
     start: Date;
@@ -516,6 +516,9 @@ export default function WeekView({
                         new Date(event.start * 1000),
                         'HH:mm'
                       );
+                      const isViewedContact =
+                        selectedContactPubkeys.includes(event.pubkey) &&
+                        event.pubkey !== pubkey;
 
                       return (
                         <div
@@ -535,7 +538,9 @@ export default function WeekView({
                               color.darkText,
                               'dark:border-white/10',
                             ],
-                            event.color && 'text-white'
+                            event.color && 'text-white',
+                            isViewedContact &&
+                              'ring-2 ring-indigo-500 ring-offset-1 dark:ring-indigo-400 dark:ring-offset-zinc-900'
                           )}
                           style={{
                             top: `${(startMin / 1440) * 100}%`,
@@ -554,6 +559,19 @@ export default function WeekView({
                                 color.text.replace('text-', 'bg-'),
                               event.color && 'bg-white/40'
                             )}
+                            style={
+                              isViewedContact
+                                ? {
+                                    backgroundImage: `repeating-linear-gradient(
+                                      0deg,
+                                      transparent,
+                                      transparent 2px,
+                                      rgba(255, 255, 255, 0.4) 2px,
+                                      rgba(255, 255, 255, 0.4) 4px
+                                    )`,
+                                  }
+                                : undefined
+                            }
                           />
 
                           <div className='flex items-start justify-between gap-1 overflow-hidden pl-1'>

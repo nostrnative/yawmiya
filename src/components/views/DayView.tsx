@@ -99,7 +99,7 @@ export default function DayView({
   const [isCompact, setIsCompact] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const { pubkey } = useAppStore();
+  const { pubkey, selectedContactPubkeys } = useAppStore();
   const [selection, setSelection] = useState<{
     day: Date;
     startMin: number;
@@ -443,6 +443,9 @@ export default function DayView({
                         new Date(event.start * 1000),
                         'HH:mm'
                       );
+                      const isViewedContact =
+                        selectedContactPubkeys.includes(event.pubkey) &&
+                        event.pubkey !== pubkey;
 
                       return (
                         <div
@@ -460,7 +463,9 @@ export default function DayView({
                               color.darkBg,
                               color.darkText,
                             ],
-                            event.color && 'text-white'
+                            event.color && 'text-white',
+                            isViewedContact &&
+                              'ring-2 ring-indigo-500 ring-offset-1 dark:ring-indigo-400 dark:ring-offset-zinc-900'
                           )}
                           style={{
                             top: `${(startMin / 1440) * 100}%`,
@@ -471,6 +476,28 @@ export default function DayView({
                             borderColor: event.color,
                           }}
                         >
+                          {/* Left accent bar */}
+                          <div
+                            className={cn(
+                              'absolute top-0 bottom-0 left-0 w-1 opacity-60',
+                              !event.color &&
+                                color.text.replace('text-', 'bg-'),
+                              event.color && 'bg-white/40'
+                            )}
+                            style={
+                              isViewedContact
+                                ? {
+                                    backgroundImage: `repeating-linear-gradient(
+                                      0deg,
+                                      transparent,
+                                      transparent 2px,
+                                      rgba(255, 255, 255, 0.4) 2px,
+                                      rgba(255, 255, 255, 0.4) 4px
+                                    )`,
+                                  }
+                                : undefined
+                            }
+                          />
                           <div className='flex items-center gap-1 overflow-hidden font-semibold'>
                             <span className='truncate'>{event.title}</span>
                             {event.isPrivate && (

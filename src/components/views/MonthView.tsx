@@ -111,7 +111,7 @@ export default function MonthView({
   onViewSwitch,
   onSelectionChange,
 }: ViewProps) {
-  const { pubkey } = useAppStore();
+  const { pubkey, selectedContactPubkeys } = useAppStore();
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(monthStart);
   const startDate = startOfWeek(monthStart);
@@ -401,6 +401,9 @@ export default function MonthView({
 
                     const color = layout?.color || getEventColor(event.id);
                     const level = layout?.level || 0;
+                    const isViewedContact =
+                      selectedContactPubkeys.includes(event.pubkey) &&
+                      event.pubkey !== pubkey;
 
                     return (
                       <div
@@ -429,6 +432,8 @@ export default function MonthView({
                             `hover:${color.border}`,
                           ],
                           event.color && 'text-white',
+                          isViewedContact &&
+                            'ring-2 ring-indigo-500 ring-offset-1 dark:ring-indigo-400 dark:ring-offset-zinc-900',
                           'flex items-center px-1 text-[11px] sm:px-1.5 sm:text-xs',
                           'hover:opacity-90 active:opacity-80',
                           !isMultiDay && 'mx-0.5 rounded sm:mx-1',
@@ -439,6 +444,27 @@ export default function MonthView({
                           ]
                         )}
                       >
+                        {/* Left accent bar */}
+                        <div
+                          className={cn(
+                            'absolute top-0 bottom-0 left-0 w-1 opacity-60',
+                            !event.color && color.text.replace('text-', 'bg-'),
+                            event.color && 'bg-white/40'
+                          )}
+                          style={
+                            isViewedContact
+                              ? {
+                                  backgroundImage: `repeating-linear-gradient(
+                                    0deg,
+                                    transparent,
+                                    transparent 2px,
+                                    rgba(255, 255, 255, 0.4) 2px,
+                                    rgba(255, 255, 255, 0.4) 4px
+                                  )`,
+                                }
+                              : undefined
+                          }
+                        />
                         <div className='flex min-w-0 flex-1 items-center gap-0.5 truncate font-medium sm:gap-1'>
                           {(isStartDay || !isMultiDay) && (
                             <>

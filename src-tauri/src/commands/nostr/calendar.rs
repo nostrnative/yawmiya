@@ -30,11 +30,21 @@ pub async fn fetch_calendar_events(
     let ephemeral_keys = Keys::generate();
     let client = get_client(&ephemeral_keys, &prioritized_relays).await?;
 
-    let mut filter = Filter::new() // owned events
-        .authors(vec![public_key])
+    let mut authors_pks = vec![public_key];
+    if let Some(auths) = &authors {
+        for a in auths {
+            if let Ok(pk) = PublicKey::from_hex(a) {
+                if !authors_pks.contains(&pk) {
+                    authors_pks.push(pk);
+                }
+            }
+        }
+    }
+
+    let mut filter = Filter::new()
+        .authors(authors_pks)
         .kinds([Kind::from(31922), Kind::from(31923)]);
 
-    println!("{:?} {:?}", range_start, range_end);
     if let Some(start) = range_start {
         filter = filter.since(Timestamp::from(start as u64));
     }

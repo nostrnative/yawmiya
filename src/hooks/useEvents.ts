@@ -64,6 +64,7 @@ export function useEvents(
     hideDeclinedEvents,
     useDifferentTimestamp,
     statusFilters,
+    selectedContactPubkeys,
   } = useAppStore();
   const queryClient = useQueryClient();
 
@@ -73,20 +74,16 @@ export function useEvents(
 
       const { rangeStart, rangeEnd } = params;
 
-      console.log(params);
       let authors: string[] | undefined;
-      if (onlyContacts) {
-        const contacts = await queryClient.fetchQuery({
-          queryKey: ['contacts', pubkey],
-          queryFn: () => nostrApi.fetchContactList(pubkey!, getAllRelays()),
-          staleTime: 300000,
-        });
-        authors = contacts.map((c: any) => c.pubkey);
-        if (!authors.includes(pubkey)) {
-          authors.push(pubkey);
-        }
+      if (selectedContactPubkeys.length > 0) {
+        authors = [pubkey, ...selectedContactPubkeys];
+      } else {
+        // If no specific contacts selected, only fetch for self.
+        // This fulfills the user's request to not always send the whole contact list.
+        authors = [pubkey];
       }
 
+      console.log(authors);
       const rawEvents = await nostrApi.fetchEvents(
         pubkey,
         getAllRelays(),
@@ -113,7 +110,14 @@ export function useEvents(
 
       return Object.values(uniqueEventsMap);
     },
-    [pubkey, onlyContacts, getAllRelays, useDifferentTimestamp, nsec]
+    [
+      pubkey,
+      onlyContacts,
+      getAllRelays,
+      useDifferentTimestamp,
+      nsec,
+      selectedContactPubkeys,
+    ]
   );
 
   const fetchParams = useMemo(
@@ -129,6 +133,7 @@ export function useEvents(
       fetchParams.keyRange,
       onlyContacts,
       useDifferentTimestamp,
+      selectedContactPubkeys,
     ],
     queryFn: () => fetchEvents(fetchParams),
     enabled: !!pubkey,
@@ -186,6 +191,7 @@ export function useEvents(
           params.keyRange,
           onlyContacts,
           useDifferentTimestamp,
+          selectedContactPubkeys,
         ],
         queryFn: () => fetchEvents(params),
         staleTime: 60000,
@@ -194,7 +200,15 @@ export function useEvents(
 
     prefetch(nextParams);
     prefetch(prevParams);
-  }, [currentDate, view, pubkey, onlyContacts, queryClient, fetchEvents]);
+  }, [
+    currentDate,
+    view,
+    pubkey,
+    onlyContacts,
+    queryClient,
+    fetchEvents,
+    selectedContactPubkeys,
+  ]);
 
   const publishEventMutation = useMutation({
     mutationFn: (events: CalendarEventRequest[]) => {

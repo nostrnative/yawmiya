@@ -134,6 +134,38 @@ impl SyncManager {
         let local_available = self.check_relay_available(local_relay).await;
         let mut max_timestamp = 0;
 
+        // 1. Fetch contact list from ANY available relay first
+        let mut all_relays_to_check = vec![local_relay.to_string()];
+        all_relays_to_check.extend(remote_relays.iter().cloned());
+
+        let ephemeral_keys = Keys::generate();
+        let client = self
+            .get_client_with_keys(&ephemeral_keys, &all_relays_to_check)
+            .await?;
+
+        let mut contact_pks = std::collections::HashSet::new();
+        let contact_list_filter = Filter::new()
+            .author(public_key)
+            .kind(Kind::ContactList)
+            .limit(1);
+
+        if let Ok(contact_events) = client
+            .fetch_events(contact_list_filter, Duration::from_secs(10))
+            .await
+        {
+            if let Some(event) = contact_events.first() {
+                for tag in event.tags.iter() {
+                    let t = tag.clone().to_vec();
+                    if t.len() >= 2 && t[0] == "p" {
+                        if let Ok(pk) = PublicKey::from_hex(&t[1]) {
+                            contact_pks.insert(pk);
+                        }
+                    }
+                }
+            }
+        }
+        let contact_pks = Arc::new(contact_pks);
+
         if local_available {
             let mut states = self.relay_states.write().await;
             states
@@ -145,7 +177,13 @@ impl SyncManager {
             let mut current_ts = 0;
 
             match self
-                .sync_local_to_remotes(local_relay, remote_relays, nsec, public_key)
+                .sync_local_to_remotes(
+                    local_relay,
+                    remote_relays,
+                    nsec,
+                    public_key,
+                    contact_pks.clone(),
+                )
                 .await
             {
                 Ok(ts) => current_ts = current_ts.max(ts),
@@ -160,6 +198,7 @@ impl SyncManager {
                         nsec,
                         public_key,
                         local_available,
+                        contact_pks.clone(),
                     )
                     .await
                 {
@@ -176,7 +215,12 @@ impl SyncManager {
             if remote_available {
                 for remote_relay in remote_relays {
                     if let Ok(ts) = self
-                        .fetch_from_remote_to_cache(remote_relay, nsec, public_key)
+                        .fetch_from_remote_to_cache(
+                            remote_relay,
+                            nsec,
+                            public_key,
+                            contact_pks.clone(),
+                        )
                         .await
                     {
                         max_timestamp = max_timestamp.max(ts);
@@ -229,12 +273,18 @@ impl SyncManager {
         remote_relays: &[String],
         nsec: &str,
         public_key: PublicKey,
+        contact_pks: Arc<std::collections::HashSet<PublicKey>>,
     ) -> Result<u64, String> {
         let keys = Keys::parse(nsec).map_err(|e| e.to_string())?;
         let mut max_ts = 0;
 
         let (local_events, _) = self
-            .fetch_events_with_last_synced(local_relay, &public_key, local_relay)
+            .fetch_events_with_last_synced(
+                local_relay,
+                &public_key,
+                local_relay,
+                contact_pks.clone(),
+            )
             .await?;
 
         for event in &local_events {
@@ -256,7 +306,12 @@ impl SyncManager {
             }
 
             let (remote_events, _) = self
-                .fetch_events_with_last_synced(remote_relay, &public_key, remote_relay)
+                .fetch_events_with_last_synced(
+                    remote_relay,
+                    &public_key,
+                    remote_relay,
+                    contact_pks.clone(),
+                )
                 .await?;
 
             for event in &remote_events {
@@ -302,6 +357,7 @@ impl SyncManager {
         nsec: &str,
         public_key: PublicKey,
         local_available: bool,
+        contact_pks: Arc<std::collections::HashSet<PublicKey>>,
     ) -> Result<u64, String> {
         if !local_available {
             return Ok(0);
@@ -311,7 +367,12 @@ impl SyncManager {
         let mut max_ts = 0;
 
         let (local_events, _) = self
-            .fetch_events_with_last_synced(local_relay, &public_key, local_relay)
+            .fetch_events_with_last_synced(
+                local_relay,
+                &public_key,
+                local_relay,
+                contact_pks.clone(),
+            )
             .await?;
 
         for event in &local_events {
@@ -319,7 +380,12 @@ impl SyncManager {
         }
 
         let (remote_events, _) = self
-            .fetch_events_with_last_synced(remote_relay, &public_key, remote_relay)
+            .fetch_events_with_last_synced(
+                remote_relay,
+                &public_key,
+                remote_relay,
+                contact_pks.clone(),
+            )
             .await?;
 
         for event in &remote_events {
@@ -357,34 +423,31 @@ impl SyncManager {
         Ok(max_ts)
     }
 
-    async fn fetch_events_with_last_synced(
+    async fn fetch_relay_events(
         &self,
-        relay_url: &str,
+        client: &Client,
         public_key: &PublicKey,
-        _relay_id: &str,
-    ) -> Result<(Vec<Event>, Option<u64>), String> {
-        let keys = Keys::generate();
-        let client = self
-            .get_client_with_keys(&keys, &[relay_url.to_string()])
-            .await?;
+        last_sync_timestamp: Option<u64>,
+        contact_pks: Arc<std::collections::HashSet<PublicKey>>,
+    ) -> Result<Vec<Event>, String> {
+        let mut authors = vec![*public_key];
+        authors.extend(contact_pks.iter().cloned());
 
-        let settings = self.settings.read().await.clone();
-
-        let mut owned_filter = Filter::new()
-            .authors(vec![*public_key])
+        let mut sync_filter = Filter::new()
+            .authors(authors)
             .kinds(SYNC_KINDS.iter().map(|&k| Kind::from(k)));
 
         let mut invite_filter = Filter::new()
             .kinds([Kind::from(31922), Kind::from(31923)])
             .pubkey(*public_key);
 
-        if let Some(since) = settings.last_sync_timestamp {
-            owned_filter = owned_filter.since(Timestamp::from(since));
+        if let Some(since) = last_sync_timestamp {
+            sync_filter = sync_filter.since(Timestamp::from(since));
             invite_filter = invite_filter.since(Timestamp::from(since));
         }
 
         let mut events: Vec<Event> = client
-            .fetch_events(owned_filter, Duration::from_secs(10))
+            .fetch_events(sync_filter, Duration::from_secs(20))
             .await
             .map_err(|e| e.to_string())?
             .into_iter()
@@ -397,59 +460,30 @@ impl SyncManager {
             events.extend(invites);
         }
 
-        if settings.only_contacts {
-            let mut contact_pks = std::collections::HashSet::new();
-            contact_pks.insert(*public_key);
-            for event in &events {
-                if event.kind == Kind::ContactList {
-                    for tag in event.tags.iter() {
-                        let t = tag.clone().to_vec();
-                        if t.len() >= 2 && t[0] == "p" {
-                            if let Ok(pk) = PublicKey::from_hex(&t[1]) {
-                                contact_pks.insert(pk);
-                            }
-                        }
-                    }
-                }
-            }
+        Ok(events)
+    }
 
-            events.retain(|e| {
-                if e.pubkey == *public_key {
-                    return true;
-                }
-                if e.kind == Kind::from(31922) || e.kind == Kind::from(31923) {
-                    return contact_pks.contains(&e.pubkey);
-                }
-                true
-            });
-        }
+    async fn fetch_events_with_last_synced(
+        &self,
+        relay_url: &str,
+        public_key: &PublicKey,
+        _relay_id: &str,
+        contact_pks: Arc<std::collections::HashSet<PublicKey>>,
+    ) -> Result<(Vec<Event>, Option<u64>), String> {
+        let keys = Keys::generate();
+        let client = self
+            .get_client_with_keys(&keys, &[relay_url.to_string()])
+            .await?;
 
-        // Sync contact list profiles
-        let mut contact_pks = std::collections::HashSet::new();
-        for event in &events {
-            if event.kind == Kind::ContactList {
-                for tag in event.tags.iter() {
-                    let t = tag.clone().to_vec();
-                    if t.len() >= 2 && t[0] == "p" {
-                        if let Ok(pk) = PublicKey::from_hex(&t[1]) {
-                            contact_pks.insert(pk);
-                        }
-                    }
-                }
-            }
-        }
-
-        if !contact_pks.is_empty() {
-            let contact_filter = Filter::new()
-                .authors(contact_pks.into_iter().collect::<Vec<_>>())
-                .kind(Kind::Metadata);
-            if let Ok(contact_metadata) = client
-                .fetch_events(contact_filter, Duration::from_secs(10))
-                .await
-            {
-                events.extend(contact_metadata);
-            }
-        }
+        let settings = self.settings.read().await.clone();
+        let events = self
+            .fetch_relay_events(
+                &client,
+                public_key,
+                settings.last_sync_timestamp,
+                contact_pks,
+            )
+            .await?;
 
         Ok((events, settings.last_sync_timestamp))
     }
@@ -459,6 +493,7 @@ impl SyncManager {
         relay_url: &str,
         _nsec: &str,
         public_key: PublicKey,
+        contact_pks: Arc<std::collections::HashSet<PublicKey>>,
     ) -> Result<u64, String> {
         let keys = Keys::generate();
         let client = self
@@ -466,93 +501,18 @@ impl SyncManager {
             .await?;
 
         let settings = self.settings.read().await.clone();
+        let events = self
+            .fetch_relay_events(
+                &client,
+                &public_key,
+                settings.last_sync_timestamp,
+                contact_pks,
+            )
+            .await?;
+
         let mut max_ts = 0;
-
-        let mut owned_filter = Filter::new()
-            .authors(vec![public_key])
-            .kinds(SYNC_KINDS.iter().map(|&k| Kind::from(k)));
-
-        let mut invite_filter = Filter::new()
-            .kinds([Kind::from(31922), Kind::from(31923)])
-            .pubkey(public_key);
-
-        if let Some(since) = settings.last_sync_timestamp {
-            owned_filter = owned_filter.since(Timestamp::from(since));
-            invite_filter = invite_filter.since(Timestamp::from(since));
-        }
-
-        println!("{:?}", settings.last_sync_timestamp);
-
-        let mut events: Vec<Event> = client
-            .fetch_events(owned_filter, Duration::from_secs(10))
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .collect();
-
-        if let Ok(invites) = client
-            .fetch_events(invite_filter, Duration::from_secs(10))
-            .await
-        {
-            events.extend(invites);
-        }
-
         for event in &events {
             max_ts = max_ts.max(event.created_at.as_secs());
-        }
-
-        if settings.only_contacts {
-            let mut contact_pks = std::collections::HashSet::new();
-            contact_pks.insert(public_key);
-            for event in &events {
-                if event.kind == Kind::ContactList {
-                    for tag in event.tags.iter() {
-                        let t = tag.clone().to_vec();
-                        if t.len() >= 2 && t[0] == "p" {
-                            if let Ok(pk) = PublicKey::from_hex(&t[1]) {
-                                contact_pks.insert(pk);
-                            }
-                        }
-                    }
-                }
-            }
-
-            events.retain(|e| {
-                if e.pubkey == public_key {
-                    return true;
-                }
-                if e.kind == Kind::from(31922) || e.kind == Kind::from(31923) {
-                    return contact_pks.contains(&e.pubkey);
-                }
-                true
-            });
-        }
-
-        // Sync contact list profiles
-        let mut contact_pks = std::collections::HashSet::new();
-        for event in &events {
-            if event.kind == Kind::ContactList {
-                for tag in event.tags.iter() {
-                    let t = tag.clone().to_vec();
-                    if t.len() >= 2 && t[0] == "p" {
-                        if let Ok(pk) = PublicKey::from_hex(&t[1]) {
-                            contact_pks.insert(pk);
-                        }
-                    }
-                }
-            }
-        }
-
-        if !contact_pks.is_empty() {
-            let contact_filter = Filter::new()
-                .authors(contact_pks.into_iter().collect::<Vec<_>>())
-                .kind(Kind::Metadata);
-            if let Ok(contact_metadata) = client
-                .fetch_events(contact_filter, Duration::from_secs(10))
-                .await
-            {
-                events.extend(contact_metadata);
-            }
         }
 
         let mut states = self.relay_states.write().await;

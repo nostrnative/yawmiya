@@ -12,12 +12,10 @@ import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import ViewEventModal from '../ViewEventModal';
-import { useCalendars } from '@/hooks/useCalendars';
 
 export default function NotificationsView() {
   const { notifications, isLoading, markAllAsRead } = useNotifications();
   const { getAllRelays } = useAppStore();
-  const { calendars } = useCalendars();
   const [selectedNotification, setSelectedNotification] =
     useState<NotificationItem | null>(null);
 

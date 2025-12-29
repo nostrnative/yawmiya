@@ -17,6 +17,7 @@ interface AppState {
   useDifferentTimestamp: boolean;
   lastSyncTimestamp: number | null;
   lastNotificationVisit: number;
+  selectedContactPubkeys: string[];
   statusFilters: {
     accepted: boolean;
     tentative: boolean;
@@ -37,6 +38,8 @@ interface AppState {
   setUseDifferentTimestamp: (use: boolean) => void;
   setLastSyncTimestamp: (timestamp: number | null) => void;
   setLastNotificationVisit: (timestamp: number) => void;
+  setSelectedContactPubkeys: (pubkeys: string[]) => void;
+  toggleSelectedContactPubkey: (pubkey: string) => void;
   setStatusFilters: (filters: {
     accepted: boolean;
     tentative: boolean;
@@ -70,6 +73,7 @@ export const useAppStore = create<AppState>()(
       useDifferentTimestamp: false,
       lastSyncTimestamp: null,
       lastNotificationVisit: 0,
+      selectedContactPubkeys: [],
       statusFilters: {
         accepted: true,
         tentative: true,
@@ -94,6 +98,20 @@ export const useAppStore = create<AppState>()(
         set({ lastSyncTimestamp: timestamp }),
       setLastNotificationVisit: (timestamp) =>
         set({ lastNotificationVisit: timestamp }),
+      setSelectedContactPubkeys: (pubkeys) =>
+        set({ selectedContactPubkeys: pubkeys }),
+      toggleSelectedContactPubkey: (pk) => {
+        const { selectedContactPubkeys } = get();
+        if (selectedContactPubkeys.includes(pk)) {
+          set({
+            selectedContactPubkeys: selectedContactPubkeys.filter(
+              (k) => k !== pk
+            ),
+          });
+        } else {
+          set({ selectedContactPubkeys: [...selectedContactPubkeys, pk] });
+        }
+      },
       setStatusFilters: (filters) => set({ statusFilters: filters }),
       getAllRelays: () => {
         const state = get();
@@ -105,7 +123,13 @@ export const useAppStore = create<AppState>()(
         }
         return allRelays;
       },
-      logout: () => set({ nsec: null, pubkey: null, selectedCalendarId: null }),
+      logout: () =>
+        set({
+          nsec: null,
+          pubkey: null,
+          selectedCalendarId: null,
+          selectedContactPubkeys: [],
+        }),
     }),
     {
       name: 'calendar-storage',

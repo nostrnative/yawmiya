@@ -502,12 +502,15 @@ export default function Calendar() {
 
         {/* Modal - Mobile First */}
         {showCalendarSwitcher && (
-          <div className='fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center'>
+          <div
+            className='fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center'
+            onClick={() => setShowCalendarSwitcher(false)}
+          >
             <div
-              className='w-full rounded-t-xl bg-white p-4 pb-8 shadow-xl sm:max-w-sm sm:rounded-xl sm:pb-4 dark:bg-zinc-900'
+              className='flex max-h-[85vh] w-full flex-col rounded-t-xl bg-white p-4 pb-8 shadow-xl sm:max-w-sm sm:rounded-xl sm:pb-4 dark:bg-zinc-900'
               onClick={(e) => e.stopPropagation()}
             >
-              <div className='mb-4 flex items-center justify-between'>
+              <div className='mb-4 flex flex-shrink-0 items-center justify-between'>
                 <h3 className='text-lg font-semibold'>Select Calendar</h3>
                 <button
                   onClick={() => setShowCalendarSwitcher(false)}
@@ -516,9 +519,11 @@ export default function Calendar() {
                   <X className='h-5 w-5' />
                 </button>
               </div>
-              <CalendarSwitcher
-                onSelect={() => setShowCalendarSwitcher(false)}
-              />
+              <div className='flex-1 overflow-y-auto pr-1'>
+                <CalendarSwitcher
+                  onSelect={() => setShowCalendarSwitcher(false)}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -541,7 +546,6 @@ export default function Calendar() {
             isOpen={!!viewingEvent}
             onClose={() => setViewingEvent(null)}
             event={viewingEvent}
-            calendars={calendars}
           />
         )}
       </div>
