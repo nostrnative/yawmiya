@@ -21,6 +21,7 @@ function AppContent() {
     onlyContacts,
     lastSyncTimestamp,
     setLastSyncTimestamp,
+    interestedContactPubkeys,
   } = useAppStore();
 
   useEffect(() => {
@@ -74,6 +75,7 @@ function AppContent() {
       enabled: syncEnabled,
       only_contacts: onlyContacts,
       last_sync_timestamp: lastSyncTimestamp,
+      interested_contact_pubkeys: interestedContactPubkeys,
     });
   }, [
     localRelay,
@@ -84,6 +86,7 @@ function AppContent() {
     syncEnabled,
     onlyContacts,
     lastSyncTimestamp,
+    interestedContactPubkeys,
   ]);
 
   return (

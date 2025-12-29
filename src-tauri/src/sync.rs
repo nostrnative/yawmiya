@@ -17,6 +17,7 @@ pub struct SyncSettings {
     pub enabled: bool,
     pub only_contacts: bool,
     pub last_sync_timestamp: Option<u64>,
+    pub interested_contact_pubkeys: Vec<String>,
 }
 
 impl Default for SyncSettings {
@@ -30,6 +31,7 @@ impl Default for SyncSettings {
             enabled: false,
             only_contacts: true,
             last_sync_timestamp: None,
+            interested_contact_pubkeys: Vec::new(),
         }
     }
 }
@@ -76,11 +78,23 @@ impl SyncManager {
         let remote_relays = current_settings.remote_relays;
         let pubkey_str = current_settings.pubkey.unwrap();
         let nsec = current_settings.nsec.unwrap();
+        let interested_pks = current_settings.interested_contact_pubkeys;
 
         let public_key = PublicKey::from_hex(&pubkey_str).map_err(|e| e.to_string())?;
+        let interested_public_keys: Vec<PublicKey> = interested_pks
+            .iter()
+            .filter_map(|pk| PublicKey::from_hex(pk).ok())
+            .collect();
 
-        self.perform_bidirectional_sync(&app, &local_relay, &remote_relays, &nsec, public_key)
-            .await
+        self.perform_bidirectional_sync(
+            &app,
+            &local_relay,
+            &remote_relays,
+            &nsec,
+            public_key,
+            interested_public_keys,
+        )
+        .await
     }
 
     pub async fn run_loop(&self, _app: AppHandle) {
@@ -102,6 +116,7 @@ impl SyncManager {
             let remote_relays = current_settings.remote_relays;
             let pubkey_str = current_settings.pubkey.unwrap();
             let nsec = current_settings.nsec.unwrap();
+            let interested_pks = current_settings.interested_contact_pubkeys;
 
             let desired_duration = Duration::from_secs(current_settings.interval_minutes * 60);
             if interval.period() != desired_duration && desired_duration.as_secs() > 0 {
@@ -110,6 +125,11 @@ impl SyncManager {
             }
 
             if let Ok(public_key) = PublicKey::from_hex(&pubkey_str) {
+                let interested_public_keys: Vec<PublicKey> = interested_pks
+                    .iter()
+                    .filter_map(|pk| PublicKey::from_hex(pk).ok())
+                    .collect();
+
                 let _ = self
                     .perform_bidirectional_sync(
                         &_app,
@@ -117,6 +137,7 @@ impl SyncManager {
                         &remote_relays,
                         &nsec,
                         public_key,
+                        interested_public_keys,
                     )
                     .await;
             }
@@ -130,6 +151,7 @@ impl SyncManager {
         remote_relays: &[String],
         nsec: &str,
         public_key: PublicKey,
+        interested_contact_pubkeys: Vec<PublicKey>,
     ) -> Result<(), String> {
         let local_available = self.check_relay_available(local_relay).await;
         let mut max_timestamp = 0;
@@ -144,6 +166,11 @@ impl SyncManager {
             .await?;
 
         let mut contact_pks = std::collections::HashSet::new();
+        // Always include interested contacts
+        for pk in interested_contact_pubkeys {
+            contact_pks.insert(pk);
+        }
+
         let contact_list_filter = Filter::new()
             .author(public_key)
             .kind(Kind::ContactList)

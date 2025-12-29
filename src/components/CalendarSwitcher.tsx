@@ -28,6 +28,7 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
     hideDeclinedEvents,
     selectedContactPubkeys,
     setSelectedContactPubkeys,
+    interestedContactPubkeys,
   } = useAppStore();
   const [isExpanded, setIsExpanded] = useState(true);
   const [isStatusExpanded, setIsStatusExpanded] = useState(true);
@@ -194,6 +195,7 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
               queryClient.invalidateQueries({ queryKey: ['events'] });
             }}
             multiple={true}
+            pubkeyFilter={interestedContactPubkeys}
           />
           {selectedContactPubkeys.length > 0 && (
             <button

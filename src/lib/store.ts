@@ -18,6 +18,7 @@ interface AppState {
   lastSyncTimestamp: number | null;
   lastNotificationVisit: number;
   selectedContactPubkeys: string[];
+  interestedContactPubkeys: string[];
   statusFilters: {
     accepted: boolean;
     tentative: boolean;
@@ -40,6 +41,8 @@ interface AppState {
   setLastNotificationVisit: (timestamp: number) => void;
   setSelectedContactPubkeys: (pubkeys: string[]) => void;
   toggleSelectedContactPubkey: (pubkey: string) => void;
+  setInterestedContactPubkeys: (pubkeys: string[]) => void;
+  toggleInterestedContactPubkey: (pubkey: string) => void;
   setStatusFilters: (filters: {
     accepted: boolean;
     tentative: boolean;
@@ -74,6 +77,7 @@ export const useAppStore = create<AppState>()(
       lastSyncTimestamp: null,
       lastNotificationVisit: 0,
       selectedContactPubkeys: [],
+      interestedContactPubkeys: [],
       statusFilters: {
         accepted: true,
         tentative: true,
@@ -112,6 +116,23 @@ export const useAppStore = create<AppState>()(
           set({ selectedContactPubkeys: [...selectedContactPubkeys, pk] });
         }
       },
+      setInterestedContactPubkeys: (pubkeys) =>
+        set({ interestedContactPubkeys: pubkeys }),
+      toggleInterestedContactPubkey: (pk) => {
+        const { interestedContactPubkeys, selectedContactPubkeys } = get();
+        if (interestedContactPubkeys.includes(pk)) {
+          set({
+            interestedContactPubkeys: interestedContactPubkeys.filter(
+              (k) => k !== pk
+            ),
+            selectedContactPubkeys: selectedContactPubkeys.filter(
+              (k) => k !== pk
+            ),
+          });
+        } else {
+          set({ interestedContactPubkeys: [...interestedContactPubkeys, pk] });
+        }
+      },
       setStatusFilters: (filters) => set({ statusFilters: filters }),
       getAllRelays: () => {
         const state = get();
@@ -129,6 +150,7 @@ export const useAppStore = create<AppState>()(
           pubkey: null,
           selectedCalendarId: null,
           selectedContactPubkeys: [],
+          interestedContactPubkeys: [],
         }),
     }),
     {

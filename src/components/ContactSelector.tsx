@@ -8,12 +8,14 @@ interface ContactSelectorProps {
   onSelect: (pubkeys: string[]) => void;
   selectedPubkeys: string[];
   multiple?: boolean;
+  pubkeyFilter?: string[];
 }
 
 export default function ContactSelector({
   onSelect,
   selectedPubkeys,
   multiple = false,
+  pubkeyFilter,
 }: ContactSelectorProps) {
   const { pubkey, relays } = useAppStore();
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -56,6 +58,7 @@ export default function ContactSelector({
   };
 
   const filteredContacts = contacts.filter((c) => {
+    if (pubkeyFilter && !pubkeyFilter.includes(c.pubkey)) return false;
     // simple search
     if (!search) return true;
     const term = search.toLowerCase();

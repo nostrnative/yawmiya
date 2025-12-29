@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
@@ -49,6 +49,8 @@ export default function Settings() {
     setUseDifferentTimestamp,
     lastSyncTimestamp,
     getAllRelays,
+    interestedContactPubkeys,
+    toggleInterestedContactPubkey,
   } = useAppStore();
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
   const [inputNsec, setInputNsec] = useState(nsec || '');
@@ -66,6 +68,19 @@ export default function Settings() {
     setInputLocalRelay(value);
     setLocalRelay(value || null);
   };
+
+  useEffect(() => {
+    if (nsec) {
+      updateSync();
+    }
+  }, [
+    localRelay,
+    relays,
+    syncEnabled,
+    syncIntervalMinutes,
+    onlyContacts,
+    interestedContactPubkeys,
+  ]);
 
   // React Query for Contacts
   const contactsQuery = useQuery({
@@ -151,6 +166,7 @@ export default function Settings() {
     setSyncing(true);
     setError('');
     try {
+      await updateSync();
       await nostrApi.triggerSync();
       queryClient.invalidateQueries();
     } catch (e: any) {
@@ -158,6 +174,20 @@ export default function Settings() {
     } finally {
       setSyncing(false);
     }
+  };
+
+  const updateSync = async () => {
+    await nostrApi.updateSyncSettings({
+      local_relay: localRelay,
+      remote_relays: relays,
+      pubkey,
+      nsec,
+      interval_minutes: syncIntervalMinutes,
+      enabled: syncEnabled,
+      only_contacts: onlyContacts,
+      last_sync_timestamp: lastSyncTimestamp,
+      interested_contact_pubkeys: interestedContactPubkeys,
+    });
   };
 
   const handleDeleteCalendar = async (identifier: string) => {
@@ -624,66 +654,76 @@ export default function Settings() {
               </p>
             ) : (
               <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-                {contacts
-                  .filter((contact) => {
-                    const profile = profiles[contact.pubkey];
-                    const name =
-                      profile?.display_name ||
-                      profile?.name ||
-                      contact.alias ||
-                      'Unknown';
-                    const searchTerm = contactSearch.toLowerCase();
-                    return (
-                      name.toLowerCase().includes(searchTerm) ||
-                      contact.pubkey.toLowerCase().includes(searchTerm)
-                    );
-                  })
-                  .map((contact) => {
-                    const profile = profiles[contact.pubkey];
-                    const name =
-                      profile?.display_name ||
-                      profile?.name ||
-                      contact.alias ||
-                      'Unknown';
-                    return (
-                      <div
-                        key={contact.pubkey}
-                        className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/50'
+                {contacts.map((contact) => {
+                  const profile = profiles[contact.pubkey];
+                  const name =
+                    profile?.display_name ||
+                    profile?.name ||
+                    contact.alias ||
+                    'Unknown';
+                  const searchTerm = contactSearch.toLowerCase();
+                  const isInterested = interestedContactPubkeys.includes(
+                    contact.pubkey
+                  );
+                  if (
+                    !name.toLowerCase().includes(searchTerm) &&
+                    !contact.pubkey.toLowerCase().includes(searchTerm)
+                  ) {
+                    return null;
+                  }
+                  return (
+                    <div
+                      key={contact.pubkey}
+                      className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/50'
+                    >
+                      <button
+                        onClick={() =>
+                          toggleInterestedContactPubkey(contact.pubkey)
+                        }
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
+                          isInterested
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-800'
+                        }`}
                       >
-                        <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
-                          {profile?.picture ? (
-                            <img
-                              src={profile.picture}
-                              alt={name}
-                              className='h-full w-full object-cover'
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.display =
-                                  'none';
-                              }}
-                            />
-                          ) : (
-                            <User className='h-5 w-5 text-zinc-400' />
-                          )}
+                        {isInterested && (
+                          <div className='h-2 w-2 rounded-full bg-white' />
+                        )}
+                      </button>
+                      <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+                        {profile?.picture ? (
+                          <img
+                            src={profile.picture}
+                            alt={name}
+                            className='h-full w-full object-cover'
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display =
+                                'none';
+                            }}
+                          />
+                        ) : (
+                          <User className='h-5 w-5 text-zinc-400' />
+                        )}
+                      </div>
+                      <div className='min-w-0 flex-1'>
+                        <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
+                          {name}
                         </div>
-                        <div className='min-w-0 flex-1'>
-                          <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
-                            {name}
-                          </div>
-                          <div className='flex items-center gap-1 truncate text-xs text-zinc-500'>
-                            <span className='truncate'>{contact.pubkey}</span>
-                            <a
-                              href={`https://njump.me/${contact.pubkey}`}
-                              target='_blank'
-                              rel='noreferrer'
-                              className='text-indigo-500 hover:text-indigo-600'
-                            >
-                              <ExternalLink size={12} />
-                            </a>
-                          </div>
+                        <div className='flex items-center gap-1 truncate text-xs text-zinc-500'>
+                          <span className='truncate'>{contact.pubkey}</span>
+                          <a
+                            href={`https://njump.me/${contact.pubkey}`}
+                            target='_blank'
+                            rel='noreferrer'
+                            className='text-indigo-500 hover:text-indigo-600'
+                          >
+                            <ExternalLink size={12} />
+                          </a>
                         </div>
                       </div>
-                    );
-                  })}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>

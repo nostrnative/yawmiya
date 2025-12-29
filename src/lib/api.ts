@@ -227,6 +227,7 @@ export const nostrApi = {
     enabled: boolean;
     only_contacts: boolean;
     last_sync_timestamp: number | null;
+    interested_contact_pubkeys: string[];
   }): Promise<void> => {
     return await invoke('update_sync_settings', { settings });
   },
