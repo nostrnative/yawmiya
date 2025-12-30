@@ -263,8 +263,10 @@ export default function MonthView({
 
       {/* Grid Body */}
       <div
-        className='relative grid flex-1 grid-cols-7'
-        style={{ gridTemplateRows: `repeat(${days.length / 7}, 1fr)` }}
+        className='relative grid flex-1 grid-cols-7 overflow-y-auto'
+        style={{
+          gridTemplateRows: `repeat(${days.length / 7}, minmax(100px, 1fr))`,
+        }}
       >
         {isLoading && (
           <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
