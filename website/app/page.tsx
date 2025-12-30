@@ -4,7 +4,21 @@ import Image from 'next/image';
 import CalendarDemo from '@/components/CalendarDemo';
 import WeekDemo from '@/components/WeekDemo';
 import DayDemo from '@/components/DayDemo';
-import { Lock, Users, Globe, Smartphone, ArrowRight } from 'lucide-react';
+import CalendarImportDemo from '@/components/CalendarImportDemo';
+import Features from '@/components/Features';
+import {
+  Lock,
+  Users,
+  Globe,
+  Smartphone,
+  ArrowRight,
+  Shield,
+  Layers,
+  Zap,
+  RefreshCw,
+  CloudOff,
+  Server,
+} from 'lucide-react';
 
 export default function Home() {
   return (
@@ -132,7 +146,7 @@ export default function Home() {
           <div className='container mx-auto px-4 md:px-6'>
             <div className='grid items-center gap-16 lg:grid-cols-2'>
               <div className='space-y-8'>
-                <div className='space-y-4'>
+                <div className='space-y-4 text-left'>
                   <h2 className='text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl'>
                     Your Data. Your Keys. <br />
                     <span className='text-indigo-600'>Your Calendar.</span>
@@ -147,24 +161,24 @@ export default function Home() {
                 <div className='grid gap-6 sm:grid-cols-2'>
                   {[
                     {
-                      icon: Lock,
-                      title: 'End-to-End Privacy',
-                      desc: 'Encrypted by default.',
+                      icon: Shield,
+                      title: 'Sovereign Identity',
+                      desc: 'Own your identity with Nostr.',
                     },
                     {
                       icon: Users,
-                      title: 'Collaborative',
-                      desc: 'Invite via public keys.',
+                      title: 'NIP-52 Compliant',
+                      desc: 'Universal calendar standard.',
                     },
                     {
                       icon: Globe,
-                      title: 'Decentralized',
-                      desc: 'Sync across any relay.',
+                      title: 'Global Sync',
+                      desc: 'Relay-based synchronization.',
                     },
                     {
-                      icon: Smartphone,
-                      title: 'Native Everywhere',
-                      desc: 'Desktop, Mobile & Web.',
+                      icon: Lock,
+                      title: 'Private DMs',
+                      desc: 'Encrypted event reminders.',
                     },
                   ].map((item, i) => (
                     <div
@@ -194,64 +208,53 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Views Showcase - Bento Grid Style */}
+        <Features />
+
+        {/* Views Showcase - Resilient Sync Section */}
         <section id='showcase' className='bg-zinc-50 py-24 dark:bg-zinc-950'>
           <div className='container mx-auto px-4 md:px-6'>
-            <div className='mb-16 space-y-4 text-center'>
-              <h2 className='text-3xl font-bold tracking-tight sm:text-4xl'>
-                Engineered for Versatility
-              </h2>
-              <p className='mx-auto max-w-2xl text-zinc-500 dark:text-zinc-400'>
-                Whether you&apos;re planning your month or managing your
-                hour-by-hour meetings, Yawmiya provides beautiful, idiomatic
-                views.
-              </p>
-            </div>
-
-            <div className='grid gap-8 lg:grid-cols-12'>
-              {/* Main Feature - Weekly View */}
-              <div className='lg:col-span-7'>
-                <div className='h-full overflow-hidden rounded-3xl border border-zinc-200 bg-white p-8 shadow-sm transition-all hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900'>
-                  <div className='mb-6 flex items-center justify-between'>
-                    <h3 className='text-xl font-bold'>Weekly Precision</h3>
-                    <div className='flex gap-2'>
-                      <div className='h-3 w-3 rounded-full bg-red-400' />
-                      <div className='h-3 w-3 rounded-full bg-yellow-400' />
-                      <div className='h-3 w-3 rounded-full bg-green-400' />
-                    </div>
-                  </div>
-                  <div className='rounded-xl border border-zinc-100 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-black/20'>
-                    <WeekDemo />
-                  </div>
+            <div className='grid items-center gap-12 lg:grid-cols-2'>
+              <div className='space-y-6'>
+                <div className='inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xl shadow-indigo-600/20'>
+                  <RefreshCw className='animate-spin-slow h-6 w-6' />
                 </div>
-              </div>
-
-              {/* Secondary Feature - Invite System */}
-              <div className='flex flex-col justify-center rounded-3xl bg-gradient-to-br from-indigo-600 to-purple-700 p-8 text-white shadow-xl lg:col-span-5'>
-                <div className='mb-8 rounded-2xl bg-white/10 p-4 backdrop-blur-sm'>
-                  <Users className='h-8 w-8 text-indigo-100' />
-                </div>
-                <h3 className='mb-4 text-3xl font-bold'>Invite the World</h3>
-                <p className='mb-8 text-lg leading-relaxed text-indigo-100'>
-                  Collaborate without central authority. Send invitations to
-                  your friends or teammates. Manage RSVPs directly via the
-                  protocol.
+                <h3 className='text-3xl font-bold tracking-tight sm:text-4xl'>
+                  Resilient by Design
+                </h3>
+                <p className='text-lg text-zinc-500 dark:text-zinc-400'>
+                  Yawmiya is built for reliability. By syncing your calendar to
+                  a local relay, we ensure full functionality even when
+                  you&apos;re completely offline.
                 </p>
-                <div className='flex items-center gap-4'>
-                  <div className='flex -space-x-3'>
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <div
-                        key={i}
-                        className='h-10 w-10 border-2 border-indigo-600 bg-white/20 backdrop-blur-sm first:rounded-l-full last:rounded-r-full hover:bg-white/30'
-                      />
-                    ))}
+                <div className='grid gap-4 sm:grid-cols-2'>
+                  <div className='flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900'>
+                    <CloudOff className='h-5 w-5 text-indigo-600' />
+                    <span className='text-sm font-bold'>
+                      Full Offline Access
+                    </span>
                   </div>
-                  <div className='text-sm font-medium text-indigo-100'>
-                    +12 others
+                  <div className='flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900'>
+                    <Server className='h-5 w-5 text-emerald-600' />
+                    <span className='text-sm font-bold'>
+                      Local Relay Support
+                    </span>
                   </div>
                 </div>
               </div>
+              <div className='relative'>
+                <div className='absolute -inset-4 rounded-[40px] bg-indigo-100 opacity-30 blur-2xl dark:bg-indigo-900/20' />
+                <div className='relative overflow-hidden rounded-3xl border border-zinc-200 bg-white p-2 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950'>
+                  <WeekDemo />
+                </div>
+              </div>
             </div>
+          </div>
+        </section>
+
+        {/* Collaborative & Sovereign Section */}
+        <section className='bg-white py-24 dark:bg-black'>
+          <div className='container mx-auto px-4 md:px-6'>
+            <CalendarImportDemo />
           </div>
         </section>
 

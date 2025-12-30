@@ -13,6 +13,7 @@ import {
   startOfDay,
   addDays,
 } from 'date-fns';
+import { Mail, Check, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const DUMMY_EVENTS = [
@@ -20,25 +21,27 @@ const DUMMY_EVENTS = [
     id: '1',
     title: 'Nostr Dev Sync',
     date: addDays(new Date(), 1),
-    color: 'bg-blue-500',
+    color: '#3b82f6',
+    isInvitation: true,
   },
   {
     id: '2',
     title: 'Product Launch',
     date: addDays(new Date(), -2),
-    color: 'bg-purple-500',
+    color: '#a855f7',
   },
   {
     id: '3',
     title: 'Community Call',
     date: addDays(new Date(), 3),
-    color: 'bg-green-500',
+    color: '#10b981',
+    isInvitation: true,
   },
   {
     id: '4',
     title: 'Global Sync',
     date: addDays(new Date(), 0),
-    color: 'bg-indigo-600',
+    color: '#4f46e5',
   },
 ];
 
@@ -113,12 +116,14 @@ export default function CalendarDemo() {
                     <div
                       key={event.id}
                       className={cn(
-                        'flex h-4 items-center truncate rounded-sm px-1 text-[9px] font-medium text-white/90 shadow-sm sm:h-5 sm:text-[10px]',
-                        event.color
+                        'flex h-4 items-center truncate rounded-sm px-1 text-[9px] font-medium text-white shadow-sm sm:h-5 sm:text-[10px]'
                       )}
+                      style={{ backgroundColor: event.color }}
                     >
-                      <div className='absolute top-0 bottom-0 left-0 w-0.5 bg-white/20' />
-                      <span className='truncate pl-1'>{event.title}</span>
+                      {event.isInvitation && (
+                        <Mail className='mr-1 h-2 w-2 text-white/80' />
+                      )}
+                      <span className='truncate'>{event.title}</span>
                     </div>
                   ))}
                 </div>
