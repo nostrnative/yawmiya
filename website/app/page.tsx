@@ -23,15 +23,17 @@ export default function Home() {
   return (
     <div className='flex min-h-screen flex-col font-sans'>
       {/* Modern Frosted Header */}
-      <header className='bg-background/70 sticky top-0 z-50 flex h-16 items-center border-b px-4 backdrop-blur-xl lg:px-6'>
-        <Link className='flex items-center justify-center gap-2' href='/'>
-          <Image src='/logo.png' alt='Yawmiya Logo' width={32} height={32} />
-          <span className='text-xl font-bold tracking-wider uppercase'>
-            Yawmiya
-          </span>
-        </Link>
-        <div className='ml-auto flex items-center gap-4'>
-          <ModeToggle />
+      <header className='bg-background/70 sticky top-0 z-50 border-b backdrop-blur-xl'>
+        <div className='container mx-auto flex h-16 items-center px-6 md:px-12 lg:px-20 xl:px-32'>
+          <Link className='flex items-center justify-center gap-2' href='/'>
+            <Image src='/logo.png' alt='Yawmiya Logo' width={32} height={32} />
+            <span className='text-xl font-bold tracking-wider uppercase'>
+              Yawmiya
+            </span>
+          </Link>
+          <div className='ml-auto flex items-center gap-4'>
+            <ModeToggle />
+          </div>
         </div>
       </header>
 
@@ -43,7 +45,7 @@ export default function Home() {
           <div className='animation-delay-2000 animate-blob absolute top-0 -right-4 h-72 w-72 rounded-full bg-purple-500 opacity-20 blur-3xl filter dark:bg-purple-600' />
           <div className='animation-delay-4000 animate-blob absolute -bottom-8 left-20 h-72 w-72 rounded-full bg-pink-500 opacity-20 blur-3xl filter dark:bg-pink-600' />
 
-          <div className='relative container mx-auto px-4 md:px-6'>
+          <div className='relative container mx-auto px-6 md:px-12 lg:px-20 xl:px-32'>
             <div className='flex flex-col items-center space-y-12 text-center'>
               <div className='flex flex-col items-center space-y-6'>
                 <div className='relative mb-4'>
@@ -150,7 +152,7 @@ export default function Home() {
         <section className='border-border bg-background relative border-y py-24 md:py-32'>
           <div className='absolute top-1/2 left-1/2 -z-10 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500/10 blur-3xl' />
 
-          <div className='container mx-auto px-4 md:px-6'>
+          <div className='container mx-auto px-6 md:px-12 lg:px-20 xl:px-32'>
             <div className='grid items-center gap-16 lg:grid-cols-1'>
               <div className='space-y-10'>
                 <div className='space-y-4'>
@@ -225,7 +227,7 @@ export default function Home() {
         >
           <div className='absolute inset-0 z-0 bg-[radial-gradient(circle_at_30%_30%,rgba(79,70,229,0.05),transparent_50%)]' />
 
-          <div className='relative z-10 container mx-auto px-4 md:px-6'>
+          <div className='relative z-10 container mx-auto px-6 md:px-12 lg:px-20 xl:px-32'>
             <div className='grid items-center gap-16 lg:grid-cols-2'>
               <div className='space-y-8'>
                 <div className='inline-flex h-14 w-14 items-center justify-center rounded-[1.5rem] bg-indigo-600 text-white shadow-xl shadow-indigo-600/20'>
@@ -274,14 +276,14 @@ export default function Home() {
 
         {/* Collaborative & Sovereign Section */}
         <section className='bg-background py-24 md:py-32'>
-          <div className='container mx-auto px-4 md:px-6'>
+          <div className='container mx-auto px-6 md:px-12 lg:px-20 xl:px-32'>
             <CalendarImportDemo />
           </div>
         </section>
 
         {/* CTA Section */}
         <section className='bg-background relative w-full overflow-hidden py-24 md:py-32'>
-          <div className='container mx-auto px-4 md:px-6'>
+          <div className='container mx-auto px-6 md:px-12 lg:px-20 xl:px-32'>
             <div className='bg-card relative flex flex-col items-center gap-8 overflow-hidden rounded-[3rem] border border-indigo-500/20 px-6 py-20 text-center shadow-2xl md:px-12'>
               {/* Background decoration for CTA */}
               <div className='absolute -top-24 -right-24 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl' />
@@ -316,8 +318,8 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className='border-border bg-card border-t px-4 py-16 md:px-6'>
-        <div className='container mx-auto'>
+      <footer className='border-border bg-card border-t py-16'>
+        <div className='container mx-auto px-6 md:px-12 lg:px-20 xl:px-32'>
           <div className='flex flex-col items-start justify-between gap-8 sm:flex-row'>
             <div className='flex flex-col gap-4'>
               <Link className='flex items-center gap-2' href='/'>
