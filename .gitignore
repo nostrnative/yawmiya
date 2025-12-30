@@ -36,5 +36,4 @@ android-keystore/
 *.njsproj
 *.sln
 *.sw?
-src-tauri/gen/android
 AGENTS.md
