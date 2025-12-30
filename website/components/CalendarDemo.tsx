@@ -56,28 +56,28 @@ export default function CalendarDemo() {
   const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   return (
-    <div className='animate-in fade-in slide-in-from-bottom-8 mx-auto w-full max-w-4xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl duration-1000 dark:border-zinc-800 dark:bg-zinc-950'>
+    <div className='animate-in fade-in slide-in-from-bottom-8 mx-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl duration-1000'>
       {/* Demo Header */}
-      <div className='flex items-center justify-between border-b border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50'>
-        <div className='flex items-center gap-2 text-lg font-semibold'>
+      <div className='flex items-center justify-between border-b border-border bg-muted/30 p-4'>
+        <div className='flex items-center gap-2 text-lg font-bold tracking-tight'>
           <span className='text-foreground'>
             {format(currentDate, 'MMMM yyyy')}
           </span>
         </div>
         <div className='flex gap-1.5'>
-          <div className='h-3 w-3 rounded-full border border-[#E0443E] bg-[#FF5F57]' />
-          <div className='h-3 w-3 rounded-full border border-[#D89E24] bg-[#FEBC2E]' />
-          <div className='h-3 w-3 rounded-full border border-[#1AAB29] bg-[#28C840]' />
+          <div className='h-3 w-3 rounded-full border border-red-500/20 bg-red-500/80' />
+          <div className='h-3 w-3 rounded-full border border-amber-500/20 bg-amber-500/80' />
+          <div className='h-3 w-3 rounded-full border border-emerald-500/20 bg-emerald-500/80' />
         </div>
       </div>
 
       <div className='flex flex-col'>
         {/* Grid Header */}
-        <div className='grid grid-cols-7 border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
+        <div className='grid grid-cols-7 border-b border-border bg-muted/10'>
           {weekDays.map((day) => (
             <div
               key={day}
-              className='py-2 text-center text-[10px] font-semibold tracking-widest text-zinc-500 uppercase'
+              className='py-3 text-center text-[10px] font-bold tracking-widest text-muted-foreground uppercase'
             >
               {day}
             </div>
@@ -94,16 +94,16 @@ export default function CalendarDemo() {
               <div
                 key={day.toString()}
                 className={cn(
-                  'group relative min-h-[80px] border-r border-b border-zinc-100 p-1 transition-colors hover:bg-zinc-50/50 sm:min-h-[100px] dark:border-zinc-800/50 dark:hover:bg-zinc-900/30',
+                  'group relative min-h-[80px] border-r border-b border-border/50 p-1 transition-colors hover:bg-muted/20 sm:min-h-[100px]',
                   !isSameMonth(day, monthStart) &&
-                    'bg-zinc-50/30 text-zinc-400 opacity-50 dark:bg-zinc-900/50',
-                  idx % 7 === 0 && 'border-l'
+                    'bg-muted/10 text-muted-foreground/50 opacity-50',
+                  idx % 7 === 0 && 'border-l-0'
                 )}
               >
                 <div className='mb-1 flex items-start justify-between'>
                   <span
                     className={cn(
-                      'flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium',
+                      'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold',
                       isToday(day) &&
                         'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30'
                     )}
@@ -116,7 +116,7 @@ export default function CalendarDemo() {
                     <div
                       key={event.id}
                       className={cn(
-                        'flex h-4 items-center truncate rounded-sm px-1 text-[9px] font-medium text-white shadow-sm sm:h-5 sm:text-[10px]'
+                        'flex h-4 items-center truncate rounded-sm px-1.5 text-[9px] font-bold text-white shadow-sm sm:h-5 sm:text-[10px]'
                       )}
                       style={{ backgroundColor: event.color }}
                     >

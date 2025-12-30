@@ -61,19 +61,19 @@ export default function MonthDemo() {
   const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   return (
-    <div className='w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-950'>
-      <div className='grid grid-cols-7 border-b border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-900/50'>
+    <div className='w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xl'>
+      <div className='grid grid-cols-7 border-b border-border bg-muted/30'>
         {weekDays.map((day) => (
           <div
             key={day}
-            className='py-2 text-center text-[10px] font-bold tracking-widest text-zinc-400 uppercase'
+            className='py-2.5 text-center text-[10px] font-bold tracking-widest text-muted-foreground uppercase'
           >
             {day.slice(0, 3)}
           </div>
         ))}
       </div>
       <div className='grid grid-cols-7'>
-        {days.map((day, idx) => {
+        {days.map((day) => {
           const dayEvents = DUMMY_EVENTS.filter(
             (e) => format(e.date, 'yyyy-MM-dd') === format(day, 'yyyy-MM-dd')
           );
@@ -81,30 +81,30 @@ export default function MonthDemo() {
             <div
               key={day.toString()}
               className={cn(
-                'relative min-h-[70px] border-r border-b border-zinc-100 p-1 transition-colors dark:border-zinc-800/50',
+                'relative min-h-[70px] border-r border-b border-border/50 p-1.5 transition-colors hover:bg-muted/10',
                 !isSameMonth(day, currentDate) &&
-                  'bg-zinc-50/30 opacity-50 dark:bg-zinc-900/30'
+                  'bg-muted/10 opacity-50'
               )}
             >
               <div className='mb-1 flex items-center justify-between'>
                 <span
                   className={cn(
                     'flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold',
-                    isToday(day) ? 'bg-indigo-600 text-white' : 'text-zinc-500'
+                    isToday(day) ? 'bg-indigo-600 text-white shadow-md' : 'text-muted-foreground'
                   )}
                 >
                   {format(day, 'd')}
                 </span>
               </div>
-              <div className='space-y-0.5'>
+              <div className='space-y-1'>
                 {dayEvents.map((event) => (
                   <div
                     key={event.id}
                     style={{ backgroundColor: event.color }}
                     className={cn(
-                      'relative flex h-[18px] items-center truncate rounded-sm px-1 text-[9px] font-bold text-white',
+                      'relative flex h-[18px] items-center truncate rounded-sm px-1.5 text-[9px] font-bold text-white shadow-sm',
                       !event.isOwn &&
-                        'ring-offset-0.5 ring-1 ring-indigo-500 dark:ring-indigo-400 dark:ring-offset-zinc-950'
+                        'ring-offset-0.5 ring-1 ring-indigo-500/50 dark:ring-indigo-400'
                     )}
                   >
                     {!event.isOwn && (

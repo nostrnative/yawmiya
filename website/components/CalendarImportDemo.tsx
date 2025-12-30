@@ -74,14 +74,14 @@ export default function CalendarImportDemo() {
 
         {/* Follow Mockup */}
         <div className='relative mx-auto w-full max-w-sm'>
-          <div className='absolute -inset-4 rounded-[40px] bg-gradient-to-tr from-pink-100 to-amber-100 opacity-40 blur-2xl dark:from-pink-900/20 dark:to-amber-900/20' />
-          <div className='relative overflow-hidden rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950'>
+          <div className='absolute -inset-4 rounded-[3rem] bg-gradient-to-tr from-pink-500/10 to-amber-500/10 opacity-40 blur-2xl' />
+          <div className='relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-2xl'>
             <div className='mb-6 flex items-center justify-between'>
               <div className='flex items-center gap-3'>
-                <div className='h-10 w-10 rounded-full bg-gradient-to-br from-zinc-100 to-zinc-200 dark:from-zinc-800 dark:to-zinc-900' />
+                <div className='h-10 w-10 rounded-full bg-gradient-to-br from-indigo-500/20 to-purple-500/20 shadow-inner' />
                 <div>
                   <p className='text-sm font-bold'>Alice</p>
-                  <p className='font-mono text-[10px] text-zinc-500'>
+                  <p className='font-mono text-[10px] text-muted-foreground'>
                     npub1alice...
                   </p>
                 </div>
@@ -91,23 +91,23 @@ export default function CalendarImportDemo() {
                 className={cn(
                   'rounded-full px-5 py-2 text-xs font-bold transition-all',
                   isFollowing
-                    ? 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
-                    : 'bg-indigo-600 text-white hover:scale-105'
+                    ? 'bg-muted text-muted-foreground'
+                    : 'bg-indigo-600 text-white hover:scale-105 shadow-lg shadow-indigo-500/30'
                 )}
               >
                 {isFollowing ? 'Following' : 'Follow'}
               </button>
             </div>
             <div className='space-y-3 opacity-60 grayscale-[0.5]'>
-              <div className='h-12 rounded-xl border border-zinc-100 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900' />
-              <div className='h-12 rounded-xl border border-zinc-100 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900' />
+              <div className='h-12 rounded-xl border border-border bg-muted/30' />
+              <div className='h-12 rounded-xl border border-border bg-muted/30' />
             </div>
           </div>
         </div>
       </div>
 
       {/* Visual Differentiation Section */}
-      <div className='rounded-[2.5rem] border border-border bg-card p-8 shadow-xl md:p-12'>
+      <div className='rounded-[2rem] border border-border bg-card p-8 shadow-xl md:p-12'>
         <div className='grid items-center gap-12 lg:grid-cols-5'>
           <div className='space-y-6 lg:col-span-2'>
             <h4 className='text-3xl font-bold tracking-tight'>
@@ -121,17 +121,17 @@ export default function CalendarImportDemo() {
             </p>
             <div className='space-y-4'>
               <div className='flex items-center gap-4 text-sm'>
-                <div className='h-5 w-5 rounded-full bg-indigo-600 ring-2 ring-indigo-500 ring-offset-2 ring-offset-card' />
-                <span className='font-semibold'>Imported Contact Event</span>
+                <div className='h-5 w-5 rounded-full bg-indigo-600 ring-2 ring-indigo-500 ring-offset-2 ring-offset-card shadow-sm' />
+                <span className='font-bold'>Imported Contact Event</span>
               </div>
               <div className='flex items-center gap-4 text-sm opacity-60'>
-                <div className='h-5 w-5 rounded-full bg-indigo-600' />
-                <span className='font-semibold'>Your Event</span>
+                <div className='h-5 w-5 rounded-full bg-indigo-600 shadow-sm' />
+                <span className='font-bold'>Your Event</span>
               </div>
             </div>
           </div>
           <div className='lg:col-span-3'>
-            <div className='rounded-2xl border border-border bg-background p-1 shadow-2xl'>
+            <div className='rounded-3xl border border-border bg-background/50 p-1.5 shadow-2xl backdrop-blur-sm'>
               <MonthDemo />
             </div>
           </div>
