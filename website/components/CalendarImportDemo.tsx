@@ -107,31 +107,33 @@ export default function CalendarImportDemo() {
       </div>
 
       {/* Visual Differentiation Section */}
-      <div className='rounded-[2.5rem] bg-zinc-900 p-8 text-white shadow-2xl md:p-12 dark:bg-zinc-900/50'>
+      <div className='rounded-[2.5rem] border border-border bg-card p-8 shadow-xl md:p-12'>
         <div className='grid items-center gap-12 lg:grid-cols-5'>
           <div className='space-y-6 lg:col-span-2'>
-            <h4 className='text-2xl font-bold tracking-tight'>
+            <h4 className='text-3xl font-bold tracking-tight'>
               Visual Differentiation
             </h4>
-            <p className='text-zinc-400'>
+            <p className='text-muted-foreground leading-relaxed'>
               Yawmiya uses a distinct visual language to identify imported
               events. A subtle <strong>ring</strong> and{' '}
               <strong>patterned accent bar</strong> let you know at a glance
               whose schedule you&apos;re looking at.
             </p>
-            <div className='space-y-3'>
-              <div className='flex items-center gap-3 text-sm'>
-                <div className='h-4 w-4 rounded-full bg-indigo-600 ring-2 ring-indigo-500 ring-offset-2 ring-offset-zinc-900' />
-                <span className='font-medium'>Imported Contact Event</span>
+            <div className='space-y-4'>
+              <div className='flex items-center gap-4 text-sm'>
+                <div className='h-5 w-5 rounded-full bg-indigo-600 ring-2 ring-indigo-500 ring-offset-2 ring-offset-card' />
+                <span className='font-semibold'>Imported Contact Event</span>
               </div>
-              <div className='flex items-center gap-3 text-sm opacity-60'>
-                <div className='h-4 w-4 rounded-full bg-indigo-600' />
-                <span className='font-medium'>Your Event</span>
+              <div className='flex items-center gap-4 text-sm opacity-60'>
+                <div className='h-5 w-5 rounded-full bg-indigo-600' />
+                <span className='font-semibold'>Your Event</span>
               </div>
             </div>
           </div>
           <div className='lg:col-span-3'>
-            <MonthDemo />
+            <div className='rounded-2xl border border-border bg-background p-1 shadow-2xl'>
+              <MonthDemo />
+            </div>
           </div>
         </div>
       </div>

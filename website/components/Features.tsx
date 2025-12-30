@@ -18,8 +18,9 @@ const features = [
     description:
       'Built on the open Nostr protocol (NIP-52). Your data lives on relays you choose, signed by keys only you own.',
     icon: Shield,
-    className: 'md:col-span-2 lg:col-span-2',
-    gradient: 'from-blue-500/10 to-indigo-500/10',
+    className: 'md:col-span-2 lg:col-span-2 row-span-2',
+    gradient: 'from-blue-500/20 via-indigo-500/10 to-transparent',
+    iconBg: 'bg-blue-500',
   },
   {
     title: 'RSVPs & Invites',
@@ -27,98 +28,106 @@ const features = [
       'Send invitations to any pubkey. Track RSVPs in real-time with Kind 31925 responses.',
     icon: Users,
     className: 'md:col-span-1 lg:col-span-1',
-    gradient: 'from-purple-500/10 to-pink-500/10',
+    gradient: 'from-purple-500/20 to-transparent',
+    iconBg: 'bg-purple-500',
   },
   {
-    title: 'Offline-First Sync',
+    title: 'Offline-First',
     description:
-      'Total reliability. Sync to your local relay for instant, offline access. Yawmiya works even when the internet doesn&apos;t.',
+      'Total reliability. Sync to your local relay for instant, offline access.',
     icon: CloudOff,
     className: 'md:col-span-1 lg:col-span-1',
-    gradient: 'from-emerald-500/10 to-teal-500/10',
-  },
-  {
-    title: 'Import & Follow',
-    description:
-      'Seamlessly subscribe to other users&apos; public calendars. Stay updated with your favorite creators and teammates.',
-    icon: UserPlus,
-    className: 'md:col-span-2 lg:col-span-1',
-    gradient: 'from-orange-500/10 to-yellow-500/10',
+    gradient: 'from-emerald-500/20 to-transparent',
+    iconBg: 'bg-emerald-500',
   },
   {
     title: 'Managed Spaces',
     description:
-      'Organize your time with Work, Personal, and Travel calendars using NIP-52 Kind 31924 lists.',
+      'Organize your time with Work, Personal, and Travel calendars.',
     icon: Layers,
     className: 'md:col-span-1 lg:col-span-1',
-    gradient: 'from-indigo-500/10 to-cyan-500/10',
+    gradient: 'from-indigo-500/20 to-transparent',
+    iconBg: 'bg-indigo-500',
   },
   {
-    title: 'Encrypted Reminders',
+    title: 'Encrypted DMs',
     description:
-      'Send private event reminders via encrypted DMs (Kind 4/1059) directly from your calendar.',
+      'Send private event reminders via encrypted DMs directly from your calendar.',
     icon: Lock,
     className: 'md:col-span-1 lg:col-span-1',
-    gradient: 'from-zinc-500/10 to-slate-500/10',
+    gradient: 'from-zinc-500/20 to-transparent',
+    iconBg: 'bg-zinc-800',
   },
   {
-    title: 'Vivid Customization',
+    title: 'Cross-Platform Experience',
     description:
-      'Assign custom colors to events and calendars. Support for repeating events up to 5 years.',
-    icon: Palette,
-    className: 'md:col-span-1 lg:col-span-1',
-    gradient: 'from-red-500/10 to-orange-500/10',
-  },
-  {
-    title: 'Cross-Platform',
-    description:
-      'Desktop, Web, and Mobile support. Seamlessly sync your schedule across all your devices.',
+      'Desktop, Web, and Mobile support. Seamlessly sync your schedule across all your devices with a unified experience.',
     icon: Smartphone,
     className: 'md:col-span-2 lg:col-span-2',
-    gradient: 'from-cyan-500/10 to-blue-500/10',
+    gradient: 'from-cyan-500/20 via-blue-500/10 to-transparent',
+    iconBg: 'bg-cyan-500',
+  },
+  {
+    title: 'Import & Follow',
+    description:
+      'Seamlessly subscribe to other users\' public calendars. Stay updated with your favorite creators.',
+    icon: UserPlus,
+    className: 'md:col-span-2 lg:col-span-2',
+    gradient: 'from-orange-500/20 via-yellow-500/10 to-transparent',
+    iconBg: 'bg-orange-500',
   },
 ];
 
 export default function Features() {
   return (
-    <section id='features' className='px-4 py-24 md:px-6'>
-      <div className='container mx-auto'>
-        <div className='mb-16 flex flex-col items-center text-center'>
-          <h2 className='text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl'>
+    <section id='features' className='relative overflow-hidden bg-background px-4 py-24 md:px-6'>
+      {/* Background decoration */}
+      <div className='absolute inset-0 z-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]' />
+      
+      <div className='container relative z-10 mx-auto'>
+        <div className='mb-20 flex flex-col items-center text-center'>
+          <div className='mb-4 inline-flex items-center rounded-full bg-indigo-500/10 px-3 py-1 text-sm font-semibold text-indigo-600 dark:text-indigo-400'>
+            Powerful Features
+          </div>
+          <h2 className='text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl lg:text-6xl'>
             Everything you expect, <br />
-            <span className='bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent'>
+            <span className='bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent'>
               built differently.
             </span>
           </h2>
-          <p className='mt-4 max-w-[700px] text-zinc-500 dark:text-zinc-400'>
-            Yawmiya isn&apos;t just another calendar. It&apos;s a sovereign tool
-            for time management that respects your privacy and the open web.
-          </p>
         </div>
 
-        <div className='grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-4'>
+        <div className='grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:grid-rows-3'>
           {features.map((feature, i) => (
             <div
               key={i}
               className={cn(
-                'group relative overflow-hidden rounded-3xl border border-zinc-200 bg-white p-8 transition-all hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700',
+                'group relative flex flex-col justify-between overflow-hidden rounded-[2rem] border border-border bg-card p-8 transition-all hover:border-indigo-500/30 hover:shadow-2xl hover:shadow-indigo-500/10',
                 feature.className
               )}
             >
               <div
                 className={cn(
-                  'absolute inset-0 bg-gradient-to-br opacity-0 transition-opacity group-hover:opacity-100',
+                  'absolute inset-0 bg-gradient-to-br opacity-0 transition-opacity duration-500 group-hover:opacity-100',
                   feature.gradient
                 )}
               />
+              
               <div className='relative z-10'>
-                <div className='mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-900 transition-all group-hover:scale-110 group-hover:bg-zinc-900 group-hover:text-white dark:bg-zinc-800 dark:text-zinc-100 dark:group-hover:bg-zinc-100 dark:group-hover:text-zinc-900'>
+                <div className={cn(
+                  'mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3',
+                  feature.iconBg
+                )}>
                   <feature.icon className='h-6 w-6' />
                 </div>
-                <h3 className='mb-2 text-xl font-bold'>{feature.title}</h3>
-                <p className='text-sm leading-relaxed text-zinc-500 dark:text-zinc-400'>
+                <h3 className='mb-3 text-2xl font-bold tracking-tight'>{feature.title}</h3>
+                <p className='text-muted-foreground leading-relaxed'>
                   {feature.description}
                 </p>
+              </div>
+              
+              <div className='relative z-10 mt-8 flex items-center text-sm font-medium text-indigo-600 opacity-0 transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100 dark:text-indigo-400'>
+                Learn more <Shield className='ml-2 h-4 w-4' />
               </div>
             </div>
           ))}

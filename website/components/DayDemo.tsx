@@ -63,11 +63,11 @@ export default function DayDemo() {
               )}
               style={{ top: '50px', height: '80px' }}
             >
-              <div className='absolute top-0 bottom-0 left-0 w-1 bg-indigo-500' />
+              <div className='absolute top-0 bottom-0 left-0 w-1 bg-[#4f46e5]' />
               <div className='pl-2'>
                 <div className='flex items-start justify-between'>
                   <span className='font-bold text-indigo-900 dark:text-indigo-100'>
-                    Team Strategy
+                    Global Sync
                   </span>
                   <Users className='h-3 w-3 text-indigo-500' />
                 </div>

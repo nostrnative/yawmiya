@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/table';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ModeToggle } from '@/components/mode-toggle';
 
 const relays = [
   { name: 'wss://relay.damus.io', status: 'online', latency: '120ms' },
@@ -27,27 +28,16 @@ const relays = [
 export default function StatusPage() {
   return (
     <div className='flex min-h-screen flex-col'>
-      <header className='flex h-14 items-center border-b px-4 font-sans lg:px-6'>
+      <header className='flex h-16 items-center border-b px-4 font-sans lg:px-6'>
         <Link className='flex items-center justify-center gap-2' href='/'>
           <Image src='/logo.png' alt='Yawmiya Logo' width={32} height={32} />
           <span className='text-xl font-bold tracking-wider uppercase'>
             Yawmiya
           </span>
         </Link>
-        <nav className='ml-auto flex gap-4 sm:gap-6'>
-          <Link
-            className='text-sm font-medium underline-offset-4 hover:underline'
-            href='/#features'
-          >
-            Features
-          </Link>
-          <Link
-            className='text-sm font-medium underline-offset-4 hover:underline'
-            href='/status'
-          >
-            Status
-          </Link>
-        </nav>
+        <div className='ml-auto flex items-center gap-4'>
+          <ModeToggle />
+        </div>
       </header>
 
       <main className='container mx-auto flex-1 px-4 py-10 font-sans'>
