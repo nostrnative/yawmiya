@@ -139,6 +139,12 @@ export default function StatusPage() {
             </Link>
             <Link
               className='text-xs underline-offset-4 hover:underline'
+              href='/privacy'
+            >
+              Privacy
+            </Link>
+            <Link
+              className='text-xs underline-offset-4 hover:underline'
               href='/status'
             >
               Status

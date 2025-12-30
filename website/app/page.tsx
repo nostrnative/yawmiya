@@ -349,6 +349,12 @@ export default function Home() {
                 </h4>
                 <Link
                   className='text-muted-foreground hover:text-foreground text-sm transition-colors'
+                  href='/privacy'
+                >
+                  Privacy
+                </Link>
+                <Link
+                  className='text-muted-foreground hover:text-foreground text-sm transition-colors'
                   href='#features'
                 >
                   Features
