@@ -139,20 +139,23 @@ export default function EditEventModal({
 
   // Fetch profiles for invitees
   useEffect(() => {
-    if (isOpen && initialEvent?.invitees && initialEvent.invitees.length > 0) {
+    if (isOpen && selectedInvitees.length > 0) {
       const fetchInvitees = async () => {
         const relays = getAllRelays();
-        const fetched = await nostrApi.fetchProfiles(
-          initialEvent.invitees,
-          relays
+        // Only fetch profiles we don't have yet
+        const missingPubkeys = selectedInvitees.filter(
+          (pk) => !inviteeProfiles[pk]
         );
+        if (missingPubkeys.length === 0) return;
+
+        const fetched = await nostrApi.fetchProfiles(missingPubkeys, relays);
         const map: Record<string, UserProfile> = {};
         fetched.forEach((p) => (map[p.pubkey] = p));
         setInviteeProfiles((prev) => ({ ...prev, ...map }));
       };
       fetchInvitees();
     }
-  }, [isOpen, initialEvent, getAllRelays]);
+  }, [isOpen, selectedInvitees, getAllRelays, inviteeProfiles]);
 
   // Initialize form when modal opens or props change
   useEffect(() => {
@@ -794,36 +797,38 @@ export default function EditEventModal({
               </div>
             </div>
 
-            {initialEvent && !isPrivate && (
+            {!isPrivate && selectedInvitees.length > 0 && (
               <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
                 <div className='flex items-center justify-between'>
-                  <Label>Invitee Status</Label>
-                  <div className='flex gap-2 text-xs'>
-                    <span className='flex items-center gap-1 text-green-600 dark:text-green-400'>
-                      <Check className='h-3 w-3' />{' '}
-                      {rsvps.filter((r) => r.status === 'accepted').length}
-                    </span>
-                    <span className='flex items-center gap-1 text-red-600 dark:text-red-400'>
-                      <X className='h-3 w-3' />{' '}
-                      {rsvps.filter((r) => r.status === 'declined').length}
-                    </span>
-                    <span className='flex items-center gap-1 text-yellow-600 dark:text-yellow-400'>
-                      <HelpCircle className='h-3 w-3' />{' '}
-                      {rsvps.filter((r) => r.status === 'tentative').length}
-                    </span>
-                  </div>
+                  <Label>
+                    {initialEvent ? 'Invitee Status' : 'Invited Guests'}
+                  </Label>
+                  {initialEvent && (
+                    <div className='flex gap-2 text-xs'>
+                      <span className='flex items-center gap-1 text-green-600 dark:text-green-400'>
+                        <Check className='h-3 w-3' />{' '}
+                        {rsvps.filter((r) => r.status === 'accepted').length}
+                      </span>
+                      <span className='flex items-center gap-1 text-red-600 dark:text-red-400'>
+                        <X className='h-3 w-3' />{' '}
+                        {rsvps.filter((r) => r.status === 'declined').length}
+                      </span>
+                      <span className='flex items-center gap-1 text-yellow-600 dark:text-yellow-400'>
+                        <HelpCircle className='h-3 w-3' />{' '}
+                        {rsvps.filter((r) => r.status === 'tentative').length}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
-                {initialEvent.invitees.length > 0 && (
-                  <InviteeList
-                    invitees={initialEvent.invitees}
-                    rsvps={rsvps}
-                    inviteeProfiles={inviteeProfiles}
-                    className='mt-2'
-                  />
-                )}
+                <InviteeList
+                  invitees={selectedInvitees}
+                  rsvps={rsvps}
+                  inviteeProfiles={inviteeProfiles}
+                  className='mt-2'
+                />
 
-                {!isCreator && (
+                {initialEvent && !isCreator && (
                   <div className='mt-2 flex flex-wrap justify-end gap-2'>
                     <Button
                       size='sm'

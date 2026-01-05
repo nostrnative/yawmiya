@@ -28,9 +28,23 @@ export default function ContactSelector({
       const fetchContacts = async () => {
         setLoading(true);
         const fetchedContacts = await nostrApi.fetchContactList(pubkey, relays);
-        setContacts(fetchedContacts);
+
+        // Ensure all selected pubkeys are in the contacts list for display
+        const contactPubkeys = new Set(fetchedContacts.map((c) => c.pubkey));
+        const additionalContacts: Contact[] = [];
+
+        for (const spk of selectedPubkeys) {
+          if (!contactPubkeys.has(spk) && spk !== pubkey) {
+            additionalContacts.push({ pubkey: spk, alias: null });
+            contactPubkeys.add(spk);
+          }
+        }
+
+        const allContacts = [...fetchedContacts, ...additionalContacts];
+        setContacts(allContacts);
+
         // Fetch profiles for these contacts
-        const pks = fetchedContacts.map((c) => c.pubkey);
+        const pks = allContacts.map((c) => c.pubkey);
         if (pks.length > 0) {
           const fetchedProfiles = await nostrApi.fetchProfiles(pks, relays);
           const profileMap: Record<string, UserProfile> = {};
@@ -43,7 +57,7 @@ export default function ContactSelector({
       };
       fetchContacts();
     }
-  }, [pubkey, relays]);
+  }, [pubkey, relays, selectedPubkeys.length]); // Re-run if length changes to pick up new manual additions
 
   const toggleSelection = (pk: string) => {
     if (multiple) {
