@@ -17,6 +17,10 @@ import {
   CloudOff,
   Shield,
   ShieldCheck,
+  Copy,
+  Check,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 export default function Settings() {
@@ -62,7 +66,17 @@ export default function Settings() {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
   const [contactSearch, setContactSearch] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [showNsec, setShowNsec] = useState(false);
   const queryClient = useQueryClient();
+
+  const handleCopyNsec = async () => {
+    if (nsec) {
+      await navigator.clipboard.writeText(nsec);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   const handleLocalRelayChange = (value: string) => {
     setInputLocalRelay(value);
@@ -233,11 +247,41 @@ export default function Settings() {
             <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
               Account
             </h3>
-            <div className='flex flex-col rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
-              <p className='text-sm text-zinc-500'>Public Key:</p>
-              <code className='truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                {pubkey}
-              </code>
+            <div className='flex flex-col gap-3 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
+              <div>
+                <p className='text-sm font-medium text-zinc-500'>Public Key:</p>
+                <code className='block truncate text-xs text-zinc-800 dark:text-zinc-200'>
+                  {pubkey}
+                </code>
+              </div>
+              <div>
+                <p className='text-sm font-medium text-zinc-500'>
+                  Private Key (nsec):
+                </p>
+                <div className='mt-1 flex items-center gap-2'>
+                  <code className='flex-1 truncate text-xs text-zinc-800 dark:text-zinc-200'>
+                    {showNsec ? nsec : 'nsec1' + '•'.repeat(50)}
+                  </code>
+                  <button
+                    onClick={() => setShowNsec(!showNsec)}
+                    className='rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'
+                    title={showNsec ? 'Hide' : 'Show'}
+                  >
+                    {showNsec ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                  <button
+                    onClick={handleCopyNsec}
+                    className='rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'
+                    title='Copy nsec'
+                  >
+                    {copied ? (
+                      <Check size={16} className='text-green-600' />
+                    ) : (
+                      <Copy size={16} />
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
             <div className='flex items-end justify-end'>
               <button
