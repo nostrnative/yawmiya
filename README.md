@@ -18,18 +18,35 @@
 
 ---
 
-**Yawmiya** (Arabic for _Daily_ or _Journal_) is a next-generation calendar built with **Tauri v2**, **React 19**, and the **Nostr protocol**. It reclaims your schedule from centralized providers, offering a seamless, cross-platform experience with privacy at its core.
+**Yawmiya** (Arabic for _Daily_ or _Journal_) is a next-generation decentralized calendar built with **Tauri v2**, **React 19**, and the **Nostr protocol**. It reclaims your schedule from centralized providers, offering a sovereign, private, and cross-platform experience.
 
-## ✨ Key Features
+## 🌟 Sovereign Identity, Absolute Control
 
-- 🌐 **Decentralized Sync**: Your calendar follows you across devices via Nostr relays (NIP-52). No cloud accounts required.
-- 📱 **Cross-Platform**: Native performance on Desktop and Mobile.
+Yawmiya is built on the belief that your time is your own. By leveraging the Nostr protocol (NIP-52), we provide a scheduling experience where you own your data, your keys, and your digital persona.
 
-  **IMPORTANT**: Currently, only **Android** builds are officially supported and tested for mobile.
+### 🛡️ Core Principles
 
-- 🔒 **Privacy First**: All data is signed locally with your private keys. You own your schedule.
-- 🎨 **Modern Aesthetic**: A beautiful, fluid interface built with Tailwind v4 and Shadcn UI.
-- 🔔 **Local Intelligence**: System-level notifications and reminders that work offline.
+- **Sovereign Identity**: Total control over your digital persona. No "Sign in with Google" required.
+- **Universal Standard**: Full compatibility with **NIP-52** (Calendar Events).
+- **Global Sync**: Real-time, relay-based updates across all your devices.
+- **End-to-End Privacy**: Encrypted metadata and events ensure your schedule remains your business.
+
+## ✨ Powerful Features
+
+Everything you expect from a modern calendar, built differently.
+
+- 📅 **Nostr Native**: Your data lives on relays you choose, signed by keys only you own.
+- 💌 **RSVPs & Invites**: Send invitations to any pubkey. Track RSVPs in real-time with Kind 31925 responses.
+- 🔌 **Offline-First**: Total reliability. Sync to a local relay for instant, offline access that pushes to the network when you're back.
+- 📂 **Managed Spaces**: Organize your life with distinct Work, Personal, and Travel calendars (Kind 31924).
+- 🔐 **Encrypted DMs**: Send private event reminders via encrypted direct messages directly from your calendar.
+- 🛰️ **Import & Follow**: Subscribe to public calendars from your favorite creators, teammates, or public figures.
+- 🤝 **Collaborative Sovereignty**: Integrated team schedules that remain visually distinct from your personal events.
+
+## 📱 Cross-Platform Experience
+
+Yawmiya delivers a unified experience across Desktop, Web, and Mobile.
+**Note**: Currently, **Android** is the primary supported mobile platform.
 
 ## 🚀 Tech Stack
 
@@ -78,3 +95,11 @@ npm run tauri build
 - `src/hooks`: Reactive business logic & Nostr data fetching.
 - `src/lib`: State management and API abstractions.
 - `src-tauri/src`: Performant Rust backend for Nostr, sync, and notifications.
+
+---
+
+## 🕊️ Reclaim your Yawmiya
+
+Join the decentralized revolution. Yawmiya is **open source**, **transparent**, and **forever free**. Take the first step towards true sovereignty and own your life.
+
+© 2025 The People. Built on Nostr.
