@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import * as nostr from 'nostr-native-plugin';
+import * as nostr from 'tauri-plugin-nostr-native';
 
 export interface CalendarEventRequest {
   title: string;
