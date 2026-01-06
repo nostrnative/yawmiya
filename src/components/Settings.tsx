@@ -131,8 +131,8 @@ export default function Settings() {
       const pubkey = await nostrApi.verifyNsec(keyToVerify.trim());
       setCredentials(keyToVerify.trim(), pubkey);
       queryClient.invalidateQueries();
-    } catch (e: any) {
-      setError(e.toString());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -144,8 +144,11 @@ export default function Settings() {
       const newKey = await nostrApi.generateNsec();
       setInputNsec(newKey);
       await verifyAndConnect(newKey);
-    } catch (e: any) {
-      setError('Failed to generate keys: ' + e.toString());
+    } catch (e) {
+      setError(
+        'Failed to generate keys: ' +
+          (e instanceof Error ? e.message : String(e))
+      );
       setLoading(false);
     }
   };
@@ -183,8 +186,8 @@ export default function Settings() {
       await updateSync();
       await nostrApi.triggerSync();
       queryClient.invalidateQueries();
-    } catch (e: any) {
-      setError('Sync failed: ' + e.toString());
+    } catch (e) {
+      setError('Sync failed: ' + (e instanceof Error ? e.message : String(e)));
     } finally {
       setSyncing(false);
     }

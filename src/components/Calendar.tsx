@@ -26,6 +26,7 @@ import {
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { useEvents } from '@/hooks/useEvents';
+import { CalendarEventRequest } from '@/lib/api';
 import { useCalendars } from '@/hooks/useCalendars';
 import { useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
@@ -95,7 +96,9 @@ export default function Calendar() {
     setShowCreateModal(true);
   };
 
-  const handleEventPublished = async (eventsToPublish: any[]) => {
+  const handleEventPublished = async (
+    eventsToPublish: CalendarEventRequest[]
+  ) => {
     // Publish all events
     try {
       await publishEvents(eventsToPublish);

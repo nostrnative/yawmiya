@@ -181,7 +181,7 @@ function MonthSmallGrid({
         }).forEach((day) => {
           eventDays.add(day.toDateString());
         });
-      } catch (e) {
+      } catch {
         // Handle invalid intervals
       }
     }

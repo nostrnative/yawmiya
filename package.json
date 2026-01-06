@@ -12,7 +12,8 @@
     "android": "tauri android",
     "ios": "tauri ios",
     "format-check": "prettier --check --ignore-path .gitignore .",
-    "format-fix": "prettier --write --ignore-path .gitignore ."
+    "format-fix": "prettier --write --ignore-path .gitignore .",
+    "test": "npm run lint && tsc -b && cd src-tauri && cargo fmt -- --check && cargo clippy -- -D warnings && cargo test"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

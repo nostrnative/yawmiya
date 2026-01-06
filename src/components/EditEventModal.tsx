@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
-import { nostrApi, UserProfile } from '@/lib/api';
+import { nostrApi, UserProfile, CalendarEventRequest } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -72,7 +72,7 @@ interface EditEventModalProps {
   initialEvent: ParsedEvent | null;
   calendars: { identifier: string; name: string }[];
   defaultCalendarId: string | null;
-  onEventPublished: (events: any[]) => Promise<void>;
+  onEventPublished: (events: CalendarEventRequest[]) => Promise<void>;
   onEventDeleted: (id: string | string[]) => Promise<void>;
   events: ParsedEvent[];
 }
@@ -394,7 +394,7 @@ export default function EditEventModal({
       parentId = crypto.randomUUID();
     }
 
-    const eventsToPublish: any[] = [];
+    const eventsToPublish: CalendarEventRequest[] = [];
     const idsToDelete: string[] = [];
 
     if (initialEvent) {
@@ -410,7 +410,7 @@ export default function EditEventModal({
     }
 
     while (iterations < MAX_ITERATIONS) {
-      const eventData: any = {
+      const eventData: CalendarEventRequest = {
         title,
         description,
         start: Math.floor(currentStart.getTime() / 1000),
@@ -438,7 +438,7 @@ export default function EditEventModal({
         eventData.parent = initialEvent.parent;
       }
 
-      (eventData as any).reminder_minutes = parseInt(reminderMinutes);
+      eventData.reminder_minutes = parseInt(reminderMinutes);
       eventsToPublish.push(eventData);
 
       if (effectiveRepeatFreq === 'none') break;
@@ -758,7 +758,7 @@ export default function EditEventModal({
                       'h-6 w-6 rounded-full border border-zinc-200 transition-all dark:border-zinc-700',
                       color === c
                         ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
-                        : !!initialEvent?.parent
+                        : initialEvent?.parent
                           ? 'cursor-not-allowed opacity-50'
                           : 'hover:scale-110'
                     )}

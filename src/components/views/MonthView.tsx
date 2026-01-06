@@ -29,7 +29,10 @@ import { useAppStore } from '@/lib/store';
 
 // Event layout calculation for consistent multi-day positioning
 function calculateEventLayout(events: ParsedEvent[], days: Date[]) {
-  const eventLayout = new Map<string, { level: number; color: any }>();
+  const eventLayout = new Map<
+    string,
+    { level: number; color: ReturnType<typeof getEventColor> }
+  >();
   const dayEventLevels = new Map<string, Set<number>>();
 
   // Initialize day tracking
@@ -175,7 +178,7 @@ export default function MonthView({
       const newDate = new Date(dateStr);
       setSelection((prev) => {
         if (!prev) return null;
-        let { start, end } = prev;
+        const { start, end } = prev;
 
         if (resizeState === 'creating') {
           return { start, end: newDate };
