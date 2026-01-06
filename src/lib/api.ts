@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import * as nostr from 'nostr-native-plugin';
 
 export interface CalendarEventRequest {
   title: string;
@@ -54,15 +55,15 @@ export interface UserProfile {
 
 export const nostrApi = {
   verifyNsec: async (nsec: string): Promise<string> => {
-    return await invoke('verify_nsec', { nsec });
+    return await nostr.verifyNsec(nsec);
   },
 
   parsePubkey: async (pubkey: string): Promise<string> => {
-    return await invoke('parse_pubkey', { pubkey });
+    return await nostr.parsePubkey(pubkey);
   },
 
   generateNsec: async (): Promise<string> => {
-    return await invoke('generate_new_nsec');
+    return await nostr.generateNewNsec();
   },
 
   fetchEvents: async (
@@ -73,10 +74,8 @@ export const nostrApi = {
     rangeEnd?: number,
     authors?: string[]
   ): Promise<NostrEvent[]> => {
-    return await invoke('fetch_calendar_events', {
-      pubkey,
+    return await nostr.fetchCalendarEvents(pubkey, relays, {
       nsec,
-      relays,
       rangeStart,
       rangeEnd,
       authors,
@@ -88,7 +87,7 @@ export const nostrApi = {
     relays: string[],
     eventData: CalendarEventRequest
   ): Promise<string> => {
-    return await invoke('publish_calendar_event', { nsec, relays, eventData });
+    return await nostr.publishCalendarEvent(nsec, relays, eventData);
   },
 
   publishBatchEvents: async (
@@ -131,7 +130,7 @@ export const nostrApi = {
     pubkeys: string[],
     relays: string[]
   ): Promise<UserProfile[]> => {
-    return await invoke('fetch_profiles', { pubkeys, relays });
+    return await nostr.fetchProfiles(pubkeys, relays);
   },
 
   sendDirectMessage: async (

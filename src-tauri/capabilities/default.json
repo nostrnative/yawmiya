@@ -9,6 +9,7 @@
     "fs:allow-read-text-file",
     "fs:allow-write-text-file",
     "dialog:default",
-    "notification:default"
+    "notification:default",
+    "nostrnative:default"
   ]
 }

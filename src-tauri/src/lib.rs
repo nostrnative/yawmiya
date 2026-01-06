@@ -1,4 +1,3 @@
-mod commands;
 mod reminders;
 mod sync;
 
@@ -53,11 +52,13 @@ pub fn run() {
         settings: Arc::new(RwLock::new(SyncSettings::default())),
     };
 
+    // let nostr_handler = nostrnative::tauri_plugin::invoke_handler::<tauri::Wry>();
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(nostrnative::init())
         .manage(reminder_manager)
         .manage(sync_manager)
         .manage(sync_settings_state)
@@ -76,29 +77,21 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::greet,
-            commands::nostr::verify_nsec,
-            commands::nostr::parse_pubkey,
-            commands::nostr::generate_new_nsec,
-            commands::nostr::fetch_calendar_events,
-            commands::nostr::publish_calendar_event,
-            commands::nostr::publish_batch_calendar_events,
-            commands::nostr::delete_calendar_event,
-            commands::nostr::fetch_contact_list,
-            commands::nostr::update_contact_list,
-            commands::nostr::fetch_profiles,
-            commands::nostr::send_direct_message,
-            commands::nostr::fetch_calendars,
-            commands::nostr::publish_calendar,
-            commands::nostr::delete_calendar,
-            commands::nostr::fetch_rsvps,
-            commands::nostr::fetch_user_rsvps,
-            commands::nostr::fetch_received_rsvps,
-            commands::nostr::publish_rsvp,
             update_reminder_settings,
             update_sync_settings,
-            trigger_sync
+            trigger_sync,
         ])
+        // .invoke_handler(move |invoke| match invoke.message.command() {
+        //     "update_reminder_settings" | "update_sync_settings" | "trigger_sync" => {
+        //         let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        //             update_reminder_settings,
+        //             update_sync_settings,
+        //             trigger_sync
+        //         ];
+        //         handler(invoke)
+        //     }
+        //     _ => nostr_handler(invoke),
+        // })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
