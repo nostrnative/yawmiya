@@ -135,7 +135,11 @@ export default function Settings() {
       }
 
       const pubkey = await nostrApi.verifyNsec(keyToVerify.trim());
-      setCredentials(keyToVerify.trim(), pubkey, currentClientNsec || undefined);
+      setCredentials(
+        keyToVerify.trim(),
+        pubkey,
+        currentClientNsec || undefined
+      );
       queryClient.invalidateQueries();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -270,7 +274,10 @@ export default function Settings() {
                 </p>
                 <div className='mt-1 flex items-center gap-2'>
                   <code className='flex-1 truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                    {showNsec ? nsec : (nsec.startsWith('bunker://') ? 'bunker://' : 'nsec1') + '•'.repeat(50)}
+                    {showNsec
+                      ? nsec
+                      : (nsec.startsWith('bunker://') ? 'bunker://' : 'nsec1') +
+                        '•'.repeat(50)}
                   </code>
                   <button
                     onClick={() => setShowNsec(!showNsec)}

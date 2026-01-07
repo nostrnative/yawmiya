@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import * as nostr from 'tauri-plugin-nostr-native';
+import * as nostr from 'tauri-plugin-nostrnative';
 
 export interface CalendarEventRequest {
   title: string;
@@ -90,7 +90,12 @@ export const nostrApi = {
     eventData: CalendarEventRequest,
     clientNsec?: string
   ): Promise<string> => {
-    return await nostr.publishCalendarEvent(nsec, relays, eventData, clientNsec);
+    return await nostr.publishCalendarEvent(
+      nsec,
+      relays,
+      eventData,
+      clientNsec
+    );
   },
 
   publishBatchEvents: async (
@@ -99,7 +104,12 @@ export const nostrApi = {
     events: CalendarEventRequest[],
     clientNsec?: string
   ): Promise<string[]> => {
-    return await nostr.publishBatchCalendarEvents(nsec, relays, events, clientNsec);
+    return await nostr.publishBatchCalendarEvents(
+      nsec,
+      relays,
+      events,
+      clientNsec
+    );
   },
 
   deleteEvent: async (
@@ -142,7 +152,13 @@ export const nostrApi = {
     relays: string[],
     clientNsec?: string
   ): Promise<string> => {
-    return await nostr.sendDirectMessage(nsec, receiverPubkey, message, relays, clientNsec);
+    return await nostr.sendDirectMessage(
+      nsec,
+      receiverPubkey,
+      message,
+      relays,
+      clientNsec
+    );
   },
 
   updateReminderSettings: async (settings: {

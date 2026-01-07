@@ -298,7 +298,12 @@ export function useEvents(
   const deleteEventMutation = useMutation({
     mutationFn: (id: string | string[]) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.deleteEvent(nsec, getAllRelays(), id, clientNsec || undefined);
+      return nostrApi.deleteEvent(
+        nsec,
+        getAllRelays(),
+        id,
+        clientNsec || undefined
+      );
     },
     onMutate: async (deletedEventId) => {
       await queryClient.cancelQueries({ queryKey: ['events'] });
