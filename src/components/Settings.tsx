@@ -26,6 +26,7 @@ import {
 export default function Settings() {
   const {
     nsec,
+    clientNsec,
     pubkey,
     setCredentials,
     relays,
@@ -128,8 +129,13 @@ export default function Settings() {
     setLoading(true);
     setError('');
     try {
+      let currentClientNsec = clientNsec;
+      if (keyToVerify.trim().startsWith('bunker://') && !currentClientNsec) {
+        currentClientNsec = await nostrApi.generateNsec();
+      }
+
       const pubkey = await nostrApi.verifyNsec(keyToVerify.trim());
-      setCredentials(keyToVerify.trim(), pubkey);
+      setCredentials(keyToVerify.trim(), pubkey, currentClientNsec || undefined);
       queryClient.invalidateQueries();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -199,6 +205,7 @@ export default function Settings() {
       remote_relays: relays,
       pubkey,
       nsec,
+      client_nsec: clientNsec,
       interval_minutes: syncIntervalMinutes,
       enabled: syncEnabled,
       only_contacts: onlyContacts,
@@ -259,11 +266,11 @@ export default function Settings() {
               </div>
               <div>
                 <p className='text-sm font-medium text-zinc-500'>
-                  Private Key (nsec):
+                  Private Key (nsec) / Bunker:
                 </p>
                 <div className='mt-1 flex items-center gap-2'>
                   <code className='flex-1 truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                    {showNsec ? nsec : 'nsec1' + '•'.repeat(50)}
+                    {showNsec ? nsec : (nsec.startsWith('bunker://') ? 'bunker://' : 'nsec1') + '•'.repeat(50)}
                   </code>
                   <button
                     onClick={() => setShowNsec(!showNsec)}
@@ -285,6 +292,27 @@ export default function Settings() {
                   </button>
                 </div>
               </div>
+              {clientNsec && nsec.startsWith('bunker://') && (
+                <div>
+                  <p className='text-sm font-medium text-zinc-500'>
+                    Client Key (for Bunker):
+                  </p>
+                  <div className='mt-1 flex items-center gap-2'>
+                    <code className='flex-1 truncate text-xs text-zinc-800 dark:text-zinc-200'>
+                      {showNsec ? clientNsec : 'nsec1' + '•'.repeat(50)}
+                    </code>
+                    <button
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(clientNsec);
+                      }}
+                      className='rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'
+                      title='Copy client nsec'
+                    >
+                      <Copy size={16} />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
             <div className='flex items-end justify-end'>
               <button
@@ -789,14 +817,14 @@ export default function Settings() {
       <div className='space-y-6'>
         <div>
           <label className='mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300'>
-            Nostr Private Key (nsec)
+            Nostr Private Key (nsec) or Bunker URL
           </label>
           <input
             type='password'
             value={inputNsec}
             onChange={(e) => setInputNsec(e.target.value)}
             className='w-full rounded-md border border-zinc-300 bg-transparent p-2 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-zinc-700'
-            placeholder='nsec1...'
+            placeholder='nsec1... or bunker://...'
           />
         </div>
 

@@ -19,6 +19,7 @@ export function useNotifications() {
   const {
     pubkey,
     nsec,
+    clientNsec,
     getAllRelays,
     lastNotificationVisit,
     setLastNotificationVisit,
@@ -42,7 +43,11 @@ export function useNotifications() {
       const rawEvents = await nostrApi.fetchEvents(
         pubkey,
         getAllRelays(),
-        nsec || undefined
+        nsec || undefined,
+        undefined,
+        undefined,
+        undefined,
+        clientNsec || undefined
         // No range limits -> fetch all
       );
       return rawEvents.map(parseNostrEvent);

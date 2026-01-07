@@ -58,6 +58,7 @@ export function useEvents(
   const {
     pubkey,
     nsec,
+    clientNsec,
     selectedCalendarId,
     getAllRelays,
     onlyContacts,
@@ -90,7 +91,8 @@ export function useEvents(
         nsec || undefined,
         useDifferentTimestamp ? rangeStart : undefined,
         useDifferentTimestamp ? rangeEnd : undefined,
-        authors
+        authors,
+        clientNsec || undefined
       );
 
       const parsed = rawEvents.map(parseNostrEvent);
@@ -116,6 +118,7 @@ export function useEvents(
       getAllRelays,
       useDifferentTimestamp,
       nsec,
+      clientNsec,
       selectedContactPubkeys,
     ]
   );
@@ -220,7 +223,8 @@ export function useEvents(
       return nostrApi.publishBatchEvents(
         nsec,
         getAllRelays(),
-        eventsWithTimestamp
+        eventsWithTimestamp,
+        clientNsec || undefined
       );
     },
     onMutate: async (newEvents) => {
@@ -294,7 +298,7 @@ export function useEvents(
   const deleteEventMutation = useMutation({
     mutationFn: (id: string | string[]) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.deleteEvent(nsec, getAllRelays(), id);
+      return nostrApi.deleteEvent(nsec, getAllRelays(), id, clientNsec || undefined);
     },
     onMutate: async (deletedEventId) => {
       await queryClient.cancelQueries({ queryKey: ['events'] });

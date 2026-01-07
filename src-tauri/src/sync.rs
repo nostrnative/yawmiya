@@ -1,4 +1,5 @@
 use nostr_sdk::prelude::*;
+use nostrnative::utils::get_client_with_signer;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,6 +14,7 @@ pub struct SyncSettings {
     pub remote_relays: Vec<String>,
     pub pubkey: Option<String>,
     pub nsec: Option<String>,
+    pub client_nsec: Option<String>,
     pub interval_minutes: u64,
     pub enabled: bool,
     pub only_contacts: bool,
@@ -27,6 +29,7 @@ impl Default for SyncSettings {
             remote_relays: Vec::new(),
             pubkey: None,
             nsec: None,
+            client_nsec: None,
             interval_minutes: 5,
             enabled: false,
             only_contacts: true,
@@ -79,6 +82,7 @@ impl SyncManager {
         let pubkey_str = current_settings.pubkey.unwrap();
         let nsec = current_settings.nsec.unwrap();
         let interested_pks = current_settings.interested_contact_pubkeys;
+        let client_nsec = current_settings.client_nsec;
 
         let public_key = PublicKey::from_hex(&pubkey_str).map_err(|e| e.to_string())?;
         let interested_public_keys: Vec<PublicKey> = interested_pks
@@ -93,6 +97,7 @@ impl SyncManager {
             &nsec,
             public_key,
             interested_public_keys,
+            client_nsec,
         )
         .await
     }
@@ -117,6 +122,7 @@ impl SyncManager {
             let pubkey_str = current_settings.pubkey.unwrap();
             let nsec = current_settings.nsec.unwrap();
             let interested_pks = current_settings.interested_contact_pubkeys;
+            let client_nsec = current_settings.client_nsec;
 
             let desired_duration = Duration::from_secs(current_settings.interval_minutes * 60);
             if interval.period() != desired_duration && desired_duration.as_secs() > 0 {
@@ -138,6 +144,7 @@ impl SyncManager {
                         &nsec,
                         public_key,
                         interested_public_keys,
+                        client_nsec,
                     )
                     .await;
             }
@@ -152,6 +159,7 @@ impl SyncManager {
         nsec: &str,
         public_key: PublicKey,
         interested_contact_pubkeys: Vec<PublicKey>,
+        client_nsec: Option<String>,
     ) -> Result<(), String> {
         let local_available = self.check_relay_available(local_relay).await;
         let mut max_timestamp = 0;
@@ -210,6 +218,7 @@ impl SyncManager {
                     nsec,
                     public_key,
                     contact_pks.clone(),
+                    client_nsec.as_deref(),
                 )
                 .await
             {
@@ -226,6 +235,7 @@ impl SyncManager {
                         public_key,
                         local_available,
                         contact_pks.clone(),
+                        client_nsec.as_deref(),
                     )
                     .await
                 {
@@ -301,8 +311,8 @@ impl SyncManager {
         nsec: &str,
         public_key: PublicKey,
         contact_pks: Arc<std::collections::HashSet<PublicKey>>,
+        client_nsec: Option<&str>,
     ) -> Result<u64, String> {
-        let keys = Keys::parse(nsec).map_err(|e| e.to_string())?;
         let mut max_ts = 0;
 
         let (local_events, _) = self
@@ -355,9 +365,8 @@ impl SyncManager {
                 .collect();
 
             if !missing.is_empty() {
-                let client = self
-                    .get_client_with_keys(&keys, &[remote_relay.to_string()])
-                    .await?;
+                let client =
+                    get_client_with_signer(nsec, &[local_relay.to_string()], client_nsec).await?;
                 for event in &missing {
                     let _ = client.send_event(event).await;
                 }
@@ -385,12 +394,12 @@ impl SyncManager {
         public_key: PublicKey,
         local_available: bool,
         contact_pks: Arc<std::collections::HashSet<PublicKey>>,
+        client_nsec: Option<&str>,
     ) -> Result<u64, String> {
         if !local_available {
             return Ok(0);
         }
 
-        let keys = Keys::parse(nsec).map_err(|e| e.to_string())?;
         let mut max_ts = 0;
 
         let (local_events, _) = self
@@ -434,9 +443,12 @@ impl SyncManager {
             .collect();
 
         if !missing.is_empty() {
-            let client = self
-                .get_client_with_keys(&keys, &[local_relay.to_string()])
-                .await?;
+            let client = nostrnative::utils::get_client_with_signer(
+                nsec,
+                &[local_relay.to_string()],
+                client_nsec,
+            )
+            .await?;
             for event in &missing {
                 let _ = client.send_event(event).await;
             }

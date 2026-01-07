@@ -52,7 +52,6 @@ pub fn run() {
         settings: Arc::new(RwLock::new(SyncSettings::default())),
     };
 
-    // let nostr_handler = nostrnative::tauri_plugin::invoke_handler::<tauri::Wry>();
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
@@ -81,17 +80,6 @@ pub fn run() {
             update_sync_settings,
             trigger_sync,
         ])
-        // .invoke_handler(move |invoke| match invoke.message.command() {
-        //     "update_reminder_settings" | "update_sync_settings" | "trigger_sync" => {
-        //         let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
-        //             update_reminder_settings,
-        //             update_sync_settings,
-        //             trigger_sync
-        //         ];
-        //         handler(invoke)
-        //     }
-        //     _ => nostr_handler(invoke),
-        // })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

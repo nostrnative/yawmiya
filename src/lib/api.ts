@@ -55,7 +55,7 @@ export interface UserProfile {
 
 export const nostrApi = {
   verifyNsec: async (nsec: string): Promise<string> => {
-    return await nostr.verifyNsec(nsec);
+    return await nostr.verifyNsec(nsec.trim());
   },
 
   parsePubkey: async (pubkey: string): Promise<string> => {
@@ -72,58 +72,60 @@ export const nostrApi = {
     nsec?: string,
     rangeStart?: number,
     rangeEnd?: number,
-    authors?: string[]
+    authors?: string[],
+    clientNsec?: string
   ): Promise<NostrEvent[]> => {
     return await nostr.fetchCalendarEvents(pubkey, relays, {
       nsec,
       rangeStart,
       rangeEnd,
       authors,
+      clientNsec,
     });
   },
 
   publishEvent: async (
     nsec: string,
     relays: string[],
-    eventData: CalendarEventRequest
+    eventData: CalendarEventRequest,
+    clientNsec?: string
   ): Promise<string> => {
-    return await nostr.publishCalendarEvent(nsec, relays, eventData);
+    return await nostr.publishCalendarEvent(nsec, relays, eventData, clientNsec);
   },
 
   publishBatchEvents: async (
     nsec: string,
     relays: string[],
-    events: CalendarEventRequest[]
+    events: CalendarEventRequest[],
+    clientNsec?: string
   ): Promise<string[]> => {
-    return await invoke('publish_batch_calendar_events', {
-      nsec,
-      relays,
-      events,
-    });
+    return await nostr.publishBatchCalendarEvents(nsec, relays, events, clientNsec);
   },
 
   deleteEvent: async (
     nsec: string,
     relays: string[],
-    eventId: string | string[]
+    eventId: string | string[],
+    clientNsec?: string
   ): Promise<string> => {
     const eventIds = Array.isArray(eventId) ? eventId : [eventId];
-    return await invoke('delete_calendar_event', { nsec, relays, eventIds });
+    return await nostr.deleteCalendarEvent(nsec, relays, eventIds, clientNsec);
   },
 
   fetchContactList: async (
     pubkey: string,
     relays: string[]
   ): Promise<Contact[]> => {
-    return await invoke('fetch_contact_list', { pubkey, relays });
+    return await nostr.fetchContactList(pubkey, relays);
   },
 
   updateContactList: async (
     nsec: string,
     relays: string[],
-    contacts: Contact[]
+    contacts: Contact[],
+    clientNsec?: string
   ): Promise<string> => {
-    return await invoke('update_contact_list', { nsec, relays, contacts });
+    return await nostr.updateContactList(nsec, relays, contacts, clientNsec);
   },
 
   fetchProfiles: async (
@@ -137,14 +139,10 @@ export const nostrApi = {
     nsec: string,
     receiverPubkey: string,
     message: string,
-    relays: string[]
+    relays: string[],
+    clientNsec?: string
   ): Promise<string> => {
-    return await invoke('send_direct_message', {
-      nsec,
-      receiverPubkey,
-      message,
-      relays,
-    });
+    return await nostr.sendDirectMessage(nsec, receiverPubkey, message, relays, clientNsec);
   },
 
   updateReminderSettings: async (settings: {
@@ -161,44 +159,46 @@ export const nostrApi = {
     pubkey: string,
     relays: string[]
   ): Promise<NostrEvent[]> => {
-    return await invoke('fetch_calendars', { pubkey, relays });
+    return await nostr.fetchCalendars(pubkey, relays);
   },
 
   publishCalendar: async (
     nsec: string,
     relays: string[],
-    calendar: CalendarRequest
+    calendar: CalendarRequest,
+    clientNsec?: string
   ): Promise<string> => {
-    return await invoke('publish_calendar', { nsec, relays, calendar });
+    return await nostr.publishCalendar(nsec, relays, calendar, clientNsec);
   },
 
   deleteCalendar: async (
     nsec: string,
     relays: string[],
-    identifier: string
+    identifier: string,
+    clientNsec?: string
   ): Promise<string> => {
-    return await invoke('delete_calendar', { nsec, relays, identifier });
+    return await nostr.deleteCalendar(nsec, relays, identifier, clientNsec);
   },
 
   fetchRSVPs: async (
     eventCoordinate: string,
     relays: string[]
   ): Promise<NostrEvent[]> => {
-    return await invoke('fetch_rsvps', { eventCoordinate, relays });
+    return await nostr.fetchRsvps(eventCoordinate, relays);
   },
 
   fetchUserRSVPs: async (
     pubkey: string,
     relays: string[]
   ): Promise<NostrEvent[]> => {
-    return await invoke('fetch_user_rsvps', { pubkey, relays });
+    return await nostr.fetchUserRsvps(pubkey, relays);
   },
 
   fetchReceivedRSVPs: async (
     pubkey: string,
     relays: string[]
   ): Promise<NostrEvent[]> => {
-    return await invoke('fetch_received_rsvps', { pubkey, relays });
+    return await nostr.fetchReceivedRsvps(pubkey, relays);
   },
 
   publishRSVP: async (
@@ -206,15 +206,17 @@ export const nostrApi = {
     relays: string[],
     eventCoordinate: string,
     status: 'accepted' | 'declined' | 'tentative',
-    eventAuthor?: string
+    eventAuthor?: string,
+    clientNsec?: string
   ): Promise<string> => {
-    return await invoke('publish_rsvp', {
+    return await nostr.publishRsvp(
       nsec,
       relays,
       eventCoordinate,
       status,
       eventAuthor,
-    });
+      clientNsec
+    );
   },
 
   updateSyncSettings: async (settings: {
@@ -222,6 +224,7 @@ export const nostrApi = {
     remote_relays: string[];
     pubkey: string | null;
     nsec: string | null;
+    client_nsec?: string | null;
     interval_minutes: number;
     enabled: boolean;
     only_contacts: boolean;

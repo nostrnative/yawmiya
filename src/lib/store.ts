@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 
 interface AppState {
   nsec: string | null;
+  clientNsec: string | null;
   pubkey: string | null;
   relays: string[];
   notificationsEnabled: boolean;
@@ -25,7 +26,7 @@ interface AppState {
     declined: boolean;
     self: boolean;
   };
-  setCredentials: (nsec: string, pubkey: string) => void;
+  setCredentials: (nsec: string, pubkey: string, clientNsec?: string) => void;
   setRelays: (relays: string[]) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
   setReminderInterval: (interval: number) => void;
@@ -57,6 +58,7 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       nsec: null,
+      clientNsec: null,
       pubkey: null,
       relays: [
         'wss://relay.damus.io',
@@ -84,7 +86,8 @@ export const useAppStore = create<AppState>()(
         declined: true,
         self: true,
       },
-      setCredentials: (nsec, pubkey) => set({ nsec, pubkey }),
+      setCredentials: (nsec, pubkey, clientNsec) =>
+        set({ nsec, pubkey, clientNsec: clientNsec || null }),
       setRelays: (relays) => set({ relays }),
       setNotificationsEnabled: (enabled) =>
         set({ notificationsEnabled: enabled }),
@@ -147,6 +150,7 @@ export const useAppStore = create<AppState>()(
       logout: () =>
         set({
           nsec: null,
+          clientNsec: null,
           pubkey: null,
           selectedCalendarId: null,
           selectedContactPubkeys: [],

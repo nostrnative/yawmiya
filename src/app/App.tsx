@@ -10,6 +10,7 @@ const queryClient = new QueryClient();
 function AppContent() {
   const {
     nsec,
+    clientNsec,
     pubkey,
     relays,
     reminderInterval,
@@ -71,6 +72,7 @@ function AppContent() {
       remote_relays: relays,
       pubkey,
       nsec,
+      client_nsec: clientNsec,
       interval_minutes: syncIntervalMinutes,
       enabled: syncEnabled,
       only_contacts: onlyContacts,
@@ -82,6 +84,7 @@ function AppContent() {
     relays,
     pubkey,
     nsec,
+    clientNsec,
     syncIntervalMinutes,
     syncEnabled,
     onlyContacts,

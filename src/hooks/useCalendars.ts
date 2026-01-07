@@ -4,7 +4,7 @@ import { parseCalendar } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 
 export function useCalendars() {
-  const { pubkey, nsec, getAllRelays } = useAppStore();
+  const { pubkey, nsec, clientNsec, getAllRelays } = useAppStore();
   const queryClient = useQueryClient();
 
   const calendarsQuery = useQuery({
@@ -20,7 +20,12 @@ export function useCalendars() {
   const createCalendarMutation = useMutation({
     mutationFn: (calendar: CalendarRequest) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.publishCalendar(nsec, getAllRelays(), calendar);
+      return nostrApi.publishCalendar(
+        nsec,
+        getAllRelays(),
+        calendar,
+        clientNsec || undefined
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendars', pubkey] });
@@ -30,7 +35,12 @@ export function useCalendars() {
   const deleteCalendarMutation = useMutation({
     mutationFn: (identifier: string) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.deleteCalendar(nsec, getAllRelays(), identifier);
+      return nostrApi.deleteCalendar(
+        nsec,
+        getAllRelays(),
+        identifier,
+        clientNsec || undefined
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['calendars', pubkey] });
