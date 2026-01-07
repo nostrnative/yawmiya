@@ -2488,6 +2488,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nostr-connect"
+version = "0.44.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38d7366ee1dfa57b479cf56256e18301cb3088f7068ceba01d446db0332b4cb2"
+dependencies = [
+ "async-utility",
+ "nostr",
+ "nostr-relay-pool",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "nostr-database"
 version = "0.44.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2538,26 +2551,6 @@ dependencies = [
  "nostr-relay-pool",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "nostrnative"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d3074f9d532baf70181b7c2ba70cb722a5f5577fa17822095e9099906d08697"
-dependencies = [
- "base64 0.22.1",
- "hex",
- "hkdf",
- "nostr-sdk",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "tauri",
- "tauri-plugin",
- "tokio",
- "urlencoding",
 ]
 
 [[package]]
@@ -4550,6 +4543,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-nostrnative"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cd1b9e4ca64df0ad624a669b2667e2db4a34b188a02b0781024c90bb01500d02"
+dependencies = [
+ "base64 0.22.1",
+ "hex",
+ "hkdf",
+ "nostr",
+ "nostr-connect",
+ "nostr-sdk",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tauri-plugin",
+ "tokio",
+ "urlencoding",
+]
+
+[[package]]
 name = "tauri-plugin-notification"
 version = "2.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6160,13 +6175,13 @@ version = "0.1.2"
 dependencies = [
  "log",
  "nostr-sdk",
- "nostrnative",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
+ "tauri-plugin-nostrnative",
  "tauri-plugin-notification",
  "tauri-plugin-shell",
  "thiserror 1.0.69",

@@ -57,7 +57,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(nostrnative::init())
+        .plugin(tauri_plugin_nostrnative::init())
         .manage(reminder_manager)
         .manage(sync_manager)
         .manage(sync_settings_state)

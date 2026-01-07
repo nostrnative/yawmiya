@@ -1,9 +1,9 @@
 use nostr_sdk::prelude::*;
-use nostrnative::utils::get_client_with_signer;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::AppHandle;
+use tauri_plugin_nostrnative::utils::get_client_with_signer;
 use tokio::sync::RwLock;
 
 const SYNC_KINDS: &[u16] = &[31922, 31923, 31924, 31925, 5, 3, 0];
@@ -443,12 +443,8 @@ impl SyncManager {
             .collect();
 
         if !missing.is_empty() {
-            let client = nostrnative::utils::get_client_with_signer(
-                nsec,
-                &[local_relay.to_string()],
-                client_nsec,
-            )
-            .await?;
+            let client =
+                get_client_with_signer(nsec, &[local_relay.to_string()], client_nsec).await?;
             for event in &missing {
                 let _ = client.send_event(event).await;
             }
