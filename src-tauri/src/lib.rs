@@ -1,9 +1,8 @@
 mod reminders;
-mod sync;
 
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;
-use sync::{SyncManager, SyncSettings};
+use tauri_plugin_nostrnative::calendar::calendar_sync::{SyncManager, SyncSettings};
 use tokio::sync::RwLock;
 
 #[derive(Clone)]
