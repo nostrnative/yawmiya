@@ -20,6 +20,8 @@ export interface ParsedEvent {
   parent?: string;
   freq?: string;
   until?: number;
+  startTzid?: string;
+  endTzid?: string;
 }
 
 export interface ParsedCalendar {
@@ -51,6 +53,8 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   let parent: string | undefined;
   let freq: string | undefined;
   let until: number | undefined;
+  let startTzid: string | undefined;
+  let endTzid: string | undefined;
 
   for (const tag of event.tags) {
     const [tagName, value] = tag;
@@ -64,6 +68,8 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     if (tagName === 'parent') parent = value;
     if (tagName === 'freq') freq = value;
     if (tagName === 'until') until = parseInt(value);
+    if (tagName === 'start_tzid') startTzid = value;
+    if (tagName === 'end_tzid') endTzid = value;
     if (tagName === 'p') invitees.push(value);
     if (tagName === 'a' && value.startsWith('31924:')) {
       const parts = value.split(':');
@@ -95,6 +101,8 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     parent,
     freq,
     until,
+    startTzid,
+    endTzid,
   };
 }
 

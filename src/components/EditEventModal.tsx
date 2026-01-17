@@ -44,6 +44,7 @@ import { useAppStore } from '@/lib/store';
 import SendReminderModal from './SendReminderModal';
 import ContactSelector from './ContactSelector';
 import InviteeList from './InviteeList';
+import TimezoneSelector from './TimezoneSelector';
 
 const PRESET_COLORS = [
   '#ef4444', // Red
@@ -102,6 +103,8 @@ export default function EditEventModal({
   const [startTimeStr, setStartTimeStr] = useState('');
   const [endDateStr, setEndDateStr] = useState('');
   const [endTimeStr, setEndTimeStr] = useState('');
+  const [startTzid, setStartTzid] = useState('');
+  const [endTzid, setEndTzid] = useState('');
 
   // Recurrance & Reminder
   const [reminderMinutes, setReminderMinutes] = useState('0');
@@ -169,6 +172,8 @@ export default function EditEventModal({
         setColor(initialEvent.color || '#3b82f6');
         setReminderMinutes(initialEvent.reminderMinutes?.toString() || '0');
         setSelectedInvitees(initialEvent.invitees);
+        setStartTzid(initialEvent.startTzid || '');
+        setEndTzid(initialEvent.endTzid || '');
         // Detect frequency and until date from series if missing on current occurrence
         const freq =
           initialEvent.freq ||
@@ -279,6 +284,8 @@ export default function EditEventModal({
     setEventType('time');
     setStartTimeStr('');
     setEndTimeStr('');
+    setStartTzid('');
+    setEndTzid('');
   };
 
   // Validation logic for repeat frequency
@@ -427,6 +434,17 @@ export default function EditEventModal({
         p_tags: isPrivate ? [] : selectedInvitees,
         is_private: isPrivate,
       };
+
+      // Add timezone information if provided
+      if (startTzid && eventType === 'time') {
+        eventData.start_tzid = startTzid;
+      }
+      if (endTzid && eventType === 'time') {
+        eventData.end_tzid = endTzid;
+      } else if (startTzid && eventType === 'time') {
+        // Per NIP-52: If end_tzid is omitted and start_tzid is provided, end_tzid defaults to start_tzid
+        eventData.end_tzid = startTzid;
+      }
 
       if (effectiveRepeatFreq !== 'none') {
         eventData.parent = parentId;
@@ -668,6 +686,29 @@ export default function EditEventModal({
                 )}
               </div>
             </div>
+
+            {eventType === 'time' && (
+              <div className='grid grid-cols-2 gap-4'>
+                <div className='grid gap-2'>
+                  <Label>Start Timezone</Label>
+                  <TimezoneSelector
+                    value={startTzid}
+                    onChange={setStartTzid}
+                    placeholder='UTC (default)'
+                    className='dark:bg-zinc-900 dark:text-zinc-100'
+                  />
+                </div>
+                <div className='grid gap-2'>
+                  <Label>End Timezone</Label>
+                  <TimezoneSelector
+                    value={endTzid}
+                    onChange={setEndTzid}
+                    placeholder={startTzid || 'UTC (default)'}
+                    className='dark:bg-zinc-900 dark:text-zinc-100'
+                  />
+                </div>
+              </div>
+            )}
 
             <div className='grid grid-cols-2 gap-4'>
               <div className='grid gap-2'>

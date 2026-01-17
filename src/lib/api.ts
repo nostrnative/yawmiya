@@ -19,6 +19,8 @@ export interface CalendarEventRequest {
   freq?: string;
   until?: number;
   use_different_timestamp?: boolean;
+  start_tzid?: string;
+  end_tzid?: string;
 }
 
 export interface CalendarRequest {
