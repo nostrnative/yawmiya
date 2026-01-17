@@ -45,6 +45,7 @@ import SendReminderModal from './SendReminderModal';
 import ContactSelector from './ContactSelector';
 import InviteeList from './InviteeList';
 import TimezoneSelector from './TimezoneSelector';
+import ReminderSelector from './ReminderSelector';
 
 const PRESET_COLORS = [
   '#ef4444', // Red
@@ -107,7 +108,7 @@ export default function EditEventModal({
   const [endTzid, setEndTzid] = useState('');
 
   // Recurrance & Reminder
-  const [reminderMinutes, setReminderMinutes] = useState('0');
+  const [reminderMinutes, setReminderMinutes] = useState(0);
   const [repeatFreq, setRepeatFreq] = useState('none');
   const [repeatUntil, setRepeatUntil] = useState('');
 
@@ -170,7 +171,7 @@ export default function EditEventModal({
         setLocation(initialEvent.location || '');
         setCalendarId(initialEvent.calendarIds[0] || '');
         setColor(initialEvent.color || '#3b82f6');
-        setReminderMinutes(initialEvent.reminderMinutes?.toString() || '0');
+        setReminderMinutes(initialEvent.reminderMinutes || 0);
         setSelectedInvitees(initialEvent.invitees);
         setStartTzid(initialEvent.startTzid || '');
         setEndTzid(initialEvent.endTzid || '');
@@ -276,7 +277,7 @@ export default function EditEventModal({
     setDescription('');
     setLocation('');
     setColor('#3b82f6');
-    setReminderMinutes('0');
+    setReminderMinutes(0);
     setRepeatFreq('none');
     setRepeatUntil('');
     setSelectedInvitees([]);
@@ -456,7 +457,7 @@ export default function EditEventModal({
         eventData.parent = initialEvent.parent;
       }
 
-      eventData.reminder_minutes = parseInt(reminderMinutes);
+      eventData.reminder_minutes = reminderMinutes;
       eventsToPublish.push(eventData);
 
       if (effectiveRepeatFreq === 'none') break;
@@ -730,60 +731,57 @@ export default function EditEventModal({
                 </Select>
               </div>
 
-              <div className='grid gap-2'>
+              <div className='grid w-full gap-2'>
                 <Label className='flex items-center gap-2'>
-                  <Bell className='h-4 w-4 text-zinc-500' />
-                  Reminder
+                  <Repeat className='h-4 w-4 text-zinc-500' />
+                  Repeat
                 </Label>
-                <Select
-                  value={reminderMinutes}
-                  onChange={(e) => setReminderMinutes(e.target.value)}
-                  className='dark:bg-zinc-900 dark:text-zinc-100'
-                >
-                  <option value='0'>None</option>
-                  <option value='15'>15 min before</option>
-                  <option value='60'>1 hour before</option>
-                  <option value='1440'>1 day before</option>
-                </Select>
-              </div>
-            </div>
 
-            <div className='grid gap-2'>
-              <Label className='flex items-center gap-2'>
-                <Repeat className='h-4 w-4 text-zinc-500' />
-                Repeat
-              </Label>
-
-              <div className='grid grid-cols-2 gap-4'>
-                <Select
-                  value={repeatFreq}
-                  onChange={(e) => setRepeatFreq(e.target.value)}
-                  className='dark:bg-zinc-900 dark:text-zinc-100'
-                >
-                  <option value='none'>Does not repeat</option>
-                  <option value='daily' disabled={!isDailyAllowed}>
-                    Daily
-                  </option>
-                  <option value='weekly' disabled={!isWeeklyAllowed}>
-                    Weekly
-                  </option>
-                  <option value='monthly' disabled={!isMonthlyAllowed}>
-                    Monthly
-                  </option>
-                  <option value='yearly' disabled={!isYearlyAllowed}>
-                    Yearly
-                  </option>
-                </Select>
-                {repeatFreq !== 'none' && (
-                  <Input
-                    type='date'
-                    value={repeatUntil}
-                    onChange={(e) => setRepeatUntil(e.target.value)}
-                    placeholder='Until date'
+                <div className='grid gap-4'>
+                  <Select
+                    value={repeatFreq}
+                    onChange={(e) => setRepeatFreq(e.target.value)}
                     className='dark:bg-zinc-900 dark:text-zinc-100'
-                  />
-                )}
+                  >
+                    <option value='none'>Does not repeat</option>
+                    <option value='daily' disabled={!isDailyAllowed}>
+                      Daily
+                    </option>
+                    <option value='weekly' disabled={!isWeeklyAllowed}>
+                      Weekly
+                    </option>
+                    <option value='monthly' disabled={!isMonthlyAllowed}>
+                      Monthly
+                    </option>
+                    <option value='yearly' disabled={!isYearlyAllowed}>
+                      Yearly
+                    </option>
+                  </Select>
+                  {repeatFreq !== 'none' && (
+                    <Input
+                      type='date'
+                      value={repeatUntil}
+                      onChange={(e) => setRepeatUntil(e.target.value)}
+                      placeholder='Until date'
+                      className='dark:bg-zinc-900 dark:text-zinc-100'
+                    />
+                  )}
+                </div>
               </div>
+
+              <ReminderSelector
+                value={reminderMinutes}
+                onChange={setReminderMinutes}
+                eventStart={
+                  new Date(
+                    startDateStr +
+                      (eventType === 'time' && startTimeStr
+                        ? `T${startTimeStr}`
+                        : 'T00:00:00')
+                  )
+                }
+                className=''
+              />
             </div>
 
             <div className='grid gap-2'>
