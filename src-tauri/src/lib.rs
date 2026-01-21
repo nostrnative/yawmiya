@@ -2,8 +2,8 @@ mod reminders;
 mod subscription_service;
 
 use reminders::{ReminderManager, ReminderSettings};
-use subscription_service::{SubscriptionService, SubscriptionSettings};
 use std::sync::Arc;
+use subscription_service::{SubscriptionService, SubscriptionSettings};
 use tauri_plugin_nostrnative::calendar::calendar_sync::{SyncManager, SyncSettings};
 use tokio::sync::RwLock;
 

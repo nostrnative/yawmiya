@@ -79,8 +79,14 @@ impl SubscriptionService {
     pub async fn update_settings(&self, new_settings: SubscriptionSettings) {
         println!("⚙️  Updating subscription settings:");
         println!("   - enabled: {}", new_settings.enabled);
-        println!("   - notification_enabled: {}", new_settings.notification_enabled);
-        println!("   - pubkey: {:?}", new_settings.pubkey.as_ref().map(|p| &p[..8]));
+        println!(
+            "   - notification_enabled: {}",
+            new_settings.notification_enabled
+        );
+        println!(
+            "   - pubkey: {:?}",
+            new_settings.pubkey.as_ref().map(|p| &p[..8])
+        );
         println!("   - relays: {} configured", new_settings.relays.len());
 
         let mut settings = self.settings.write().await;
@@ -101,7 +107,8 @@ impl SubscriptionService {
                 settings_guard.clone()
             };
 
-            println!("🔄 Subscription service check - enabled: {}, pubkey: {:?}",
+            println!(
+                "🔄 Subscription service check - enabled: {}, pubkey: {:?}",
                 settings.enabled,
                 settings.pubkey.as_ref().map(|p| &p[..8])
             );
@@ -123,8 +130,9 @@ impl SubscriptionService {
             };
 
             if needs_restart {
-                println!("🔧 Starting/restarting subscription service for pubkey: {}",
-                    settings.pubkey.as_ref().unwrap()[..8].to_string()
+                println!(
+                    "🔧 Starting/restarting subscription service for pubkey: {}",
+                    &settings.pubkey.as_ref().unwrap()[..8]
                 );
                 if let Err(e) = self.start_subscription(app.clone(), &settings).await {
                     eprintln!("❌ Failed to start subscription: {}", e);
@@ -142,8 +150,11 @@ impl SubscriptionService {
         app: AppHandle,
         settings: &SubscriptionSettings,
     ) -> Result<(), String> {
-        println!("🔧 Starting subscription for settings: enabled={}, notification_enabled={}, relays={}",
-            settings.enabled, settings.notification_enabled, settings.relays.len()
+        println!(
+            "🔧 Starting subscription for settings: enabled={}, notification_enabled={}, relays={}",
+            settings.enabled,
+            settings.notification_enabled,
+            settings.relays.len()
         );
 
         // Stop any existing subscription
@@ -152,7 +163,10 @@ impl SubscriptionService {
         let pubkey = settings.pubkey.as_ref().ok_or("No pubkey provided")?;
         let user_pubkey = PublicKey::from_hex(pubkey).map_err(|e| e.to_string())?;
 
-        println!("📡 Creating new client and connecting to {} relays", settings.relays.len());
+        println!(
+            "📡 Creating new client and connecting to {} relays",
+            settings.relays.len()
+        );
 
         // Create new client
         let keys = Keys::generate(); // Ephemeral keys for subscription
@@ -216,7 +230,10 @@ impl SubscriptionService {
             *running = true;
         }
 
-        println!("🎯 Starting notification handler for pubkey: {}", &pubkey[..8]);
+        println!(
+            "🎯 Starting notification handler for pubkey: {}",
+            &pubkey[..8]
+        );
 
         // Start notification handling
         self.handle_notifications(app, user_pubkey, client, settings.notification_enabled)
@@ -232,26 +249,26 @@ impl SubscriptionService {
             Filter::new()
                 .author(*user_pubkey)
                 .kinds([Kind::from(31922), Kind::from(31923)]),
-
             // Calendar events where user is invited (p-tagged)
             Filter::new()
-                .kinds([Kind::from(31922), Kind::from(31923), Kind::from(31924), Kind::from(31925)])
+                .kinds([
+                    Kind::from(31922),
+                    Kind::from(31923),
+                    Kind::from(31924),
+                    Kind::from(31925),
+                ])
                 .pubkey(*user_pubkey),
-
             // RSVPs to user's events
-            Filter::new()
-                .kind(Kind::from(31925))
-                .pubkey(*user_pubkey),
-
+            Filter::new().kind(Kind::from(31925)).pubkey(*user_pubkey),
             // User's own RSVPs (for tracking)
-            Filter::new()
-                .author(*user_pubkey)
-                .kinds([Kind::from(31922), Kind::from(31923), Kind::from(31924), Kind::from(31925)]),
-
+            Filter::new().author(*user_pubkey).kinds([
+                Kind::from(31922),
+                Kind::from(31923),
+                Kind::from(31924),
+                Kind::from(31925),
+            ]),
             // Event deletions by user
-            Filter::new()
-                .author(*user_pubkey)
-                .kind(Kind::from(5)),
+            Filter::new().author(*user_pubkey).kind(Kind::from(5)),
         ]
     }
 
@@ -277,15 +294,21 @@ impl SubscriptionService {
                             RelayPoolNotification::Event { event, .. } => {
                                 event_count += 1;
                                 let event_id = event.id.to_hex();
-                                println!("📨 Received event #{} - kind: {}, id: {}",
-                                    event_count, event.kind.as_u16(), &event_id[..8]
+                                println!(
+                                    "📨 Received event #{} - kind: {}, id: {}",
+                                    event_count,
+                                    event.kind.as_u16(),
+                                    &event_id[..8]
                                 );
 
                                 // Check if we've already processed this event
                                 {
                                     let mut processed = processed_events.write().await;
                                     if processed.contains(&event_id) {
-                                        println!("🔄 Event already processed, skipping: {}", &event_id[..8]);
+                                        println!(
+                                            "🔄 Event already processed, skipping: {}",
+                                            &event_id[..8]
+                                        );
                                         continue;
                                     }
                                     processed.insert(event_id.clone());
@@ -300,12 +323,15 @@ impl SubscriptionService {
                                 if let Some(calendar_notification) =
                                     Self::process_event(&event, &user_pubkey).await
                                 {
-                                    println!("🎯 Processed NEW calendar notification: {:?}",
+                                    println!(
+                                        "🎯 Processed NEW calendar notification: {:?}",
                                         std::mem::discriminant(&calendar_notification)
                                     );
 
                                     // Emit to frontend
-                                    if let Err(e) = app.emit("calendar-event-notification", &calendar_notification) {
+                                    if let Err(e) = app
+                                        .emit("calendar-event-notification", &calendar_notification)
+                                    {
                                         eprintln!("❌ Failed to emit notification: {}", e);
                                     } else {
                                         println!("📤 Emitted notification to frontend");
@@ -314,9 +340,16 @@ impl SubscriptionService {
                                     // Show system notification if enabled (only for important events)
                                     if notification_enabled {
                                         match &calendar_notification {
-                                            CalendarEventNotification::NewEvent { is_invitation, .. } => {
+                                            CalendarEventNotification::NewEvent {
+                                                is_invitation,
+                                                ..
+                                            } => {
                                                 if *is_invitation {
-                                                    Self::show_system_notification(&app, &calendar_notification).await;
+                                                    Self::show_system_notification(
+                                                        &app,
+                                                        &calendar_notification,
+                                                    )
+                                                    .await;
                                                     println!("🔔 System notification shown for invitation");
                                                 } else {
                                                     println!("⏭️  Skipping system notification for own event");
@@ -327,7 +360,11 @@ impl SubscriptionService {
                                                 println!("⏭️  Skipping system notification for RSVP (frontend will show toast)");
                                             }
                                             _ => {
-                                                Self::show_system_notification(&app, &calendar_notification).await;
+                                                Self::show_system_notification(
+                                                    &app,
+                                                    &calendar_notification,
+                                                )
+                                                .await;
                                                 println!("🔔 System notification shown");
                                             }
                                         }
@@ -340,15 +377,21 @@ impl SubscriptionService {
                                 if let RelayMessage::Event { event, .. } = message {
                                     event_count += 1;
                                     let event_id = event.id.to_hex();
-                                    println!("📨 Received message event #{} - kind: {}, id: {}",
-                                        event_count, event.kind.as_u16(), &event_id[..8]
+                                    println!(
+                                        "📨 Received message event #{} - kind: {}, id: {}",
+                                        event_count,
+                                        event.kind.as_u16(),
+                                        &event_id[..8]
                                     );
 
                                     // Check if we've already processed this event
                                     {
                                         let mut processed = processed_events.write().await;
                                         if processed.contains(&event_id) {
-                                            println!("🔄 Message event already processed, skipping: {}", &event_id[..8]);
+                                            println!(
+                                                "🔄 Message event already processed, skipping: {}",
+                                                &event_id[..8]
+                                            );
                                             continue;
                                         }
                                         processed.insert(event_id.clone());
@@ -368,7 +411,10 @@ impl SubscriptionService {
                                         );
 
                                         // Emit to frontend
-                                        if let Err(e) = app.emit("calendar-event-notification", &calendar_notification) {
+                                        if let Err(e) = app.emit(
+                                            "calendar-event-notification",
+                                            &calendar_notification,
+                                        ) {
                                             eprintln!("❌ Failed to emit notification: {}", e);
                                         } else {
                                             println!("📤 Emitted notification to frontend");
@@ -377,9 +423,16 @@ impl SubscriptionService {
                                         // Show system notification if enabled (only for important events)
                                         if notification_enabled {
                                             match &calendar_notification {
-                                                CalendarEventNotification::NewEvent { is_invitation, .. } => {
+                                                CalendarEventNotification::NewEvent {
+                                                    is_invitation,
+                                                    ..
+                                                } => {
                                                     if *is_invitation {
-                                                        Self::show_system_notification(&app, &calendar_notification).await;
+                                                        Self::show_system_notification(
+                                                            &app,
+                                                            &calendar_notification,
+                                                        )
+                                                        .await;
                                                         println!("🔔 System notification shown for invitation");
                                                     } else {
                                                         println!("⏭️  Skipping system notification for own event");
@@ -390,7 +443,11 @@ impl SubscriptionService {
                                                     println!("⏭️  Skipping system notification for RSVP (frontend will show toast)");
                                                 }
                                                 _ => {
-                                                    Self::show_system_notification(&app, &calendar_notification).await;
+                                                    Self::show_system_notification(
+                                                        &app,
+                                                        &calendar_notification,
+                                                    )
+                                                    .await;
                                                     println!("🔔 System notification shown");
                                                 }
                                             }
@@ -418,11 +475,17 @@ impl SubscriptionService {
                 }
             }
 
-            println!("🛑 Subscription notification handler stopped (processed {} events)", event_count);
+            println!(
+                "🛑 Subscription notification handler stopped (processed {} events)",
+                event_count
+            );
         });
     }
 
-    async fn process_event(event: &Event, user_pubkey: &PublicKey) -> Option<CalendarEventNotification> {
+    async fn process_event(
+        event: &Event,
+        user_pubkey: &PublicKey,
+    ) -> Option<CalendarEventNotification> {
         let event_data = EventData {
             id: event.id.to_hex(),
             pubkey: event.pubkey.to_hex(),
@@ -437,8 +500,8 @@ impl SubscriptionService {
             31922 | 31923 => {
                 let is_invitation = event.pubkey != *user_pubkey
                     && event.tags.iter().any(|tag| {
-                        let vec = tag.clone().to_vec();
-                        vec.get(0) == Some(&"p".to_string())
+                        let vec = tag.as_slice();
+                        vec.first() == Some(&"p".to_string())
                             && vec.get(1) == Some(&user_pubkey.to_hex())
                     });
 
@@ -454,9 +517,9 @@ impl SubscriptionService {
                     .tags
                     .iter()
                     .find_map(|tag| {
-                        let vec = tag.clone().to_vec();
-                        if vec.get(0) == Some(&"a".to_string())
-                            || vec.get(0) == Some(&"e".to_string())
+                        let vec = tag.as_slice();
+                        if vec.first() == Some(&"a".to_string())
+                            || vec.first() == Some(&"e".to_string())
                         {
                             vec.get(1).cloned()
                         } else {
@@ -470,8 +533,8 @@ impl SubscriptionService {
                     .tags
                     .iter()
                     .find_map(|tag| {
-                        let vec = tag.clone().to_vec();
-                        if vec.get(0) == Some(&"status".to_string()) {
+                        let vec = tag.as_slice();
+                        if vec.first() == Some(&"status".to_string()) {
                             vec.get(1).cloned()
                         } else {
                             None
@@ -492,9 +555,9 @@ impl SubscriptionService {
                     .tags
                     .iter()
                     .find_map(|tag| {
-                        let vec = tag.clone().to_vec();
-                        if vec.get(0) == Some(&"e".to_string())
-                            || vec.get(0) == Some(&"a".to_string())
+                        let vec = tag.as_slice();
+                        if vec.first() == Some(&"e".to_string())
+                            || vec.first() == Some(&"a".to_string())
                         {
                             vec.get(1).cloned()
                         } else {
@@ -513,11 +576,16 @@ impl SubscriptionService {
 
     async fn show_system_notification(app: &AppHandle, notification: &CalendarEventNotification) {
         let (title, body) = match notification {
-            CalendarEventNotification::NewEvent { event, is_invitation } => {
+            CalendarEventNotification::NewEvent {
+                event,
+                is_invitation,
+            } => {
                 if *is_invitation {
-                    let event_title = event.tags.iter()
+                    let event_title = event
+                        .tags
+                        .iter()
                         .find_map(|tag| {
-                            if tag.get(0) == Some(&"title".to_string()) {
+                            if tag.first() == Some(&"title".to_string()) {
                                 tag.get(1).cloned()
                             } else {
                                 None
@@ -525,20 +593,26 @@ impl SubscriptionService {
                         })
                         .unwrap_or_else(|| "Untitled Event".to_string());
 
-                    ("New Event Invitation".to_string(), format!("You've been invited to '{}'", event_title))
+                    (
+                        "New Event Invitation".to_string(),
+                        format!("You've been invited to '{}'", event_title),
+                    )
                 } else {
                     return; // Don't show notifications for own events
                 }
             }
-            CalendarEventNotification::NewRSVP { status, .. } => {
-                ("New RSVP".to_string(), format!("Someone {} to your event", status))
-            }
-            CalendarEventNotification::UpdatedEvent { .. } => {
-                ("Event Updated".to_string(), "One of your events has been updated".to_string())
-            }
-            CalendarEventNotification::DeletedEvent { .. } => {
-                ("Event Deleted".to_string(), "An event has been deleted".to_string())
-            }
+            CalendarEventNotification::NewRSVP { status, .. } => (
+                "New RSVP".to_string(),
+                format!("Someone {} to your event", status),
+            ),
+            CalendarEventNotification::UpdatedEvent { .. } => (
+                "Event Updated".to_string(),
+                "One of your events has been updated".to_string(),
+            ),
+            CalendarEventNotification::DeletedEvent { .. } => (
+                "Event Deleted".to_string(),
+                "An event has been deleted".to_string(),
+            ),
         };
 
         if let Err(e) = app

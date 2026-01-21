@@ -6,6 +6,8 @@ import {
   HelpCircle,
   Calendar as CalendarIcon,
   User,
+  UserPlus,
+  Trash2,
 } from 'lucide-react';
 import { useNotifications, NotificationItem } from '@/hooks/useNotifications';
 import { useAppStore } from '@/lib/store';
@@ -47,8 +49,13 @@ export default function NotificationsView() {
 
   const profiles = profilesQuery.data || {};
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
+  const getStatusIcon = (item: NotificationItem) => {
+    if (item.type === 'invitation')
+      return <UserPlus className='h-5 w-5 text-blue-500' />;
+    if (item.type === 'deletion')
+      return <Trash2 className='h-5 w-5 text-red-500' />;
+
+    switch (item.status) {
       case 'accepted':
         return <CheckCircle2 className='h-5 w-5 text-green-500' />;
       case 'declined':
@@ -60,8 +67,11 @@ export default function NotificationsView() {
     }
   };
 
-  const getStatusText = (status: string) => {
-    switch (status) {
+  const getStatusText = (item: NotificationItem) => {
+    if (item.type === 'invitation') return 'invited you to';
+    if (item.type === 'deletion') return 'deleted';
+
+    switch (item.status) {
       case 'accepted':
         return 'accepted';
       case 'declined':
@@ -146,12 +156,12 @@ export default function NotificationsView() {
                       {name}
                     </span>
                     <span className='text-sm text-zinc-500'>
-                      {getStatusText(item.status)}
+                      {getStatusText(item)}
                     </span>
                   </div>
 
                   <div className='flex items-center gap-2 text-zinc-700 dark:text-zinc-300'>
-                    {getStatusIcon(item.status)}
+                    {getStatusIcon(item)}
                     <span className='truncate font-medium'>{eventTitle}</span>
                   </div>
 
@@ -172,7 +182,7 @@ export default function NotificationsView() {
           isOpen={!!selectedNotification}
           onClose={() => setSelectedNotification(null)}
           event={selectedNotification.event}
-          isCreator={true}
+          isCreator={selectedNotification.event.pubkey === useAppStore.getState().pubkey}
         />
       )}
     </div>
