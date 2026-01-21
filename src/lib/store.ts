@@ -15,6 +15,8 @@ interface AppState {
   syncIntervalMinutes: number;
   onlyContacts: boolean;
   hideDeclinedEvents: boolean;
+  subscriptionEnabled: boolean;
+  subscriptionNotificationEnabled: boolean;
   useDifferentTimestamp: boolean;
   lastSyncTimestamp: number | null;
   lastNotificationVisit: number;
@@ -37,6 +39,8 @@ interface AppState {
   setSyncIntervalMinutes: (interval: number) => void;
   setOnlyContacts: (only: boolean) => void;
   setHideDeclinedEvents: (hide: boolean) => void;
+  setSubscriptionEnabled: (enabled: boolean) => void;
+  setSubscriptionNotificationEnabled: (enabled: boolean) => void;
   setUseDifferentTimestamp: (use: boolean) => void;
   setLastSyncTimestamp: (timestamp: number | null) => void;
   setLastNotificationVisit: (timestamp: number) => void;
@@ -75,6 +79,8 @@ export const useAppStore = create<AppState>()(
       syncIntervalMinutes: 5,
       onlyContacts: true,
       hideDeclinedEvents: false,
+      subscriptionEnabled: true,
+      subscriptionNotificationEnabled: true,
       useDifferentTimestamp: false,
       lastSyncTimestamp: null,
       lastNotificationVisit: 0,
@@ -100,6 +106,10 @@ export const useAppStore = create<AppState>()(
         set({ syncIntervalMinutes: interval }),
       setOnlyContacts: (only) => set({ onlyContacts: only }),
       setHideDeclinedEvents: (hide) => set({ hideDeclinedEvents: hide }),
+      setSubscriptionEnabled: (enabled) =>
+        set({ subscriptionEnabled: enabled }),
+      setSubscriptionNotificationEnabled: (enabled) =>
+        set({ subscriptionNotificationEnabled: enabled }),
       setUseDifferentTimestamp: (use) => set({ useDifferentTimestamp: use }),
       setLastSyncTimestamp: (timestamp) =>
         set({ lastSyncTimestamp: timestamp }),

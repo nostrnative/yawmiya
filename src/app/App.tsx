@@ -4,6 +4,8 @@ import { useAppStore } from '@/lib/store';
 import Settings from '@/components/Settings';
 import Calendar from '@/components/Calendar';
 import { nostrApi } from '@/lib/api';
+import { useBackgroundSubscription } from '@/hooks/useBackgroundSubscription';
+import RealtimeNotifications from '@/components/RealtimeNotifications';
 
 const queryClient = new QueryClient();
 
@@ -24,6 +26,9 @@ function AppContent() {
     setLastSyncTimestamp,
     interestedContactPubkeys,
   } = useAppStore();
+
+  // Initialize background subscription service
+  useBackgroundSubscription();
 
   useEffect(() => {
     import('@tauri-apps/api/event').then(({ listen }) => {
@@ -102,6 +107,7 @@ function AppContent() {
           <Settings />
         </div>
       )}
+      <RealtimeNotifications />
     </main>
   );
 }

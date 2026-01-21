@@ -42,19 +42,25 @@ export default function ReminderSelector({
   // Calculate maximum allowed reminder time (time until event starts)
   const now = new Date();
   const isValidEventStart = eventStart && !isNaN(eventStart.getTime());
-  const timeUntilEventMs = isValidEventStart ? eventStart.getTime() - now.getTime() : 0;
+  const timeUntilEventMs = isValidEventStart
+    ? eventStart.getTime() - now.getTime()
+    : 0;
   const timeUntilEvent = Math.floor(timeUntilEventMs / (1000 * 60)); // minutes
   const isEventInPast = timeUntilEventMs < 0;
 
   useEffect(() => {
     // Check if current value is a preset
-    const preset = PRESET_REMINDERS.find(p => p.value === value && p.value !== -1);
+    const preset = PRESET_REMINDERS.find(
+      (p) => p.value === value && p.value !== -1
+    );
     if (preset) {
       setIsCustom(false);
     } else if (value > 0) {
       setIsCustom(true);
       // Find the best unit to display the custom value
-      const bestUnit = TIME_UNITS.slice().reverse().find(unit => value % unit.value === 0);
+      const bestUnit = TIME_UNITS.slice()
+        .reverse()
+        .find((unit) => value % unit.value === 0);
       if (bestUnit) {
         setCustomValue(value / bestUnit.value);
         setCustomUnit(bestUnit.value);
@@ -65,51 +71,56 @@ export default function ReminderSelector({
     }
   }, [value]);
 
-  const validateReminder = useCallback((minutes: number) => {
-    setError('');
+  const validateReminder = useCallback(
+    (minutes: number) => {
+      setError('');
 
-    if (!isValidEventStart) {
-      setError('Please set a valid event start date and time first');
-      return false;
-    }
+      if (!isValidEventStart) {
+        setError('Please set a valid event start date and time first');
+        return false;
+      }
 
-    if (minutes < 0) {
-      setError('Reminder time cannot be negative');
-      return false;
-    }
+      if (minutes < 0) {
+        setError('Reminder time cannot be negative');
+        return false;
+      }
 
-    if (minutes === 0) {
-      return true; // No reminder is valid
-    }
+      if (minutes === 0) {
+        return true; // No reminder is valid
+      }
 
-    if (isEventInPast) {
-      setError('Cannot set reminder for past events');
-      return false;
-    }
+      if (isEventInPast) {
+        setError('Cannot set reminder for past events');
+        return false;
+      }
 
-    if (minutes > timeUntilEvent) {
-      const formatTimeString = (totalMinutes: number) => {
-        if (totalMinutes <= 0) return 'now';
+      if (minutes > timeUntilEvent) {
+        const formatTimeString = (totalMinutes: number) => {
+          if (totalMinutes <= 0) return 'now';
 
-        const days = Math.floor(totalMinutes / 1440);
-        const hours = Math.floor((totalMinutes % 1440) / 60);
-        const mins = totalMinutes % 60;
+          const days = Math.floor(totalMinutes / 1440);
+          const hours = Math.floor((totalMinutes % 1440) / 60);
+          const mins = totalMinutes % 60;
 
-        let timeString = '';
-        if (days > 0) timeString += `${days}d `;
-        if (hours > 0) timeString += `${hours}h `;
-        if (mins > 0) timeString += `${mins}m`;
+          let timeString = '';
+          if (days > 0) timeString += `${days}d `;
+          if (hours > 0) timeString += `${hours}h `;
+          if (mins > 0) timeString += `${mins}m`;
 
-        return timeString.trim() || '0m';
-      };
+          return timeString.trim() || '0m';
+        };
 
-      const eventTimeString = formatTimeString(timeUntilEvent);
-      setError(`Event starts in ${eventTimeString}. Reminder cannot be set that far in advance.`);
-      return false;
-    }
+        const eventTimeString = formatTimeString(timeUntilEvent);
+        setError(
+          `Event starts in ${eventTimeString}. Reminder cannot be set that far in advance.`
+        );
+        return false;
+      }
 
-    return true;
-  }, [isValidEventStart, isEventInPast, timeUntilEvent]);
+      return true;
+    },
+    [isValidEventStart, isEventInPast, timeUntilEvent]
+  );
 
   useEffect(() => {
     if (isCustom) {
@@ -117,7 +128,12 @@ export default function ReminderSelector({
       validateReminder(totalMinutes);
     } else {
       // Check if current preset is invalid and auto-reset to None
-      if (value > 0 && isValidEventStart && value > timeUntilEvent && !isEventInPast) {
+      if (
+        value > 0 &&
+        isValidEventStart &&
+        value > timeUntilEvent &&
+        !isEventInPast
+      ) {
         onChange(0); // Reset to "None"
         setError('Reminder was too far in advance and has been reset');
         return;
@@ -125,8 +141,17 @@ export default function ReminderSelector({
       // Validate preset values
       validateReminder(value);
     }
-  }, [customValue, customUnit, timeUntilEvent, isCustom, value, isValidEventStart, isEventInPast, onChange, validateReminder]);
-
+  }, [
+    customValue,
+    customUnit,
+    timeUntilEvent,
+    isCustom,
+    value,
+    isValidEventStart,
+    isEventInPast,
+    onChange,
+    validateReminder,
+  ]);
 
   const handlePresetChange = (selectedValue: string) => {
     const numValue = parseInt(selectedValue);
@@ -143,7 +168,6 @@ export default function ReminderSelector({
       onChange(numValue);
     }
   };
-
 
   const handleCustomChange = useCallback(() => {
     if (!isCustom) return;
@@ -162,35 +186,36 @@ export default function ReminderSelector({
 
   const getCurrentPresetValue = () => {
     if (isCustom) return '-1';
-    const preset = PRESET_REMINDERS.find(p => p.value === value);
+    const preset = PRESET_REMINDERS.find((p) => p.value === value);
     return preset ? preset.value.toString() : '0';
   };
 
   return (
     <div className={cn('grid gap-2', className)}>
-      <Label className="flex items-center gap-2">
+      <Label className='flex items-center gap-2'>
         <span>Reminder</span>
         {error && (
           <div title={error}>
-            <AlertCircle className="h-4 w-4 text-red-500" />
+            <AlertCircle className='h-4 w-4 text-red-500' />
           </div>
         )}
       </Label>
 
-      <div className="space-y-2">
+      <div className='space-y-2'>
         <Select
           value={getCurrentPresetValue()}
           onChange={(e) => handlePresetChange(e.target.value)}
           className={cn(
-            "dark:bg-zinc-900 dark:text-zinc-100",
-            error && !isCustom ? "border-red-500 focus:border-red-500" : ""
+            'dark:bg-zinc-900 dark:text-zinc-100',
+            error && !isCustom ? 'border-red-500 focus:border-red-500' : ''
           )}
         >
           {PRESET_REMINDERS.map((preset) => {
-            const isDisabled = preset.value > 0 &&
-                               isValidEventStart &&
-                               preset.value > timeUntilEvent &&
-                               !isEventInPast;
+            const isDisabled =
+              preset.value > 0 &&
+              isValidEventStart &&
+              preset.value > timeUntilEvent &&
+              !isEventInPast;
 
             return (
               <option
@@ -206,22 +231,24 @@ export default function ReminderSelector({
         </Select>
 
         {isCustom && (
-          <div className="flex gap-2">
+          <div className='flex gap-2'>
             <Input
-              type="number"
-              min="1"
+              type='number'
+              min='1'
               value={customValue}
-              onChange={(e) => setCustomValue(Math.max(1, parseInt(e.target.value) || 1))}
+              onChange={(e) =>
+                setCustomValue(Math.max(1, parseInt(e.target.value) || 1))
+              }
               className={cn(
-                "dark:bg-zinc-900 dark:text-zinc-100",
-                error ? "border-red-500 focus:border-red-500" : ""
+                'dark:bg-zinc-900 dark:text-zinc-100',
+                error ? 'border-red-500 focus:border-red-500' : ''
               )}
-              placeholder="1"
+              placeholder='1'
             />
             <Select
               value={customUnit.toString()}
               onChange={(e) => setCustomUnit(parseInt(e.target.value))}
-              className="dark:bg-zinc-900 dark:text-zinc-100"
+              className='dark:bg-zinc-900 dark:text-zinc-100'
             >
               {TIME_UNITS.map((unit) => (
                 <option key={unit.value} value={unit.value}>
@@ -234,9 +261,11 @@ export default function ReminderSelector({
       </div>
 
       {/* Fixed height container for error message to prevent layout shift */}
-      <div className="min-h-[1rem]">
+      <div className='min-h-[1rem]'>
         {error && (
-          <p className="text-sm text-red-600 dark:text-red-400 leading-tight">{error}</p>
+          <p className='text-sm leading-tight text-red-600 dark:text-red-400'>
+            {error}
+          </p>
         )}
       </div>
     </div>

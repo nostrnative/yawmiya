@@ -14,15 +14,18 @@ import { useQuery } from '@tanstack/react-query';
 import ViewEventModal from '../ViewEventModal';
 
 export default function NotificationsView() {
-  const { notifications, isLoading, markAllAsRead } = useNotifications();
+  const { notifications, isLoading, markAllAsRead, refetch } =
+    useNotifications();
   const { getAllRelays } = useAppStore();
   const [selectedNotification, setSelectedNotification] =
     useState<NotificationItem | null>(null);
 
-  // Mark as read on mount
+  // Refresh notifications when view opens and mark as read
   useEffect(() => {
+    console.log('📱 NotificationsView opened - refreshing data');
+    refetch(); // Refresh to get latest data
     markAllAsRead();
-  }, [notifications.length]);
+  }, [refetch, markAllAsRead]);
 
   // Fetch profiles for responders
   const pubkeys = notifications.map((n) => n.pubkey);

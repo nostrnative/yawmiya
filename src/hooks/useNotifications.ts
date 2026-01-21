@@ -31,8 +31,8 @@ export function useNotifications() {
     queryFn: () =>
       pubkey ? nostrApi.fetchReceivedRSVPs(pubkey, getAllRelays()) : [],
     enabled: !!pubkey,
-    staleTime: 60000,
-    refetchInterval: 60000, // Check every minute
+    staleTime: 10000, // 10 seconds
+    refetchInterval: 20000, // Check every 20 seconds for more responsive updates
   });
 
   // 2. Fetch All My Events (to map RSVPs to titles)
@@ -53,7 +53,7 @@ export function useNotifications() {
       return rawEvents.map(parseNostrEvent);
     },
     enabled: !!pubkey,
-    staleTime: 300000, // 5 minutes
+    staleTime: 30000, // 30 seconds - more responsive for notifications
   });
 
   // 3. Combine Data

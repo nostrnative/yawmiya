@@ -173,6 +173,20 @@ export const nostrApi = {
     return await invoke('update_reminder_settings', { settings });
   },
 
+  updateSubscriptionSettings: async (settings: {
+    pubkey: string | null;
+    relays: string[];
+    nsec?: string | null;
+    enabled: boolean;
+    notification_enabled: boolean;
+  }): Promise<void> => {
+    return await invoke('update_subscription_settings', { settings });
+  },
+
+  isSubscriptionRunning: async (): Promise<boolean> => {
+    return await invoke('is_subscription_running');
+  },
+
   fetchCalendars: async (
     pubkey: string,
     relays: string[]

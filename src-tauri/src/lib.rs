@@ -1,6 +1,8 @@
 mod reminders;
+mod subscription_service;
 
 use reminders::{ReminderManager, ReminderSettings};
+use subscription_service::{SubscriptionService, SubscriptionSettings};
 use std::sync::Arc;
 use tauri_plugin_nostrnative::calendar::calendar_sync::{SyncManager, SyncSettings};
 use tokio::sync::RwLock;
@@ -39,6 +41,22 @@ async fn trigger_sync(
     manager.manual_sync(app).await
 }
 
+#[tauri::command]
+async fn update_subscription_settings(
+    settings: SubscriptionSettings,
+    service: tauri::State<'_, SubscriptionService>,
+) -> Result<(), String> {
+    service.update_settings(settings).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn is_subscription_running(
+    service: tauri::State<'_, SubscriptionService>,
+) -> Result<bool, String> {
+    Ok(service.is_running().await)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let reminder_manager = ReminderManager::new();
@@ -46,6 +64,9 @@ pub fn run() {
 
     let sync_manager = SyncManager::new();
     let sync_manager_clone = sync_manager.clone();
+
+    let subscription_service = SubscriptionService::new();
+    let subscription_service_clone = subscription_service.clone();
 
     let sync_settings_state = SyncSettingsState {
         settings: Arc::new(RwLock::new(SyncSettings::default())),
@@ -60,9 +81,11 @@ pub fn run() {
         .manage(reminder_manager)
         .manage(sync_manager)
         .manage(sync_settings_state)
+        .manage(subscription_service)
         .setup(|app| {
             let handle = app.handle().clone();
             let handle_clone = handle.clone();
+            let handle_clone2 = handle.clone();
 
             tauri::async_runtime::spawn(async move {
                 reminder_manager_clone.run_loop(handle).await;
@@ -72,12 +95,18 @@ pub fn run() {
                 sync_manager_clone.run_loop(handle_clone).await;
             });
 
+            tauri::async_runtime::spawn(async move {
+                subscription_service_clone.run_loop(handle_clone2).await;
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             update_reminder_settings,
             update_sync_settings,
             trigger_sync,
+            update_subscription_settings,
+            is_subscription_running,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

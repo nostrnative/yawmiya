@@ -50,6 +50,10 @@ export default function Settings() {
     setOnlyContacts,
     hideDeclinedEvents,
     setHideDeclinedEvents,
+    subscriptionEnabled,
+    setSubscriptionEnabled,
+    subscriptionNotificationEnabled,
+    setSubscriptionNotificationEnabled,
     useDifferentTimestamp,
     setUseDifferentTimestamp,
     lastSyncTimestamp,
@@ -583,6 +587,70 @@ export default function Settings() {
                 </button>
               </>
             )}
+          </section>
+
+          {/* Real-time Notifications Section */}
+          <section className='space-y-4'>
+            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
+              Real-time Notifications
+            </h3>
+            <div className='flex items-center justify-between'>
+              <div className='flex items-center gap-3'>
+                {subscriptionEnabled ? (
+                  <Bell className='text-indigo-600' />
+                ) : (
+                  <BellOff className='text-zinc-400' />
+                )}
+                <div className='flex flex-col'>
+                  <span className='text-sm font-medium'>
+                    Live Event Updates
+                  </span>
+                  <span className='text-xs text-zinc-500'>
+                    Receive real-time updates when events change or RSVPs are
+                    received
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setSubscriptionEnabled(!subscriptionEnabled)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${subscriptionEnabled ? 'bg-indigo-600' : 'bg-zinc-300'}`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${subscriptionEnabled ? 'translate-x-6' : 'translate-x-1'}`}
+                />
+              </button>
+            </div>
+
+            <div className='flex items-center justify-between'>
+              <div className='flex items-center gap-3'>
+                {subscriptionNotificationEnabled ? (
+                  <Bell className='text-green-600' />
+                ) : (
+                  <BellOff className='text-zinc-400' />
+                )}
+                <div className='flex flex-col'>
+                  <span className='text-sm font-medium'>
+                    System Notifications
+                  </span>
+                  <span className='text-xs text-zinc-500'>
+                    Show system notifications for invitations and RSVPs
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() =>
+                  setSubscriptionNotificationEnabled(
+                    !subscriptionNotificationEnabled
+                  )
+                }
+                disabled={!subscriptionEnabled}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${subscriptionNotificationEnabled && subscriptionEnabled ? 'bg-green-600' : 'bg-zinc-300'}`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${subscriptionNotificationEnabled && subscriptionEnabled ? 'translate-x-6' : 'translate-x-1'}`}
+                />
+              </button>
+            </div>
           </section>
 
           {/* Relays Section */}
