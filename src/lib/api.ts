@@ -179,6 +179,7 @@ export const nostrApi = {
     nsec?: string | null;
     enabled: boolean;
     notification_enabled: boolean;
+    last_notification_collected_at?: number | null;
   }): Promise<void> => {
     return await invoke('update_subscription_settings', { settings });
   },

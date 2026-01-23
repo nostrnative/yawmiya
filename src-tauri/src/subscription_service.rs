@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 use tokio::sync::RwLock;
 
@@ -14,6 +14,7 @@ pub struct SubscriptionSettings {
     pub nsec: Option<String>,
     pub enabled: bool,
     pub notification_enabled: bool,
+    pub last_notification_collected_at: Option<u64>,
 }
 
 impl Default for SubscriptionSettings {
@@ -24,6 +25,7 @@ impl Default for SubscriptionSettings {
             nsec: None,
             enabled: true,
             notification_enabled: true,
+            last_notification_collected_at: None,
         }
     }
 }
@@ -76,7 +78,31 @@ impl SubscriptionService {
         }
     }
 
-    pub async fn update_settings(&self, new_settings: SubscriptionSettings) {
+    async fn save_settings(app: &AppHandle, settings: &SubscriptionSettings) -> Result<(), String> {
+        let path = app
+            .path()
+            .app_config_dir()
+            .map_err(|e| e.to_string())?
+            .join("subscription_settings.json");
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let json = serde_json::to_string(settings).map_err(|e| e.to_string())?;
+        std::fs::write(path, json).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    async fn load_settings(app: &AppHandle) -> Option<SubscriptionSettings> {
+        let path = app
+            .path()
+            .app_config_dir()
+            .ok()?
+            .join("subscription_settings.json");
+        let json = std::fs::read_to_string(path).ok()?;
+        serde_json::from_str(&json).ok()
+    }
+
+    pub async fn update_settings(&self, new_settings: SubscriptionSettings, app: AppHandle) {
         println!("⚙️  Updating subscription settings:");
         println!("   - enabled: {}", new_settings.enabled);
         println!(
@@ -84,19 +110,40 @@ impl SubscriptionService {
             new_settings.notification_enabled
         );
         println!(
+            "   - last_notification_collected_at: {:?}",
+            new_settings.last_notification_collected_at
+        );
+        println!(
             "   - pubkey: {:?}",
             new_settings.pubkey.as_ref().map(|p| &p[..8])
         );
         println!("   - relays: {} configured", new_settings.relays.len());
 
-        let mut settings = self.settings.write().await;
-        *settings = new_settings;
+        {
+            let mut settings = self.settings.write().await;
+            *settings = new_settings.clone();
+        }
+
+        // Persist settings
+        if let Err(e) = Self::save_settings(&app, &new_settings).await {
+            eprintln!("❌ Failed to persist subscription settings: {}", e);
+        } else {
+            println!("💾 Subscription settings persisted to disk");
+        }
 
         println!("✅ Settings updated successfully");
     }
 
     pub async fn run_loop(&self, app: AppHandle) {
         println!("🚀 Starting subscription service background loop");
+
+        // Load persisted settings
+        if let Some(persisted) = Self::load_settings(&app).await {
+            println!("💾 Loaded persisted subscription settings");
+            let mut settings = self.settings.write().await;
+            *settings = persisted;
+        }
+
         let mut interval = tokio::time::interval(Duration::from_secs(10));
 
         loop {
@@ -281,6 +328,7 @@ impl SubscriptionService {
     ) {
         let is_running = self.is_running.clone();
         let processed_events = self.processed_events.clone();
+        let settings_state = self.settings.clone();
 
         tokio::spawn(async move {
             println!("🔔 Notification handler started, waiting for events...");
@@ -323,90 +371,23 @@ impl SubscriptionService {
                                 if let Some(calendar_notification) =
                                     Self::process_event(&event, &user_pubkey).await
                                 {
-                                    println!(
-                                        "🎯 Processed NEW calendar notification: {:?}",
-                                        std::mem::discriminant(&calendar_notification)
-                                    );
-
-                                    // Emit to frontend
-                                    if let Err(e) = app
-                                        .emit("calendar-event-notification", &calendar_notification)
+                                    // Filter by last notification collected date
+                                    let mut should_notify = true;
                                     {
-                                        eprintln!("❌ Failed to emit notification: {}", e);
-                                    } else {
-                                        println!("📤 Emitted notification to frontend");
-                                    }
-
-                                    // Show system notification if enabled (only for important events)
-                                    if notification_enabled {
-                                        match &calendar_notification {
-                                            CalendarEventNotification::NewEvent {
-                                                is_invitation,
-                                                ..
-                                            } => {
-                                                if *is_invitation {
-                                                    Self::show_system_notification(
-                                                        &app,
-                                                        &calendar_notification,
-                                                    )
-                                                    .await;
-                                                    println!("🔔 System notification shown for invitation");
-                                                } else {
-                                                    println!("⏭️  Skipping system notification for own event");
-                                                }
-                                            }
-                                            CalendarEventNotification::NewRSVP { .. } => {
-                                                // Don't show system notification for RSVPs, frontend will handle
-                                                println!("⏭️  Skipping system notification for RSVP (frontend will show toast)");
-                                            }
-                                            _ => {
-                                                Self::show_system_notification(
-                                                    &app,
-                                                    &calendar_notification,
-                                                )
-                                                .await;
-                                                println!("🔔 System notification shown");
+                                        let settings = settings_state.read().await;
+                                        if let Some(last_collected) =
+                                            settings.last_notification_collected_at
+                                        {
+                                            if event.created_at.as_secs() <= last_collected {
+                                                should_notify = false;
+                                                println!("⏭️  Skipping event older than last collected: {}", &event_id[..8]);
                                             }
                                         }
                                     }
-                                } else {
-                                    println!("⏭️  Event not relevant for calendar notifications");
-                                }
-                            }
-                            RelayPoolNotification::Message { message, .. } => {
-                                if let RelayMessage::Event { event, .. } = message {
-                                    event_count += 1;
-                                    let event_id = event.id.to_hex();
-                                    println!(
-                                        "📨 Received message event #{} - kind: {}, id: {}",
-                                        event_count,
-                                        event.kind.as_u16(),
-                                        &event_id[..8]
-                                    );
 
-                                    // Check if we've already processed this event
-                                    {
-                                        let mut processed = processed_events.write().await;
-                                        if processed.contains(&event_id) {
-                                            println!(
-                                                "🔄 Message event already processed, skipping: {}",
-                                                &event_id[..8]
-                                            );
-                                            continue;
-                                        }
-                                        processed.insert(event_id.clone());
-
-                                        // Limit memory usage by keeping only recent events
-                                        if processed.len() > 1000 {
-                                            processed.clear();
-                                            println!("🧹 Cleared processed events cache");
-                                        }
-                                    }
-
-                                    if let Some(calendar_notification) =
-                                        Self::process_event(&event, &user_pubkey).await
-                                    {
-                                        println!("🎯 Processed NEW calendar notification from message: {:?}",
+                                    if should_notify {
+                                        println!(
+                                            "🎯 Processed NEW calendar notification: {:?}",
                                             std::mem::discriminant(&calendar_notification)
                                         );
 
@@ -449,6 +430,145 @@ impl SubscriptionService {
                                                     )
                                                     .await;
                                                     println!("🔔 System notification shown");
+                                                }
+                                            }
+                                        }
+
+                                        // Update last notification collected timestamp
+                                        {
+                                            let mut settings = settings_state.write().await;
+                                            let current_last = settings
+                                                .last_notification_collected_at
+                                                .unwrap_or(0);
+                                            if event.created_at.as_secs() > current_last {
+                                                settings.last_notification_collected_at =
+                                                    Some(event.created_at.as_secs());
+                                                println!("💾 Updated last_notification_collected_at to {}", event.created_at.as_secs());
+
+                                                // Persist updated timestamp
+                                                let settings_clone = settings.clone();
+                                                let app_clone = app.clone();
+                                                tokio::spawn(async move {
+                                                    let _ = Self::save_settings(
+                                                        &app_clone,
+                                                        &settings_clone,
+                                                    )
+                                                    .await;
+                                                });
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    println!("⏭️  Event not relevant for calendar notifications");
+                                }
+                            }
+                            RelayPoolNotification::Message { message, .. } => {
+                                if let RelayMessage::Event { event, .. } = message {
+                                    event_count += 1;
+                                    let event_id = event.id.to_hex();
+                                    println!(
+                                        "📨 Received message event #{} - kind: {}, id: {}",
+                                        event_count,
+                                        event.kind.as_u16(),
+                                        &event_id[..8]
+                                    );
+
+                                    // Check if we've already processed this event
+                                    {
+                                        let mut processed = processed_events.write().await;
+                                        if processed.contains(&event_id) {
+                                            println!(
+                                                "🔄 Message event already processed, skipping: {}",
+                                                &event_id[..8]
+                                            );
+                                            continue;
+                                        }
+                                        processed.insert(event_id.clone());
+
+                                        // Limit memory usage by keeping only recent events
+                                        if processed.len() > 1000 {
+                                            processed.clear();
+                                            println!("🧹 Cleared processed events cache");
+                                        }
+                                    }
+
+                                    if let Some(calendar_notification) =
+                                        Self::process_event(&event, &user_pubkey).await
+                                    {
+                                        // Filter by last notification collected date
+                                        let mut should_notify = true;
+                                        {
+                                            let settings = settings_state.read().await;
+                                            if let Some(last_collected) =
+                                                settings.last_notification_collected_at
+                                            {
+                                                if event.created_at.as_secs() <= last_collected {
+                                                    should_notify = false;
+                                                    println!("⏭️  Skipping message event older than last collected: {}", &event_id[..8]);
+                                                }
+                                            }
+                                        }
+
+                                        if should_notify {
+                                            println!("🎯 Processed NEW calendar notification from message: {:?}",
+                                                std::mem::discriminant(&calendar_notification)
+                                            );
+
+                                            // Emit to frontend
+                                            if let Err(e) = app.emit(
+                                                "calendar-event-notification",
+                                                &calendar_notification,
+                                            ) {
+                                                eprintln!("❌ Failed to emit notification: {}", e);
+                                            } else {
+                                                println!("📤 Emitted notification to frontend");
+                                            }
+
+                                            // Show system notification if enabled (only for important events)
+                                            if notification_enabled {
+                                                match &calendar_notification {
+                                                    CalendarEventNotification::NewEvent {
+                                                        is_invitation,
+                                                        ..
+                                                    } => {
+                                                        if *is_invitation {
+                                                            Self::show_system_notification(
+                                                                &app,
+                                                                &calendar_notification,
+                                                            )
+                                                            .await;
+                                                            println!("🔔 System notification shown for invitation");
+                                                        } else {
+                                                            println!("⏭️  Skipping system notification for own event");
+                                                        }
+                                                    }
+                                                    CalendarEventNotification::NewRSVP {
+                                                        ..
+                                                    } => {
+                                                        // Don't show system notification for RSVPs, frontend will handle
+                                                        println!("⏭️  Skipping system notification for RSVP (frontend will show toast)");
+                                                    }
+                                                    _ => {
+                                                        Self::show_system_notification(
+                                                            &app,
+                                                            &calendar_notification,
+                                                        )
+                                                        .await;
+                                                        println!("🔔 System notification shown");
+                                                    }
+                                                }
+                                            }
+
+                                            // Update last notification collected timestamp
+                                            {
+                                                let mut settings = settings_state.write().await;
+                                                let current_last = settings
+                                                    .last_notification_collected_at
+                                                    .unwrap_or(0);
+                                                if event.created_at.as_secs() > current_last {
+                                                    settings.last_notification_collected_at =
+                                                        Some(event.created_at.as_secs());
+                                                    println!("💾 Updated last_notification_collected_at to {}", event.created_at.as_secs());
                                                 }
                                             }
                                         }

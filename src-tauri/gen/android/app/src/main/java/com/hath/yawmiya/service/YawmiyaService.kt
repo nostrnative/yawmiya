@@ -94,6 +94,13 @@ class YawmiyaService : Service() {
         return null
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Log.d(TAG, "onTaskRemoved")
+        // If the task is removed, we want to keep the service running
+        // On some Android versions, we might need to schedule a restart
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         Log.d(TAG, "Service onDestroy")

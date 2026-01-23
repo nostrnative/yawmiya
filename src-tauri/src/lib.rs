@@ -45,8 +45,9 @@ async fn trigger_sync(
 async fn update_subscription_settings(
     settings: SubscriptionSettings,
     service: tauri::State<'_, SubscriptionService>,
+    app: tauri::AppHandle,
 ) -> Result<(), String> {
-    service.update_settings(settings).await;
+    service.update_settings(settings, app).await;
     Ok(())
 }
 

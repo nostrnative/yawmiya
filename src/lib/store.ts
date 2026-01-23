@@ -20,6 +20,7 @@ interface AppState {
   useDifferentTimestamp: boolean;
   lastSyncTimestamp: number | null;
   lastNotificationVisit: number;
+  lastNotificationCollectedAt: number;
   selectedContactPubkeys: string[];
   interestedContactPubkeys: string[];
   statusFilters: {
@@ -44,6 +45,7 @@ interface AppState {
   setUseDifferentTimestamp: (use: boolean) => void;
   setLastSyncTimestamp: (timestamp: number | null) => void;
   setLastNotificationVisit: (timestamp: number) => void;
+  setLastNotificationCollectedAt: (timestamp: number) => void;
   setSelectedContactPubkeys: (pubkeys: string[]) => void;
   toggleSelectedContactPubkey: (pubkey: string) => void;
   setInterestedContactPubkeys: (pubkeys: string[]) => void;
@@ -84,6 +86,7 @@ export const useAppStore = create<AppState>()(
       useDifferentTimestamp: false,
       lastSyncTimestamp: null,
       lastNotificationVisit: 0,
+      lastNotificationCollectedAt: 0,
       selectedContactPubkeys: [],
       interestedContactPubkeys: [],
       statusFilters: {
@@ -115,6 +118,8 @@ export const useAppStore = create<AppState>()(
         set({ lastSyncTimestamp: timestamp }),
       setLastNotificationVisit: (timestamp) =>
         set({ lastNotificationVisit: timestamp }),
+      setLastNotificationCollectedAt: (timestamp) =>
+        set({ lastNotificationCollectedAt: timestamp }),
       setSelectedContactPubkeys: (pubkeys) =>
         set({ selectedContactPubkeys: pubkeys }),
       toggleSelectedContactPubkey: (pk) => {
