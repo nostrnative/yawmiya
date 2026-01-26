@@ -147,7 +147,7 @@ class YawmiyaService : Service() {
         Log.d(TAG, "Periodic tasks stopped")
     }
     
-    private fun startReminderCheck(pubkey: String, relays: ArrayList<String>, intervalMinutes: Int, onlyContacts: Boolean) {
+    private fun startReminderCheck(pubkey: String, _relays: ArrayList<String>, intervalMinutes: Int, _onlyContacts: Boolean) {
         // Store settings for periodic checks
         // In a real app, you'd persist these to SharedPreferences
         Log.d(TAG, "Reminder check configured: pubkey=$pubkey, interval=$intervalMinutes")
@@ -155,12 +155,12 @@ class YawmiyaService : Service() {
     
     private fun startSync(
         localRelay: String,
-        remoteRelays: ArrayList<String>,
+        _remoteRelays: ArrayList<String>,
         pubkey: String,
-        nsec: String,
+        _nsec: String,
         intervalMinutes: Int,
-        onlyContacts: Boolean,
-        interestedPubkeys: ArrayList<String>
+        _onlyContacts: Boolean,
+        _interestedPubkeys: ArrayList<String>
     ) {
         // Store settings for periodic syncs
         Log.d(TAG, "Sync configured: pubkey=$pubkey, local=$localRelay, interval=$intervalMinutes")
