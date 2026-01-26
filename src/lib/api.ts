@@ -267,7 +267,7 @@ export const nostrApi = {
     return await invoke('update_sync_settings', { settings });
   },
 
-  triggerSync: async (): Promise<void> => {
-    return await invoke('trigger_sync');
+  triggerSync: async (forceAll?: boolean): Promise<void> => {
+    return await invoke('trigger_sync', { forceAll });
   },
 };

@@ -37,8 +37,9 @@ async fn update_sync_settings(
 async fn trigger_sync(
     manager: tauri::State<'_, SyncManager>,
     app: tauri::AppHandle,
+    force_all: Option<bool>,
 ) -> Result<(), String> {
-    manager.manual_sync(app).await
+    manager.manual_sync(app, force_all.unwrap_or(false)).await
 }
 
 #[tauri::command]
