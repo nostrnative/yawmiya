@@ -60,6 +60,7 @@ export default function Calendar() {
     currentDate,
     view === 'notifications' ? 'month' : view // fallback view for events hook
   );
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const { calendars } = useCalendars();
   const { hasUnread } = useNotifications();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -215,14 +216,21 @@ export default function Calendar() {
             <div className='flex items-center gap-2'>
               <button
                 onClick={async () => {
+                  setIsRefreshing(true);
+                  const scrollPos = window.scrollY;
                   await refetch();
+                  window.location.reload();
+                  window.scrollTo(0, scrollPos);
                 }}
                 className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 title='Refresh events'
-                disabled={isLoading}
+                disabled={isLoading || isRefreshing}
               >
                 <RefreshCw
-                  className={cn('h-5 w-5', isLoading && 'animate-spin')}
+                  className={cn(
+                    'h-5 w-5',
+                    (isLoading || isRefreshing) && 'animate-spin'
+                  )}
                 />
               </button>
               <button
@@ -336,14 +344,21 @@ export default function Calendar() {
 
               <button
                 onClick={async () => {
+                  setIsRefreshing(true);
+                  const scrollPos = window.scrollY;
                   await refetch();
+                  window.location.reload();
+                  window.scrollTo(0, scrollPos);
                 }}
                 className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                 title='Refresh events'
-                disabled={isLoading}
+                disabled={isLoading || isRefreshing}
               >
                 <RefreshCw
-                  className={cn('h-4 w-4', isLoading && 'animate-spin')}
+                  className={cn(
+                    'h-4 w-4',
+                    (isLoading || isRefreshing) && 'animate-spin'
+                  )}
                 />
               </button>
 
@@ -460,7 +475,7 @@ export default function Calendar() {
           <YearView
             currentDate={currentDate}
             events={events}
-            isLoading={isLoading}
+            isLoading={isLoading || isRefreshing}
             onDateClick={handleOpenCreateModal}
             onEventClick={handleEditEvent}
             onViewSwitch={handleViewSwitch}
@@ -471,7 +486,7 @@ export default function Calendar() {
           <MonthView
             currentDate={currentDate}
             events={events}
-            isLoading={isLoading}
+            isLoading={isLoading || isRefreshing}
             onDateClick={handleOpenCreateModal}
             onEventClick={handleEditEvent}
             onViewSwitch={handleViewSwitch}
@@ -482,7 +497,7 @@ export default function Calendar() {
           <WeekView
             currentDate={currentDate}
             events={events}
-            isLoading={isLoading}
+            isLoading={isLoading || isRefreshing}
             onDateClick={handleOpenCreateModal}
             onEventClick={handleEditEvent}
             onViewSwitch={handleViewSwitch}
@@ -493,7 +508,7 @@ export default function Calendar() {
           <DayView
             currentDate={currentDate}
             events={events}
-            isLoading={isLoading}
+            isLoading={isLoading || isRefreshing}
             onDateClick={handleOpenCreateModal}
             onEventClick={handleEditEvent}
             onViewSwitch={handleViewSwitch}
