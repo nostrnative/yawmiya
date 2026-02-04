@@ -82,7 +82,8 @@ export default function ContactSelector({
       (profile?.name && profile.name.toLowerCase().includes(term)) ||
       (profile?.display_name &&
         profile.display_name.toLowerCase().includes(term)) ||
-      c.pubkey.includes(term)
+      c.pubkey.includes(term) ||
+      (c.npub && c.npub.toLowerCase().includes(term))
     );
   });
 

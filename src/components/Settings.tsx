@@ -857,7 +857,11 @@ export default function Settings() {
                   );
                   if (
                     !name.toLowerCase().includes(searchTerm) &&
-                    !contact.pubkey.toLowerCase().includes(searchTerm)
+                    !contact.pubkey.toLowerCase().includes(searchTerm) &&
+                    !(
+                      contact.npub &&
+                      contact.npub.toLowerCase().includes(searchTerm)
+                    )
                   ) {
                     return null;
                   }
