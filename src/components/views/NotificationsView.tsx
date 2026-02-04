@@ -182,7 +182,9 @@ export default function NotificationsView() {
           isOpen={!!selectedNotification}
           onClose={() => setSelectedNotification(null)}
           event={selectedNotification.event}
-          isCreator={selectedNotification.event.pubkey === useAppStore.getState().pubkey}
+          isCreator={
+            selectedNotification.event.pubkey === useAppStore.getState().pubkey
+          }
         />
       )}
     </div>
