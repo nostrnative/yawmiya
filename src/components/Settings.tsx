@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
@@ -104,18 +104,37 @@ export default function Settings() {
     setLocalRelay(value || null);
   };
 
+  const updateSync = useCallback(async () => {
+    await nostrApi.updateSyncSettings({
+      local_relay: localRelay,
+      remote_relays: relays,
+      pubkey,
+      nsec,
+      client_nsec: clientNsec,
+      interval_minutes: syncIntervalMinutes,
+      enabled: syncEnabled,
+      only_contacts: onlyContacts,
+      last_sync_timestamp: lastSyncTimestamp,
+      interested_contact_pubkeys: interestedContactPubkeys,
+    });
+  }, [
+    localRelay,
+    relays,
+    pubkey,
+    nsec,
+    clientNsec,
+    syncIntervalMinutes,
+    syncEnabled,
+    onlyContacts,
+    lastSyncTimestamp,
+    interestedContactPubkeys,
+  ]);
+
   useEffect(() => {
     if (nsec) {
       updateSync();
     }
-  }, [
-    localRelay,
-    relays,
-    syncEnabled,
-    syncIntervalMinutes,
-    onlyContacts,
-    interestedContactPubkeys,
-  ]);
+  }, [nsec, updateSync]);
 
   // React Query for Contacts
   const contactsQuery = useQuery({
@@ -221,21 +240,6 @@ export default function Settings() {
     } finally {
       setSyncing(false);
     }
-  };
-
-  const updateSync = async () => {
-    await nostrApi.updateSyncSettings({
-      local_relay: localRelay,
-      remote_relays: relays,
-      pubkey,
-      nsec,
-      client_nsec: clientNsec,
-      interval_minutes: syncIntervalMinutes,
-      enabled: syncEnabled,
-      only_contacts: onlyContacts,
-      last_sync_timestamp: lastSyncTimestamp,
-      interested_contact_pubkeys: interestedContactPubkeys,
-    });
   };
 
   const handleDeleteCalendar = async (identifier: string) => {

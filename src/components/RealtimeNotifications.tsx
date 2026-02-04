@@ -188,7 +188,7 @@ export default function RealtimeNotifications() {
     };
 
     setupListener();
-  }, [queryClient]);
+  }, [queryClient, processedNotifications]);
 
   const dismissNotification = (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));

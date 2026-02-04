@@ -203,12 +203,14 @@ export function useEvents(
     prefetch(nextParams);
     prefetch(prevParams);
   }, [
+    pubkey,
+    getAllRelays,
+    useDifferentTimestamp,
+    fetchEvents,
     currentDate,
     view,
-    pubkey,
     onlyContacts,
     queryClient,
-    fetchEvents,
     selectedContactPubkeys,
   ]);
 

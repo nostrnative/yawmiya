@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
 import InviteeList from './InviteeList';
+import { MarkdownRenderer } from './Markdown';
 import {
   Dialog,
   DialogContent,
@@ -100,8 +101,8 @@ export default function ViewEventModal({
           {event.description && (
             <div className='grid gap-2'>
               <Label>Description</Label>
-              <div className='rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100'>
-                {event.description}
+              <div className='rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900'>
+                <MarkdownRenderer source={event.description} />
               </div>
             </div>
           )}

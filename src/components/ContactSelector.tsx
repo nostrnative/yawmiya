@@ -57,7 +57,7 @@ export default function ContactSelector({
       };
       fetchContacts();
     }
-  }, [pubkey, relays, selectedPubkeys.length]); // Re-run if length changes to pick up new manual additions
+  }, [pubkey, relays, selectedPubkeys, selectedPubkeys.length]); // Re-run if length changes to pick up new manual additions
 
   const toggleSelection = (pk: string) => {
     if (multiple) {

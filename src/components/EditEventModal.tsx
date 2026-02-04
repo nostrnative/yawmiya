@@ -28,7 +28,6 @@ import { ParsedEvent } from '@/lib/nostr-utils';
 import { nostrApi, UserProfile, CalendarEventRequest } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import {
   Dialog,
@@ -46,6 +45,7 @@ import ContactSelector from './ContactSelector';
 import InviteeList from './InviteeList';
 import TimezoneSelector from './TimezoneSelector';
 import ReminderSelector from './ReminderSelector';
+import { MarkdownEditor } from './Markdown';
 
 const PRESET_COLORS = [
   '#ef4444', // Red
@@ -270,7 +270,14 @@ export default function EditEventModal({
         }
       }
     }
-  }, [isOpen, selectedDate, initialEndDate, initialEvent, defaultCalendarId]);
+  }, [
+    isOpen,
+    selectedDate,
+    initialEndDate,
+    initialEvent,
+    defaultCalendarId,
+    events,
+  ]);
 
   const resetForm = () => {
     setTitle('');
@@ -608,12 +615,12 @@ export default function EditEventModal({
 
             <div className='grid gap-2'>
               <Label htmlFor='description'>Description</Label>
-              <Textarea
+              <MarkdownEditor
                 id='description'
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder='Add details'
-                className='resize-none dark:bg-zinc-900 dark:text-zinc-100'
+                onChange={(val) => setDescription(val || '')}
+                height={200}
+                className='dark:bg-zinc-900'
               />
             </div>
 
