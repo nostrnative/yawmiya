@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
+import { formatPubkey } from '@/lib/utils';
 import { useCalendars } from '@/hooks/useCalendars';
 import {
   Trash2,
@@ -74,6 +75,11 @@ export default function Settings() {
   const [copied, setCopied] = useState(false);
   const [showNsec, setShowNsec] = useState(false);
   const queryClient = useQueryClient();
+  const { data: userNpub } = useQuery({
+    queryKey: ['userNpub', pubkey],
+    queryFn: () => (pubkey ? nostrApi.hexToNpub(pubkey) : ''),
+    enabled: !!pubkey,
+  });
 
   const handleCopyNsec = async () => {
     if (nsec) {
@@ -269,7 +275,7 @@ export default function Settings() {
               <div>
                 <p className='text-sm font-medium text-zinc-500'>Public Key:</p>
                 <code className='block truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                  {pubkey}
+                  {userNpub || (pubkey ? formatPubkey(pubkey) : '')}
                 </code>
               </div>
               <div>
@@ -871,9 +877,11 @@ export default function Settings() {
                           {name}
                         </div>
                         <div className='flex items-center gap-1 truncate text-xs text-zinc-500'>
-                          <span className='truncate'>{contact.pubkey}</span>
+                          <span className='truncate'>
+                            {formatPubkey(contact.npub || contact.pubkey)}
+                          </span>
                           <a
-                            href={`https://njump.me/${contact.pubkey}`}
+                            href={`https://njump.me/${contact.npub || contact.pubkey}`}
                             target='_blank'
                             rel='noreferrer'
                             className='text-indigo-500 hover:text-indigo-600'

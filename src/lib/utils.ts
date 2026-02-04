@@ -5,6 +5,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export function formatPubkey(pubkey: string): string {
+  if (!pubkey) return '';
+  if (pubkey.length <= 16) return pubkey;
+  if (pubkey.startsWith('npub1')) {
+    return `${pubkey.substring(0, 10)}...${pubkey.substring(pubkey.length - 8)}`;
+  }
+  return `${pubkey.substring(0, 8)}...${pubkey.substring(pubkey.length - 8)}`;
+}
+
 // Color palette for events
 export const EVENT_COLORS = [
   {

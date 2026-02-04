@@ -41,11 +41,13 @@ export interface NostrEvent {
 
 export interface Contact {
   pubkey: string;
+  npub?: string;
   alias?: string | null;
 }
 
 export interface UserProfile {
   pubkey: string;
+  npub?: string;
   name?: string | null;
   display_name?: string | null;
   about?: string | null;
@@ -269,5 +271,13 @@ export const nostrApi = {
 
   triggerSync: async (forceAll?: boolean): Promise<void> => {
     return await invoke('trigger_sync', { forceAll });
+  },
+
+  hexToNpub: async (hex: string): Promise<string> => {
+    return await invoke('plugin:nostrnative|hex_to_npub', { hex });
+  },
+
+  npubToHex: async (npub: string): Promise<string> => {
+    return await invoke('plugin:nostrnative|npub_to_hex', { npub });
   },
 };

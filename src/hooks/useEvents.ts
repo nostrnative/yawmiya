@@ -84,7 +84,6 @@ export function useEvents(
         authors = [pubkey];
       }
 
-      console.log(authors);
       const rawEvents = await nostrApi.fetchEvents(
         pubkey,
         getAllRelays(),

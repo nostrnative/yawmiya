@@ -12,6 +12,7 @@ import {
 import { useNotifications, NotificationItem } from '@/hooks/useNotifications';
 import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
+import { formatPubkey } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import ViewEventModal from '../ViewEventModal';
 
@@ -113,7 +114,9 @@ export default function NotificationsView() {
           {notifications.map((item) => {
             const profile = profiles[item.pubkey];
             const name =
-              profile?.display_name || profile?.name || item.pubkey.slice(0, 8);
+              profile?.display_name ||
+              profile?.name ||
+              formatPubkey(profile?.npub || item.pubkey);
             const eventTitle =
               item.event?.title ||
               item.event?.description?.slice(0, 50) ||

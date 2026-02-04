@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Search, User, Check } from 'lucide-react';
 import { nostrApi, Contact, UserProfile } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
-import { cn } from '@/lib/utils';
+import { cn, formatPubkey } from '@/lib/utils';
 
 interface ContactSelectorProps {
   onSelect: (pubkeys: string[]) => void;
@@ -151,11 +151,7 @@ export default function ContactSelector({
                 Use entered Pubkey
               </div>
               <div className='truncate text-xs text-zinc-500'>
-                {search.length > 20
-                  ? search.substring(0, 12) +
-                    '...' +
-                    search.substring(search.length - 8)
-                  : search}
+                {search.length > 20 ? formatPubkey(search) : search}
               </div>
             </div>
             {selectedPubkeys.includes(search) && (
@@ -184,9 +180,7 @@ export default function ContactSelector({
               profile?.display_name ||
               profile?.name ||
               contact.alias ||
-              contact.pubkey.substring(0, 8) +
-                '...' +
-                contact.pubkey.substring(56);
+              formatPubkey(contact.npub || contact.pubkey);
 
             const isSelected = selectedPubkeys.includes(contact.pubkey);
             const showPubkey =
@@ -228,8 +222,7 @@ export default function ContactSelector({
                   </div>
                   {showPubkey && (
                     <div className='truncate text-xs text-zinc-500'>
-                      {contact.pubkey.substring(0, 12)}...
-                      {contact.pubkey.substring(52)}
+                      {formatPubkey(contact.npub || contact.pubkey)}
                     </div>
                   )}
                 </div>
