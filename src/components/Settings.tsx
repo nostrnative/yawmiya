@@ -81,6 +81,16 @@ export default function Settings() {
     enabled: !!pubkey,
   });
 
+  const [copiedNpub, setCopiedNpub] = useState(false);
+
+  const handleCopyNpub = async () => {
+    if (userNpub || pubkey) {
+      await navigator.clipboard.writeText(userNpub || pubkey!);
+      setCopiedNpub(true);
+      setTimeout(() => setCopiedNpub(false), 2000);
+    }
+  };
+
   const handleCopyNsec = async () => {
     if (nsec) {
       await navigator.clipboard.writeText(nsec);
@@ -274,9 +284,22 @@ export default function Settings() {
             <div className='flex flex-col gap-3 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
               <div>
                 <p className='text-sm font-medium text-zinc-500'>Public Key:</p>
-                <code className='block truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                  {userNpub || (pubkey ? formatPubkey(pubkey) : '')}
-                </code>
+                <div className='mt-1 flex items-center gap-2'>
+                  <code className='flex-1 truncate text-xs text-zinc-800 dark:text-zinc-200'>
+                    {userNpub || (pubkey ? formatPubkey(pubkey) : '')}
+                  </code>
+                  <button
+                    onClick={handleCopyNpub}
+                    className='rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'
+                    title='Copy npub'
+                  >
+                    {copiedNpub ? (
+                      <Check size={16} className='text-green-600' />
+                    ) : (
+                      <Copy size={16} />
+                    )}
+                  </button>
+                </div>
               </div>
               <div>
                 <p className='text-sm font-medium text-zinc-500'>
@@ -876,18 +899,32 @@ export default function Settings() {
                         <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
                           {name}
                         </div>
-                        <div className='flex items-center gap-1 truncate text-xs text-zinc-500'>
-                          <span className='truncate'>
+                        <div className='flex items-center justify-between gap-2 text-sm text-zinc-500'>
+                          <span className='truncate font-mono'>
                             {formatPubkey(contact.npub || contact.pubkey)}
                           </span>
-                          <a
-                            href={`https://njump.me/${contact.npub || contact.pubkey}`}
-                            target='_blank'
-                            rel='noreferrer'
-                            className='text-indigo-500 hover:text-indigo-600'
-                          >
-                            <ExternalLink size={12} />
-                          </a>
+                          <div className='flex items-center gap-2'>
+                            <button
+                              onClick={async () => {
+                                await navigator.clipboard.writeText(
+                                  contact.npub || contact.pubkey
+                                );
+                              }}
+                              className='rounded-md bg-zinc-100 p-1.5 text-zinc-500 transition-colors hover:bg-indigo-100 hover:text-indigo-600 dark:bg-zinc-800 dark:hover:bg-indigo-900/50'
+                              title='Copy npub'
+                            >
+                              <Copy size={16} />
+                            </button>
+                            <a
+                              href={`https://njump.me/${contact.npub || contact.pubkey}`}
+                              target='_blank'
+                              rel='noreferrer'
+                              className='rounded-md bg-zinc-100 p-1.5 text-zinc-500 transition-colors hover:bg-indigo-100 hover:text-indigo-600 dark:bg-zinc-800 dark:hover:bg-indigo-900/50'
+                              title='View on njump'
+                            >
+                              <ExternalLink size={16} />
+                            </a>
+                          </div>
                         </div>
                       </div>
                     </div>
