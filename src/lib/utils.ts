@@ -1,8 +1,27 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { format } from 'date-fns';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+/**
+ * Formats an event's time range in the user's browser timezone.
+ * The timestamp is converted from UTC to local time for display.
+ * Note: startTzid and endTzid are kept for API compatibility but not used
+ * since we display in the browser's local timezone.
+ */
+export function formatEventTimeRange(start: number, end?: number): string {
+  const startDate = new Date(start * 1000);
+  const startTime = format(startDate, 'HH:mm');
+
+  if (!end) return startTime;
+
+  const endDate = new Date(end * 1000);
+  const endTime = format(endDate, 'HH:mm');
+
+  return `${startTime} - ${endTime}`;
 }
 
 export function formatPubkey(pubkey: string): string {

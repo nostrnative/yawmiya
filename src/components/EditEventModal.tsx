@@ -11,6 +11,7 @@ import {
   getHours,
   getMinutes,
 } from 'date-fns';
+import { fromZonedTime, formatInTimeZone } from 'date-fns-tz';
 import {
   Trash2,
   Calendar as CalendarIcon,
@@ -191,29 +192,43 @@ export default function EditEventModal({
 
         setIsPrivate(initialEvent.isPrivate || false);
 
+        // When editing, display times in the event's dedicated timezone
+        const displayTimeZone = initialEvent.startTzid || 'UTC';
         const start = new Date(initialEvent.start * 1000);
-        setStartDateStr(format(start, 'yyyy-MM-dd'));
+        setStartDateStr(formatInTimeZone(start, displayTimeZone, 'yyyy-MM-dd'));
 
         if (initialEvent.isAllDay) {
           setEventType('date');
           setStartTimeStr('');
           setEndTimeStr('');
           if (initialEvent.end) {
+            const endDisplayTimeZone = initialEvent.endTzid || displayTimeZone;
             setEndDateStr(
-              format(new Date(initialEvent.end * 1000), 'yyyy-MM-dd')
+              formatInTimeZone(
+                new Date(initialEvent.end * 1000),
+                endDisplayTimeZone,
+                'yyyy-MM-dd'
+              )
             );
           } else {
-            setEndDateStr(format(start, 'yyyy-MM-dd'));
+            setEndDateStr(
+              formatInTimeZone(start, displayTimeZone, 'yyyy-MM-dd')
+            );
           }
         } else {
           setEventType('time');
-          setStartTimeStr(format(start, 'HH:mm'));
+          setStartTimeStr(formatInTimeZone(start, displayTimeZone, 'HH:mm'));
           if (initialEvent.end) {
+            const endDisplayTimeZone = initialEvent.endTzid || displayTimeZone;
             const end = new Date(initialEvent.end * 1000);
-            setEndDateStr(format(end, 'yyyy-MM-dd'));
-            setEndTimeStr(format(end, 'HH:mm'));
+            setEndDateStr(
+              formatInTimeZone(end, endDisplayTimeZone, 'yyyy-MM-dd')
+            );
+            setEndTimeStr(formatInTimeZone(end, endDisplayTimeZone, 'HH:mm'));
           } else {
-            setEndDateStr(format(start, 'yyyy-MM-dd'));
+            setEndDateStr(
+              formatInTimeZone(start, displayTimeZone, 'yyyy-MM-dd')
+            );
             setEndTimeStr('');
           }
         }
@@ -347,11 +362,13 @@ export default function EditEventModal({
     if (isAllDay) {
       currentStart = new Date(`${startDateStr}T00:00:00`);
     } else {
-      currentStart = new Date(
-        startTimeStr
-          ? `${startDateStr}T${startTimeStr}`
-          : `${startDateStr}T00:00:00`
-      );
+      // Use the selected timezone (assume UTC if not provided)
+      // This ensures we do NOT use the browser's local timezone for calculation
+      const tz = startTzid || 'UTC';
+      const dateTimeStr = startTimeStr
+        ? `${startDateStr}T${startTimeStr}`
+        : `${startDateStr}T00:00:00`;
+      currentStart = fromZonedTime(dateTimeStr, tz);
     }
 
     let currentEnd: Date | undefined;
@@ -359,15 +376,14 @@ export default function EditEventModal({
       if (isAllDay) {
         currentEnd = new Date(`${endDateStr}T00:00:00`);
       } else {
-        if (endTimeStr) {
-          currentEnd = new Date(`${endDateStr}T${endTimeStr}`);
-        } else {
-          if (!startTimeStr) {
-            currentEnd = new Date(`${endDateStr}T00:00:00`);
-          } else {
-            currentEnd = new Date(`${endDateStr}T23:59:59`);
-          }
-        }
+        // Fallback hierarchy for end timezone: endTzid -> startTzid -> UTC
+        const tz = endTzid || startTzid || 'UTC';
+        const dateTimeStr = endTimeStr
+          ? `${endDateStr}T${endTimeStr}`
+          : startTimeStr
+            ? `${endDateStr}T23:59:59`
+            : `${endDateStr}T00:00:00`;
+        currentEnd = fromZonedTime(dateTimeStr, tz);
       }
     }
 

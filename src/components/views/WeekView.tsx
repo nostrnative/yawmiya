@@ -13,7 +13,6 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
-import { formatInTimeZone } from 'date-fns-tz';
 import {
   Lock,
   PersonStanding,
@@ -23,7 +22,7 @@ import {
   ZoomOut,
   Repeat,
 } from 'lucide-react';
-import { cn, getEventColor } from '@/lib/utils';
+import { cn, getEventColor, formatEventTimeRange } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
@@ -353,9 +352,11 @@ export default function WeekView({
                 let end = e.end
                   ? new Date(e.end * 1000)
                   : addMinutes(start, 60);
+
                 if (start.getTime() === end.getTime()) {
                   end = addMinutes(start, 15);
                 }
+
                 return start < dayEnd && end > dayStart;
               });
 
@@ -363,56 +364,25 @@ export default function WeekView({
                 let visualStart: Date;
                 let visualEnd: Date;
 
-                // For positioning in the grid, we MUST use the time as interpreted in the event's intended timezone
-                const displayTimeZone = e.startTzid || 'UTC';
+                const actualStart = new Date(e.start * 1000);
+                let actualEnd = e.end
+                  ? new Date(e.end * 1000)
+                  : addMinutes(actualStart, 60);
 
                 if (e.isAllDay) {
                   visualStart = dayStart;
                   visualEnd = dayEnd;
                 } else {
-                  // Extract hours and minutes as they appear in the event's intended timezone
-                  const startHours = parseInt(
-                    formatInTimeZone(e.start * 1000, displayTimeZone, 'H')
-                  );
-                  const startMins = parseInt(
-                    formatInTimeZone(e.start * 1000, displayTimeZone, 'm')
-                  );
-                  const endHours = e.end
-                    ? parseInt(
-                        formatInTimeZone(
-                          e.end * 1000,
-                          e.endTzid || displayTimeZone,
-                          'H'
-                        )
-                      )
-                    : startMins + 60 >= 60
-                      ? startHours + 1
-                      : startHours;
-                  const endMins = e.end
-                    ? parseInt(
-                        formatInTimeZone(
-                          e.end * 1000,
-                          e.endTzid || displayTimeZone,
-                          'm'
-                        )
-                      )
-                    : (startMins + 60) % 60;
-
-                  visualStart = addMinutes(
-                    dayStart,
-                    startHours * 60 + startMins
-                  );
-                  visualEnd = addMinutes(dayStart, endHours * 60 + endMins);
-
-                  // Handle multi-day span or wrap-around in visual clamp
-                  if (visualEnd <= visualStart && e.end) {
-                    visualEnd = dayEnd;
+                  if (actualEnd.getTime() <= actualStart.getTime()) {
+                    actualEnd = addMinutes(actualStart, 15);
                   }
+
+                  visualStart = actualStart < dayStart ? dayStart : actualStart;
+                  visualEnd = actualEnd > dayEnd ? dayEnd : actualEnd;
                 }
 
                 const startMin = differenceInMinutes(visualStart, dayStart);
                 let duration = differenceInMinutes(visualEnd, visualStart);
-                if (!e.isAllDay && duration < 15) duration = 15;
                 if (e.isAllDay) duration = 1440;
 
                 return {
@@ -545,27 +515,10 @@ export default function WeekView({
                     ({ event, startMin, endMin, left, width }) => {
                       const duration = endMin - startMin;
                       const color = getEventColor(event.id);
-
-                      // Display time based on the event's intended timezone or UTC
-                      const displayTimeZone = event.startTzid || 'UTC';
-                      const formattedStartTime = formatInTimeZone(
-                        event.start * 1000,
-                        displayTimeZone,
-                        'HH:mm'
+                      const formattedTime = formatEventTimeRange(
+                        event.start,
+                        event.end
                       );
-
-                      // Calculate and format end time if available
-                      let formattedTime = formattedStartTime;
-                      if (event.end) {
-                        const endTzid =
-                          event.endTzid || event.startTzid || 'UTC';
-                        const formattedEndTime = formatInTimeZone(
-                          event.end * 1000,
-                          endTzid,
-                          'HH:mm'
-                        );
-                        formattedTime = `${formattedStartTime} - ${formattedEndTime}`;
-                      }
 
                       const isViewedContact =
                         selectedContactPubkeys.includes(event.pubkey) &&
