@@ -23,6 +23,8 @@ interface AppState {
   lastNotificationCollectedAt: number;
   selectedContactPubkeys: string[];
   interestedContactPubkeys: string[];
+  publicContactPubkeys: string[];
+  privateContactPubkeys: string[];
   statusFilters: {
     accepted: boolean;
     tentative: boolean;
@@ -50,6 +52,8 @@ interface AppState {
   toggleSelectedContactPubkey: (pubkey: string) => void;
   setInterestedContactPubkeys: (pubkeys: string[]) => void;
   toggleInterestedContactPubkey: (pubkey: string) => void;
+  setPublicContactPubkeys: (pubkeys: string[]) => void;
+  setPrivateContactPubkeys: (pubkeys: string[]) => void;
   setStatusFilters: (filters: {
     accepted: boolean;
     tentative: boolean;
@@ -89,6 +93,8 @@ export const useAppStore = create<AppState>()(
       lastNotificationCollectedAt: 0,
       selectedContactPubkeys: [],
       interestedContactPubkeys: [],
+      publicContactPubkeys: [],
+      privateContactPubkeys: [],
       statusFilters: {
         accepted: true,
         tentative: true,
@@ -151,6 +157,10 @@ export const useAppStore = create<AppState>()(
           set({ interestedContactPubkeys: [...interestedContactPubkeys, pk] });
         }
       },
+      setPublicContactPubkeys: (pubkeys) =>
+        set({ publicContactPubkeys: pubkeys }),
+      setPrivateContactPubkeys: (pubkeys) =>
+        set({ privateContactPubkeys: pubkeys }),
       setStatusFilters: (filters) => set({ statusFilters: filters }),
       getAllRelays: () => {
         const state = get();
@@ -170,6 +180,8 @@ export const useAppStore = create<AppState>()(
           selectedCalendarId: null,
           selectedContactPubkeys: [],
           interestedContactPubkeys: [],
+          publicContactPubkeys: [],
+          privateContactPubkeys: [],
         }),
     }),
     {

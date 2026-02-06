@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Search, User, Check } from 'lucide-react';
 import { nostrApi, Contact, UserProfile } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
@@ -15,49 +16,111 @@ export default function ContactSelector({
   onSelect,
   selectedPubkeys,
   multiple = false,
-  pubkeyFilter,
 }: ContactSelectorProps) {
-  const { pubkey, relays } = useAppStore();
+  const { pubkey, relays, publicContactPubkeys, privateContactPubkeys } =
+    useAppStore();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
 
+  const { data: followListProfilesQuery } = useQuery({
+    queryKey: ['profiles', [...publicContactPubkeys, ...privateContactPubkeys]],
+    queryFn: async () => {
+      const pks = Array.from(
+        new Set([...publicContactPubkeys, ...privateContactPubkeys])
+      );
+      if (pks.length === 0) return {};
+      const fetchedProfiles = await nostrApi.fetchProfiles(pks, relays);
+      const profileMap: Record<string, UserProfile> = {};
+      fetchedProfiles.forEach((p) => {
+        profileMap[p.pubkey] = p;
+      });
+      return profileMap;
+    },
+    enabled:
+      publicContactPubkeys.length > 0 || privateContactPubkeys.length > 0,
+  });
+
+  const followListProfiles = followListProfilesQuery || {};
+
   useEffect(() => {
     if (pubkey && relays.length > 0) {
-      const fetchContacts = async () => {
+      const fetchFollowedContacts = async () => {
         setLoading(true);
-        const fetchedContacts = await nostrApi.fetchContactList(pubkey, relays);
 
-        // Ensure all selected pubkeys are in the contacts list for display
-        const contactPubkeys = new Set(fetchedContacts.map((c) => c.pubkey));
+        // Combine public and private follow lists from the store
+        const followedPubkeys = Array.from(
+          new Set([...publicContactPubkeys, ...privateContactPubkeys])
+        );
+
+        // Map them to Contact objects using profiles from the store/cache
+        const initialContacts: Contact[] = followedPubkeys.map((pk) => {
+          const profile = followListProfiles[pk];
+          return {
+            pubkey: pk,
+            npub: profile?.npub,
+            alias: profile?.display_name || profile?.name || null,
+          };
+        });
+
+        // Ensure all selected pubkeys are in the list for display
+        const contactPubkeysSet = new Set(followedPubkeys);
         const additionalContacts: Contact[] = [];
 
+        const pksToFetchExtra: string[] = [];
         for (const spk of selectedPubkeys) {
-          if (!contactPubkeys.has(spk) && spk !== pubkey) {
+          if (!contactPubkeysSet.has(spk) && spk !== pubkey) {
             additionalContacts.push({ pubkey: spk, alias: null });
-            contactPubkeys.add(spk);
+            contactPubkeysSet.add(spk);
+            pksToFetchExtra.push(spk);
           }
         }
 
-        const allContacts = [...fetchedContacts, ...additionalContacts];
-        setContacts(allContacts);
-
-        // Fetch profiles for these contacts
-        const pks = allContacts.map((c) => c.pubkey);
-        if (pks.length > 0) {
-          const fetchedProfiles = await nostrApi.fetchProfiles(pks, relays);
-          const profileMap: Record<string, UserProfile> = {};
-          fetchedProfiles.forEach((p) => {
-            profileMap[p.pubkey] = p;
-          });
-          setProfiles(profileMap);
+        if (pksToFetchExtra.length > 0) {
+          try {
+            const extraProfiles = await nostrApi.fetchProfiles(
+              pksToFetchExtra,
+              relays
+            );
+            setProfiles((prev) => {
+              const newProfiles = { ...prev };
+              let changed = false;
+              extraProfiles.forEach((p) => {
+                if (
+                  newProfiles[p.pubkey]?.picture !== p.picture ||
+                  newProfiles[p.pubkey]?.name !== p.name
+                ) {
+                  newProfiles[p.pubkey] = p;
+                  changed = true;
+                }
+              });
+              return changed ? newProfiles : prev;
+            });
+          } catch (e) {
+            console.error('Failed to fetch extra profiles', e);
+          }
         }
+
+        const allContacts = [...initialContacts, ...additionalContacts];
+        setContacts((prev) => {
+          const isSame =
+            prev.length === allContacts.length &&
+            prev.every((c, i) => c.pubkey === allContacts[i].pubkey);
+          return isSame ? prev : allContacts;
+        });
         setLoading(false);
       };
-      fetchContacts();
+      fetchFollowedContacts();
     }
-  }, [pubkey, relays, selectedPubkeys, selectedPubkeys.length]); // Re-run if length changes to pick up new manual additions
+  }, [
+    pubkey,
+    relays,
+    selectedPubkeys,
+    publicContactPubkeys,
+    privateContactPubkeys,
+    followListProfiles,
+  ]);
 
   const toggleSelection = (pk: string) => {
     if (multiple) {
@@ -72,18 +135,20 @@ export default function ContactSelector({
   };
 
   const filteredContacts = contacts.filter((c) => {
-    if (pubkeyFilter && !pubkeyFilter.includes(c.pubkey)) return false;
-    // simple search
-    if (!search) return true;
+    const profile = profiles[c.pubkey] || followListProfiles[c.pubkey];
     const term = search.toLowerCase();
-    const profile = profiles[c.pubkey];
+
+    // If no search, show everything that passed the pubkeyFilter
+    if (!search) return true;
+
+    // Search logic
     return (
       (c.alias && c.alias.toLowerCase().includes(term)) ||
       (profile?.name && profile.name.toLowerCase().includes(term)) ||
       (profile?.display_name &&
         profile.display_name.toLowerCase().includes(term)) ||
-      c.pubkey.includes(term) ||
-      (c.npub && c.npub.toLowerCase().includes(term))
+      c.pubkey.toLowerCase().includes(term) ||
+      (profile?.npub && profile.npub.toLowerCase().includes(term))
     );
   });
 
@@ -167,16 +232,17 @@ export default function ContactSelector({
           </div>
         )}
 
-        {!loading && filteredContacts.length === 0 && !showManualOption && (
-          <div className='p-4 text-center text-zinc-500'>
-            No subscribers found
+        {!loading && filteredContacts.length === 0 && (
+          <div className='p-4 text-center text-xs text-zinc-500'>
+            No followed calendars found
           </div>
         )}
 
         {filteredContacts
           .filter((c) => c.pubkey !== pubkey)
           .map((contact) => {
-            const profile = profiles[contact.pubkey];
+            const profile =
+              profiles[contact.pubkey] || followListProfiles[contact.pubkey];
             const name =
               profile?.display_name ||
               profile?.name ||

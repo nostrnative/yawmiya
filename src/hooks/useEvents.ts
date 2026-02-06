@@ -66,6 +66,8 @@ export function useEvents(
     useDifferentTimestamp,
     statusFilters,
     selectedContactPubkeys,
+    publicContactPubkeys,
+    privateContactPubkeys,
   } = useAppStore();
   const queryClient = useQueryClient();
 
@@ -76,6 +78,7 @@ export function useEvents(
       const { rangeStart, rangeEnd } = params;
 
       let authors: string[] | undefined;
+
       if (selectedContactPubkeys.length > 0) {
         authors = [pubkey, ...selectedContactPubkeys];
       } else {
@@ -136,6 +139,8 @@ export function useEvents(
       onlyContacts,
       useDifferentTimestamp,
       selectedContactPubkeys,
+      publicContactPubkeys,
+      privateContactPubkeys,
     ],
     queryFn: () => fetchEvents(fetchParams),
     enabled: !!pubkey,
@@ -194,8 +199,11 @@ export function useEvents(
           onlyContacts,
           useDifferentTimestamp,
           selectedContactPubkeys,
+          publicContactPubkeys,
+          privateContactPubkeys,
         ],
         queryFn: () => fetchEvents(params),
+
         staleTime: 60000,
       });
     };
@@ -212,6 +220,8 @@ export function useEvents(
     onlyContacts,
     queryClient,
     selectedContactPubkeys,
+    publicContactPubkeys,
+    privateContactPubkeys,
   ]);
 
   const publishEventMutation = useMutation({

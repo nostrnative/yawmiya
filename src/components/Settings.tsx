@@ -4,14 +4,16 @@ import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
 import { formatPubkey } from '@/lib/utils';
 import { useCalendars } from '@/hooks/useCalendars';
+import { useCalendarContacts } from '@/hooks/useCalendarContacts';
 import {
   Trash2,
   Plus,
+  X,
+  Search,
   Bell,
   BellOff,
   RefreshCw,
   User,
-  ExternalLink,
   Calendar as CalendarIcon,
   Database,
   Cloud,
@@ -60,9 +62,11 @@ export default function Settings() {
     lastSyncTimestamp,
     getAllRelays,
     interestedContactPubkeys,
-    toggleInterestedContactPubkey,
+    publicContactPubkeys,
+    privateContactPubkeys,
   } = useAppStore();
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
+  const { updateContactList } = useCalendarContacts();
   const [inputNsec, setInputNsec] = useState(nsec || '');
   const [newRelay, setNewRelay] = useState('');
   const [inputLocalRelay, setInputLocalRelay] = useState(localRelay || '');
@@ -71,7 +75,12 @@ export default function Settings() {
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
-  const [contactSearch, setContactSearch] = useState('');
+  const [manualNpub, setManualNpub] = useState('');
+  const [showAddContactModal, setShowAddContactModal] = useState<
+    'public' | 'private' | null
+  >(null);
+  const [addContactSearch, setAddContactSearch] = useState('');
+  const [processingPubkey, setProcessingPubkey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showNsec, setShowNsec] = useState(false);
   const queryClient = useQueryClient();
@@ -146,6 +155,65 @@ export default function Settings() {
 
   const contacts = contactsQuery.data || [];
 
+  const handleAddManualNpub = async (listType: 'public' | 'private') => {
+    if (!manualNpub.trim()) return;
+    setProcessingPubkey('manual');
+    try {
+      const hex = manualNpub.trim().startsWith('npub')
+        ? await nostrApi.npubToHex(manualNpub.trim())
+        : manualNpub.trim();
+
+      const currentList =
+        listType === 'public' ? publicContactPubkeys : privateContactPubkeys;
+      if (currentList.includes(hex)) {
+        setManualNpub('');
+        setProcessingPubkey(null);
+        return;
+      }
+
+      await updateContactList({
+        identifier:
+          listType === 'public'
+            ? 'calendar-contacts-public'
+            : 'calendar-contacts-private',
+        contacts: [...currentList, hex],
+        is_private: listType === 'private',
+      });
+      setManualNpub('');
+    } catch (e) {
+      setError('Invalid npub/pubkey');
+      console.error(e);
+    } finally {
+      // Small delay to ensure React Query cache invalidation reflected in UI
+      setTimeout(() => setProcessingPubkey(null), 100);
+    }
+  };
+
+  const handleRemoveCalendarContact = async (
+    pubkey: string,
+    listType: 'public' | 'private'
+  ) => {
+    const currentList =
+      listType === 'public' ? publicContactPubkeys : privateContactPubkeys;
+    const newList = currentList.filter((pk) => pk !== pubkey);
+
+    setProcessingPubkey(pubkey);
+    try {
+      await updateContactList({
+        identifier:
+          listType === 'public'
+            ? 'calendar-contacts-public'
+            : 'calendar-contacts-private',
+        contacts: newList,
+        is_private: listType === 'private',
+      });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setTimeout(() => setProcessingPubkey(null), 100);
+    }
+  };
+
   // React Query for Profiles
   const profilesQuery = useQuery({
     queryKey: ['profiles', contacts.map((c) => c.pubkey)],
@@ -163,6 +231,78 @@ export default function Settings() {
   });
 
   const profiles = profilesQuery.data || {};
+
+  const { data: followListProfilesQuery } = useQuery({
+    queryKey: ['profiles', [...publicContactPubkeys, ...privateContactPubkeys]],
+    queryFn: async () => {
+      const pks = Array.from(
+        new Set([...publicContactPubkeys, ...privateContactPubkeys])
+      );
+      if (pks.length === 0) return {};
+      const fetchedProfiles = await nostrApi.fetchProfiles(pks, getAllRelays());
+      const profileMap: Record<string, UserProfile> = {};
+      fetchedProfiles.forEach((p) => {
+        profileMap[p.pubkey] = p;
+      });
+      return profileMap;
+    },
+    enabled:
+      publicContactPubkeys.length > 0 || privateContactPubkeys.length > 0,
+  });
+
+  const followListProfiles = followListProfilesQuery || {};
+
+  const renderContactCard = (
+    pk: string,
+    listType: 'public' | 'private',
+    isFollowList: boolean = false
+  ) => {
+    const profile = isFollowList ? followListProfiles[pk] : profiles[pk];
+    const name = profile?.display_name || profile?.name || formatPubkey(pk);
+    const npub = profile?.npub || pk;
+
+    return (
+      <div
+        key={pk}
+        className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/50'
+      >
+        <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+          {profile?.picture ? (
+            <img
+              src={profile.picture}
+              alt={name}
+              className='h-full w-full object-cover'
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+          ) : (
+            <User className='h-5 w-5 text-zinc-400' />
+          )}
+        </div>
+        <div className='min-w-0 flex-1'>
+          <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
+            {name}
+          </div>
+          <div className='truncate font-mono text-xs text-zinc-500'>
+            {npub.startsWith('npub') ? npub : formatPubkey(npub)}
+          </div>
+        </div>
+        <button
+          onClick={() => handleRemoveCalendarContact(pk, listType)}
+          disabled={processingPubkey === pk}
+          className='rounded-md p-2 text-zinc-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950/30'
+          title='Remove'
+        >
+          {processingPubkey === pk ? (
+            <RefreshCw size={16} className='animate-spin' />
+          ) : (
+            <Trash2 size={16} />
+          )}
+        </button>
+      </div>
+    );
+  };
 
   const verifyAndConnect = async (keyToVerify: string) => {
     setLoading(true);
@@ -826,121 +966,266 @@ export default function Settings() {
             </div>
           </section>
 
-          {/* Contacts Section */}
+          {/* Calendar Contact Management Section */}
           <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Contacts
-            </h3>
-            <input
-              type='text'
-              className='w-full rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
-              placeholder='Search contacts...'
-              value={contactSearch}
-              onChange={(e) => setContactSearch(e.target.value)}
-            />
-            {contactsQuery.isLoading && contacts.length === 0 ? (
-              <p className='py-4 text-center text-sm text-zinc-500'>
-                Loading contacts...
+            <div className='flex flex-col border-b pb-2'>
+              <h3 className='text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
+                Calendar Follow Lists
+              </h3>
+              <p className='mt-1 text-xs text-zinc-500'>
+                Follow other users' calendars. Public follows are visible to
+                everyone on Nostr, while Private follows are encrypted and only
+                you can see them.
               </p>
-            ) : contacts.length === 0 ? (
-              <p className='py-4 text-center text-sm text-zinc-500'>
-                No contacts found on your Nostr profile.
-              </p>
-            ) : (
-              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-                {contacts.map((contact) => {
-                  const profile = profiles[contact.pubkey];
-                  const name =
-                    profile?.display_name ||
-                    profile?.name ||
-                    contact.alias ||
-                    'Unknown';
-                  const searchTerm = contactSearch.toLowerCase();
-                  const isInterested = interestedContactPubkeys.includes(
-                    contact.pubkey
-                  );
-                  if (
-                    !name.toLowerCase().includes(searchTerm) &&
-                    !contact.pubkey.toLowerCase().includes(searchTerm) &&
-                    !(
-                      contact.npub &&
-                      contact.npub.toLowerCase().includes(searchTerm)
+            </div>
+
+            <div className='grid grid-cols-1 gap-6 sm:grid-cols-2'>
+              {/* Public List */}
+              <div className='space-y-3'>
+                <div className='flex items-center justify-between'>
+                  <h4 className='text-sm font-medium text-zinc-600 dark:text-zinc-400'>
+                    Public ({publicContactPubkeys.length})
+                  </h4>
+                  <button
+                    onClick={() => setShowAddContactModal('public')}
+                    className='rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                  >
+                    <Plus size={14} className='mr-1 inline' /> Add
+                  </button>
+                </div>
+                <div className='space-y-2'>
+                  {publicContactPubkeys.length === 0 ? (
+                    <p className='rounded-lg border border-dashed py-4 text-center text-xs text-zinc-500'>
+                      No public follows
+                    </p>
+                  ) : (
+                    publicContactPubkeys.map((pk) =>
+                      renderContactCard(pk, 'public', true)
                     )
-                  ) {
-                    return null;
-                  }
-                  return (
-                    <div
-                      key={contact.pubkey}
-                      className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/50'
-                    >
+                  )}
+                </div>
+              </div>
+
+              {/* Private List */}
+              <div className='space-y-3'>
+                <div className='flex items-center justify-between'>
+                  <h4 className='text-sm font-medium text-zinc-600 dark:text-zinc-400'>
+                    Private ({privateContactPubkeys.length})
+                  </h4>
+                  <button
+                    onClick={() => setShowAddContactModal('private')}
+                    className='rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                  >
+                    <Plus size={14} className='mr-1 inline' /> Add
+                  </button>
+                </div>
+                <div className='space-y-2'>
+                  {privateContactPubkeys.length === 0 ? (
+                    <p className='rounded-lg border border-dashed py-4 text-center text-xs text-zinc-500'>
+                      No private follows
+                    </p>
+                  ) : (
+                    privateContactPubkeys.map((pk) =>
+                      renderContactCard(pk, 'private', true)
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Add Contact Modal */}
+          {showAddContactModal && (
+            <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm'>
+              <div className='w-full max-w-lg rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-950'>
+                <div className='flex items-center justify-between border-b p-4'>
+                  <h3 className='text-lg font-bold text-zinc-900 dark:text-zinc-50'>
+                    Add to{' '}
+                    {showAddContactModal === 'public' ? 'Public' : 'Private'}{' '}
+                    List
+                  </h3>
+                  <button
+                    onClick={() => {
+                      setShowAddContactModal(null);
+                      setAddContactSearch('');
+                      setManualNpub('');
+                    }}
+                    className='rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <div className='space-y-4 p-4'>
+                  <div className='space-y-2'>
+                    <label className='text-xs font-medium tracking-wider text-zinc-500 uppercase'>
+                      Manual Entry
+                    </label>
+                    <div className='flex gap-2'>
+                      <input
+                        type='text'
+                        className='flex-1 rounded-md border p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900'
+                        placeholder='npub... or hex...'
+                        value={manualNpub}
+                        onChange={(e) => setManualNpub(e.target.value)}
+                      />
                       <button
-                        onClick={() =>
-                          toggleInterestedContactPubkey(contact.pubkey)
-                        }
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
-                          isInterested
-                            ? 'border-indigo-600 bg-indigo-600 text-white'
-                            : 'border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-800'
-                        }`}
+                        onClick={() => {
+                          handleAddManualNpub(showAddContactModal);
+                        }}
+                        disabled={!manualNpub.trim() || !!processingPubkey}
+                        className='flex min-w-[60px] items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50'
                       >
-                        {isInterested && (
-                          <div className='h-2 w-2 rounded-full bg-white' />
+                        {processingPubkey === 'manual' ? (
+                          <RefreshCw size={16} className='animate-spin' />
+                        ) : (
+                          'Add'
                         )}
                       </button>
-                      <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
-                        {profile?.picture ? (
-                          <img
-                            src={profile.picture}
-                            alt={name}
-                            className='h-full w-full object-cover'
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).style.display =
-                                'none';
-                            }}
-                          />
-                        ) : (
-                          <User className='h-5 w-5 text-zinc-400' />
-                        )}
-                      </div>
-                      <div className='min-w-0 flex-1'>
-                        <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
-                          {name}
-                        </div>
-                        <div className='flex items-center justify-between gap-2 text-sm text-zinc-500'>
-                          <span className='truncate font-mono'>
-                            {formatPubkey(contact.npub || contact.pubkey)}
-                          </span>
-                          <div className='flex items-center gap-2'>
-                            <button
-                              onClick={async () => {
-                                await navigator.clipboard.writeText(
-                                  contact.npub || contact.pubkey
-                                );
-                              }}
-                              className='rounded-md bg-zinc-100 p-1.5 text-zinc-500 transition-colors hover:bg-indigo-100 hover:text-indigo-600 dark:bg-zinc-800 dark:hover:bg-indigo-900/50'
-                              title='Copy npub'
-                            >
-                              <Copy size={16} />
-                            </button>
-                            <a
-                              href={`https://njump.me/${contact.npub || contact.pubkey}`}
-                              target='_blank'
-                              rel='noreferrer'
-                              className='rounded-md bg-zinc-100 p-1.5 text-zinc-500 transition-colors hover:bg-indigo-100 hover:text-indigo-600 dark:bg-zinc-800 dark:hover:bg-indigo-900/50'
-                              title='View on njump'
-                            >
-                              <ExternalLink size={16} />
-                            </a>
-                          </div>
-                        </div>
-                      </div>
                     </div>
-                  );
-                })}
+                  </div>
+
+                  <div className='relative'>
+                    <div className='absolute inset-0 flex items-center'>
+                      <span className='w-full border-t border-zinc-200 dark:border-zinc-700'></span>
+                    </div>
+                    <div className='relative flex justify-center text-[10px] uppercase'>
+                      <span className='bg-white px-2 tracking-widest text-zinc-400 dark:bg-zinc-950'>
+                        Or select from contacts
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className='space-y-2'>
+                    <div className='relative'>
+                      <Search
+                        className='absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400'
+                        size={16}
+                      />
+                      <input
+                        type='text'
+                        className='w-full rounded-md border py-2 pr-4 pl-10 text-sm dark:border-zinc-700 dark:bg-zinc-900'
+                        placeholder='Search existing contacts...'
+                        value={addContactSearch}
+                        onChange={(e) => setAddContactSearch(e.target.value)}
+                      />
+                    </div>
+
+                    <div className='max-h-60 space-y-1 overflow-y-auto pr-1'>
+                      {contacts
+                        .filter((c) => {
+                          if (c.pubkey === pubkey) return false;
+                          const profile = profiles[c.pubkey];
+                          const name =
+                            profile?.display_name ||
+                            profile?.name ||
+                            c.alias ||
+                            '';
+                          const searchTerm = addContactSearch.toLowerCase();
+                          return (
+                            name.toLowerCase().includes(searchTerm) ||
+                            c.pubkey.toLowerCase().includes(searchTerm) ||
+                            (c.npub &&
+                              c.npub.toLowerCase().includes(searchTerm))
+                          );
+                        })
+                        .map((contact) => {
+                          const profile = profiles[contact.pubkey];
+                          const name =
+                            profile?.display_name ||
+                            profile?.name ||
+                            contact.alias ||
+                            'Unknown';
+                          const isAlreadyInList = (
+                            showAddContactModal === 'public'
+                              ? publicContactPubkeys
+                              : privateContactPubkeys
+                          ).includes(contact.pubkey);
+
+                          return (
+                            <div
+                              key={contact.pubkey}
+                              className='flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                            >
+                              <div className='flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+                                {profile?.picture ? (
+                                  <img
+                                    src={profile.picture}
+                                    alt={name}
+                                    className='h-full w-full object-cover'
+                                  />
+                                ) : (
+                                  <User size={14} className='text-zinc-400' />
+                                )}
+                              </div>
+                              <div className='min-w-0 flex-1'>
+                                <div className='truncate text-sm font-medium text-zinc-900 dark:text-zinc-100'>
+                                  {name}
+                                </div>
+                                <div className='truncate font-mono text-[10px] text-zinc-500'>
+                                  {contact.npub || formatPubkey(contact.pubkey)}
+                                </div>
+                              </div>
+                              {processingPubkey === contact.pubkey ? (
+                                <RefreshCw
+                                  size={14}
+                                  className='animate-spin text-indigo-600'
+                                />
+                              ) : isAlreadyInList ? (
+                                <button
+                                  onClick={async () => {
+                                    await handleRemoveCalendarContact(
+                                      contact.pubkey,
+                                      showAddContactModal!
+                                    );
+                                  }}
+                                  disabled={!!processingPubkey}
+                                  className='rounded-md bg-red-50 px-2 py-1 text-[10px] font-medium text-red-600 uppercase hover:bg-red-100 disabled:opacity-50 dark:bg-red-950/30 dark:text-red-400'
+                                >
+                                  Remove
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={async () => {
+                                    const list =
+                                      showAddContactModal === 'public'
+                                        ? publicContactPubkeys
+                                        : privateContactPubkeys;
+                                    setProcessingPubkey(contact.pubkey);
+                                    try {
+                                      await updateContactList({
+                                        identifier:
+                                          showAddContactModal === 'public'
+                                            ? 'calendar-contacts-public'
+                                            : 'calendar-contacts-private',
+                                        contacts: [...list, contact.pubkey],
+                                        is_private:
+                                          showAddContactModal === 'private',
+                                      });
+                                    } catch (e) {
+                                      console.error(e);
+                                    } finally {
+                                      setTimeout(
+                                        () => setProcessingPubkey(null),
+                                        100
+                                      );
+                                    }
+                                  }}
+                                  disabled={!!processingPubkey}
+                                  className='rounded-md bg-green-50 px-2 py-1 text-[10px] font-medium text-green-600 uppercase hover:bg-green-100 disabled:opacity-50 dark:bg-green-950/30 dark:text-green-400'
+                                >
+                                  Add
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                </div>
               </div>
-            )}
-          </section>
+            </div>
+          )}
         </div>
       </div>
     );

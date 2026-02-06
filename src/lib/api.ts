@@ -29,6 +29,12 @@ export interface CalendarRequest {
   identifier: string;
 }
 
+export interface CalendarContactListRequest {
+  identifier: string;
+  contacts: string[];
+  is_private: boolean;
+}
+
 export interface NostrEvent {
   id: string;
   pubkey: string;
@@ -37,6 +43,7 @@ export interface NostrEvent {
   tags: string[][];
   content: string;
   is_private: boolean;
+  private_tags?: string[][];
 }
 
 export interface Contact {
@@ -68,6 +75,14 @@ export const nostrApi = {
 
   generateNsec: async (): Promise<string> => {
     return await nostr.generateNewNsec();
+  },
+
+  hexToNpub: async (hex: string): Promise<string> => {
+    return await nostr.hexToNpub(hex);
+  },
+
+  npubToHex: async (npub: string): Promise<string> => {
+    return await nostr.npubToHex(npub);
   },
 
   fetchEvents: async (
@@ -215,6 +230,32 @@ export const nostrApi = {
     return await nostr.deleteCalendar(nsec, relays, identifier, clientNsec);
   },
 
+  fetchCalendarContactLists: async (
+    pubkey: string,
+    relays: string[],
+    nsec?: string,
+    clientNsec?: string
+  ): Promise<NostrEvent[]> => {
+    return await nostr.fetchCalendarContactLists(pubkey, relays, {
+      nsec,
+      clientNsec,
+    });
+  },
+
+  publishCalendarContactList: async (
+    nsec: string,
+    relays: string[],
+    request: CalendarContactListRequest,
+    clientNsec?: string
+  ): Promise<string> => {
+    return await nostr.publishCalendarContactList(
+      nsec,
+      relays,
+      request,
+      clientNsec
+    );
+  },
+
   fetchRSVPs: async (
     eventCoordinate: string,
     relays: string[]
@@ -271,13 +312,5 @@ export const nostrApi = {
 
   triggerSync: async (forceAll?: boolean): Promise<void> => {
     return await invoke('trigger_sync', { forceAll });
-  },
-
-  hexToNpub: async (hex: string): Promise<string> => {
-    return await invoke('plugin:nostrnative|hex_to_npub', { hex });
-  },
-
-  npubToHex: async (npub: string): Promise<string> => {
-    return await invoke('plugin:nostrnative|npub_to_hex', { npub });
   },
 };
