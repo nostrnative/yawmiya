@@ -29,10 +29,12 @@ export default function ViewEventModal({
   event,
   isCreator = false,
 }: ViewEventModalProps) {
-  const { getAllRelays } = useAppStore();
+  const { getAllRelays, pubkey } = useAppStore();
   const [inviteeProfiles, setInviteeProfiles] = useState<
     Record<string, UserProfile>
   >({});
+
+  const isInvitee = event.invitees?.includes(pubkey || '');
 
   const eventCoordinate =
     event.kind === 31922 || event.kind === 31923
@@ -176,7 +178,7 @@ export default function ViewEventModal({
             </div>
           )}
 
-          {!isCreator && (
+          {!isCreator && isInvitee && (
             <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
               <div className='flex flex-wrap justify-end gap-2'>
                 <Button
