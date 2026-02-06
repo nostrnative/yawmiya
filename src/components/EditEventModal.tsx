@@ -637,6 +637,7 @@ export default function EditEventModal({
                 onChange={(val) => setDescription(val || '')}
                 height={200}
                 className='dark:bg-zinc-900'
+                preview={initialEvent ? 'preview' : 'edit'}
               />
             </div>
 
