@@ -545,16 +545,16 @@ export default function EditEventModal({
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent
-          className='max-h-[90vh] w-full overflow-x-hidden overflow-y-auto sm:max-w-[500px]'
+          className='flex max-h-[90vh] w-full flex-col overflow-hidden p-0 sm:max-w-[500px]'
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
-          <DialogHeader>
+          <DialogHeader className='p-6 pb-0'>
             <DialogTitle>
               {initialEvent ? 'Edit Event' : 'Create Event'}
             </DialogTitle>
           </DialogHeader>
 
-          <div className='grid gap-4 py-4'>
+          <div className='grid gap-4 overflow-y-auto px-6 py-4'>
             <div className='flex items-center justify-between rounded-md border border-zinc-200 p-3 dark:border-zinc-800'>
               <div className='flex items-center gap-3'>
                 <Lock
@@ -971,7 +971,7 @@ export default function EditEventModal({
             )}
           </div>
 
-          <DialogFooter className='gap-2 sm:gap-0'>
+          <DialogFooter className='gap-2 border-t p-6 sm:gap-0'>
             <div className='flex w-full justify-between gap-2 sm:w-auto'>
               <Button variant='outline' onClick={onClose}>
                 Cancel
