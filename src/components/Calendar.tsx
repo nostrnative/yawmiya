@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useIsFetching } from '@tanstack/react-query';
 import {
   format,
   addMonths,
@@ -22,6 +23,7 @@ import {
   RefreshCw,
   FilterIcon,
   Bell,
+  Loader2,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -60,6 +62,7 @@ export default function Calendar() {
     currentDate,
     view === 'notifications' ? 'month' : view // fallback view for events hook
   );
+  const isFetchingEvents = useIsFetching({ queryKey: ['events'] });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const { calendars } = useCalendars();
   const { hasUnread } = useNotifications();
@@ -259,6 +262,11 @@ export default function Calendar() {
               >
                 <ChevronRight className='h-5 w-5' />
               </button>
+              {isFetchingEvents > 0 && (
+                <div className='flex items-center gap-1 px-2 text-indigo-600 dark:text-indigo-400'>
+                  <Loader2 className='h-4 w-4 animate-spin' />
+                </div>
+              )}
               <button
                 onClick={() => setShowSettingsModal(true)}
                 className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -432,6 +440,12 @@ export default function Calendar() {
             </div>
 
             <div className='flex items-center gap-3'>
+              {isFetchingEvents > 0 && (
+                <div className='flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'>
+                  <Loader2 className='h-3 w-3 animate-spin' />
+                  <span>Syncing Events...</span>
+                </div>
+              )}
               <button
                 onClick={() => setView('notifications')}
                 className='relative rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'

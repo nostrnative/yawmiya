@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Search, User, Check } from 'lucide-react';
+import { useQuery, useIsFetching } from '@tanstack/react-query';
+import { Search, User, Check, Loader2 } from 'lucide-react';
 import { nostrApi, Contact, UserProfile } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { cn, formatPubkey } from '@/lib/utils';
@@ -23,6 +23,8 @@ export default function ContactSelector({
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
+
+  const isFetchingEvents = useIsFetching({ queryKey: ['events'] });
 
   const { data: followListProfilesQuery } = useQuery({
     queryKey: ['profiles', [...publicContactPubkeys, ...privateContactPubkeys]],
@@ -252,6 +254,7 @@ export default function ContactSelector({
             const isSelected = selectedPubkeys.includes(contact.pubkey);
             const showPubkey =
               profile?.display_name || profile?.name || contact.alias;
+            const isLoadingEvents = isSelected && isFetchingEvents > 0;
 
             return (
               <button
@@ -293,7 +296,11 @@ export default function ContactSelector({
                     </div>
                   )}
                 </div>
-                {isSelected && <Check className='h-4 w-4 text-indigo-600' />}
+                {isLoadingEvents ? (
+                  <Loader2 className='h-4 w-4 animate-spin text-indigo-600' />
+                ) : (
+                  isSelected && <Check className='h-4 w-4 text-indigo-600' />
+                )}
               </button>
             );
           })}
