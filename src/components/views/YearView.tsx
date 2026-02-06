@@ -221,28 +221,30 @@ function MonthSmallGrid({
                 isSameMonth(day, monthDate) && onViewSwitch?.('day', day)
               }
               className={cn(
-                'relative flex aspect-square items-center justify-center rounded-full text-[10px] transition-colors sm:text-[11px]',
-                !isSameMonth(day, monthDate)
-                  ? 'invisible'
-                  : 'cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800',
-                isToday(day)
-                  ? 'bg-indigo-600 font-bold text-white shadow-sm hover:bg-indigo-700 dark:hover:bg-indigo-500'
-                  : 'text-zinc-600 dark:text-zinc-400'
+                'relative flex aspect-square flex-col items-center justify-center text-[10px] transition-colors sm:text-[11px]',
+                !isSameMonth(day, monthDate) ? 'invisible' : 'cursor-pointer'
               )}
             >
-              <div className='flex flex-col items-center'>
-                <span>{day.getDate()}</span>
-                {hasEvent && (
-                  <div
-                    className={cn(
-                      'absolute bottom-1 h-1 w-1 rounded-full',
-                      isToday(day)
-                        ? 'bg-white'
-                        : 'bg-indigo-500 dark:bg-indigo-400'
-                    )}
-                  />
+              <div
+                className={cn(
+                  'flex h-8 w-8 items-center justify-center rounded-full transition-colors sm:h-7 sm:w-7',
+                  isToday(day)
+                    ? 'bg-indigo-600 font-bold text-white shadow-sm'
+                    : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
                 )}
+              >
+                {day.getDate()}
               </div>
+              {hasEvent && (
+                <div
+                  className={cn(
+                    'absolute bottom-0 h-1 w-1 rounded-full',
+                    isToday(day)
+                      ? 'bg-indigo-600'
+                      : 'bg-indigo-500 dark:bg-indigo-400'
+                  )}
+                />
+              )}
             </div>
           );
         })}
