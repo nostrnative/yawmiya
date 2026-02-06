@@ -971,7 +971,7 @@ export default function EditEventModal({
             )}
           </div>
 
-          <DialogFooter className='gap-2 border-t p-6 sm:gap-0'>
+          <DialogFooter className='border-t p-2'>
             <div className='flex w-full justify-between gap-2 sm:w-auto'>
               <Button variant='outline' onClick={onClose}>
                 Cancel
