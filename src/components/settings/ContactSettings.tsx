@@ -1,7 +1,7 @@
 import { SettingPage } from './shared';
 import { formatPubkey } from '@/lib/utils';
 import { User, Trash2, X, Search } from 'lucide-react';
-import { UserProfile } from '@/lib/api';
+import { UserProfile, Contact, CalendarContactListRequest } from '@/lib/api';
 
 interface ContactSettingsProps {
   publicContactPubkeys: string[];
@@ -15,10 +15,10 @@ interface ContactSettingsProps {
   handleAddManualNpub: (type: 'public' | 'private') => void;
   addContactSearch: string;
   setAddContactSearch: (value: string) => void;
-  contacts: any[];
+  contacts: Contact[];
   profiles: Record<string, UserProfile>;
   pubkey: string | null;
-  updateContactList: (req: any) => Promise<any>;
+  updateContactList: (req: CalendarContactListRequest) => Promise<string>;
   onBack: () => void;
   description?: string;
 }

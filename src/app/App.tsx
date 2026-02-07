@@ -348,7 +348,7 @@ function ContactsWrapper() {
       );
       if (pks.length === 0) return {};
       const fetchedProfiles = await nostrApi.fetchProfiles(pks, getAllRelays());
-      const profileMap: Record<string, any> = {};
+      const profileMap: Record<string, UserProfile> = {};
       fetchedProfiles.forEach((p) => (profileMap[p.pubkey] = p));
       return profileMap;
     },

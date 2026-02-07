@@ -116,7 +116,6 @@ export function useEvents(
     },
     [
       pubkey,
-      onlyContacts,
       getAllRelays,
       useDifferentTimestamp,
       nsec,

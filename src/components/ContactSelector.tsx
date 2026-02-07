@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useIsFetching } from '@tanstack/react-query';
 import { Search, User, Check, Loader2 } from 'lucide-react';
 import { nostrApi, Contact, UserProfile } from '@/lib/api';
@@ -46,7 +46,10 @@ export default function ContactSelector({
       publicContactPubkeys.length > 0 || privateContactPubkeys.length > 0,
   });
 
-  const followListProfiles = followListProfilesQuery || {};
+  const followListProfiles = useMemo(
+    () => followListProfilesQuery || {},
+    [followListProfilesQuery]
+  );
 
   useEffect(() => {
     if (pubkey && relays.length > 0) {
@@ -101,8 +104,8 @@ export default function ContactSelector({
               });
               return changed ? newProfiles : prev;
             });
-          } catch (e) {
-            console.error('Failed to fetch extra profiles', e);
+          } catch {
+            console.error('Failed to fetch extra profiles');
           }
         }
 

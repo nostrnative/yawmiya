@@ -44,8 +44,7 @@ export default function Settings() {
       try {
         const result = await nostrApi.hexToNpub(pubkey);
         return typeof result === 'string' ? result : '';
-      } catch (e) {
-        console.error('Failed to convert hex to npub:', e);
+      } catch {
         return '';
       }
     },
@@ -92,7 +91,7 @@ export default function Settings() {
       const newKey = await nostrApi.generateNsec();
       setInputNsec(newKey);
       await verifyAndConnect(newKey);
-    } catch (e) {
+    } catch {
       setError('Failed to generate keys');
       setLoading(false);
     }

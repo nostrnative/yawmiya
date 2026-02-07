@@ -54,7 +54,7 @@ export function SettingItem({
   label: string;
   description?: string;
   children?: React.ReactNode;
-  icon?: any;
+  icon?: React.ElementType;
   onClick?: () => void;
 }) {
   const content = (
