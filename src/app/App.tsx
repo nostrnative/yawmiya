@@ -9,7 +9,7 @@ import {
 import { useAppStore } from '@/lib/store';
 import Settings from '@/components/Settings';
 import Calendar from '@/components/Calendar';
-import { nostrApi } from '@/lib/api';
+import { nostrApi, type UserProfile } from '@/lib/api';
 import { useBackgroundSubscription } from '@/hooks/useBackgroundSubscription';
 import RealtimeNotifications from '@/components/RealtimeNotifications';
 
