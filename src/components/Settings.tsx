@@ -517,13 +517,16 @@ export default function Settings() {
                 {[
                   { id: 'light', label: 'Light', icon: Palette },
                   { id: 'dark', label: 'Dark', icon: Activity },
+                  { id: 'system', label: 'System', icon: Activity },
                 ].map((t) => (
                   <button
                     key={t.id}
-                    onClick={() => setTheme(t.id as 'light' | 'dark')}
-                    className={`flex min-w-[120px] flex-col items-center gap-3 rounded-xl border p-4 text-sm font-semibold transition-all hover:shadow-md ${theme === t.id ? 'border-indigo-600 bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600 dark:bg-indigo-900/20' : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400'}`}
+                    onClick={() =>
+                      setTheme(t.id as 'light' | 'dark' | 'system')
+                    }
+                    className={`flex min-w-[80px] flex-col items-center gap-3 rounded-xl border p-4 text-sm font-semibold transition-all hover:shadow-md ${theme === t.id ? 'border-indigo-600 bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600 dark:bg-indigo-900/20' : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400'}`}
                   >
-                    <t.icon size={24} />
+                    <t.icon size={16} />
                     <span>{t.label}</span>
                   </button>
                 ))}
