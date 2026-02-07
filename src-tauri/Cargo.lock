@@ -6272,7 +6272,7 @@ dependencies = [
 
 [[package]]
 name = "yawmiya"
-version = "0.1.2"
+version = "0.1.1-beta"
 dependencies = [
  "log",
  "nostr-sdk",

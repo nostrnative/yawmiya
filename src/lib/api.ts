@@ -313,4 +313,8 @@ export const nostrApi = {
   triggerSync: async (forceAll?: boolean): Promise<void> => {
     return await invoke('trigger_sync', { forceAll });
   },
+
+  getAppVersion: async (): Promise<string> => {
+    return await invoke('get_app_version');
+  },
 };

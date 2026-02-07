@@ -53,6 +53,12 @@ export default function Settings() {
     gcTime: Infinity,
   });
 
+  const { data: version } = useQuery({
+    queryKey: ['appVersion'],
+    queryFn: () => nostrApi.getAppVersion(),
+    staleTime: Infinity,
+  });
+
   const [copiedNpub, setCopiedNpub] = useState(false);
 
   const handleCopyNpub = async () => {
@@ -267,7 +273,7 @@ export default function Settings() {
 
         <div className='mt-12 pb-10 text-center'>
           <p className='text-[10px] font-black tracking-[0.3em] text-zinc-300 uppercase dark:text-zinc-700'>
-            Calendar App v0.1.0
+            Yawmiya {version ? `v${version}` : '...'}
           </p>
         </div>
       </div>

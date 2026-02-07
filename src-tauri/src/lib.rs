@@ -59,6 +59,11 @@ async fn is_subscription_running(
     Ok(service.is_running().await)
 }
 
+#[tauri::command]
+fn get_app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let reminder_manager = ReminderManager::new();
@@ -109,6 +114,7 @@ pub fn run() {
             trigger_sync,
             update_subscription_settings,
             is_subscription_running,
+            get_app_version,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
