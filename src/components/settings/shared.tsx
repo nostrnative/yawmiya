@@ -55,24 +55,24 @@ export function SettingItem({
 }) {
   const content = (
     <>
-      <div className='flex items-start gap-4'>
+      <div className='flex min-w-0 flex-1 items-center gap-4'>
         {Icon && (
-          <div className='mt-1 rounded-xl bg-zinc-100 p-2.5 dark:bg-zinc-800'>
+          <div className='shrink-0 rounded-xl bg-zinc-100 p-2.5 dark:bg-zinc-800'>
             <Icon className='h-5 w-5 text-zinc-600 dark:text-zinc-400' />
           </div>
         )}
-        <div>
-          <h4 className='text-sm font-bold text-zinc-900 dark:text-zinc-100'>
+        <div className='min-w-0 flex-1 text-left'>
+          <h4 className='truncate text-sm font-bold text-zinc-900 dark:text-zinc-100'>
             {label}
           </h4>
           {description && (
-            <p className='mt-1 text-xs leading-relaxed text-zinc-500'>
+            <p className='mt-0.5 truncate text-xs leading-relaxed text-zinc-500'>
               {description}
             </p>
           )}
         </div>
       </div>
-      <div className='flex shrink-0 items-center gap-3'>{children}</div>
+      <div className='ml-4 flex shrink-0 items-center gap-3'>{children}</div>
     </>
   );
 
@@ -83,14 +83,12 @@ export function SettingItem({
         className='group -mx-2 flex w-full items-center justify-between rounded-xl px-2 py-5 text-left transition-colors hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30'
       >
         {content}
-        <ChevronRight className='h-5 w-5 text-zinc-300 transition-colors group-hover:text-zinc-500' />
+        <ChevronRight className='h-5 w-5 shrink-0 text-zinc-300 transition-colors group-hover:text-zinc-500' />
       </button>
     );
   }
 
   return (
-    <div className='flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between'>
-      {content}
-    </div>
+    <div className='flex items-center justify-between py-6'>{content}</div>
   );
 }
