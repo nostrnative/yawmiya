@@ -556,33 +556,37 @@ export default function EditEventModal({
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent
-          className='flex max-h-[90vh] w-full flex-col overflow-hidden p-0 sm:max-w-[500px]'
+          className='flex max-h-[92vh] w-[95vw] flex-col overflow-hidden rounded-2xl p-0 sm:max-w-[520px] sm:rounded-2xl'
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
-          <DialogHeader className='p-6 pb-0'>
-            <DialogTitle>
+          <DialogHeader className='px-6 pt-6 pb-2'>
+            <DialogTitle className='text-xl font-semibold'>
               {initialEvent ? 'Edit Event' : 'Create Event'}
             </DialogTitle>
           </DialogHeader>
 
-          <div className='grid gap-4 overflow-y-auto px-6 py-4'>
-            <div className='flex items-center justify-between rounded-md border border-zinc-200 p-3 dark:border-zinc-800'>
+          <div className='grid gap-6 overflow-y-auto px-6 py-4'>
+            <div className='flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/30'>
               <div className='flex items-center gap-3'>
-                <Lock
+                <div
                   className={cn(
-                    'h-5 w-5',
-                    isPrivate ? 'text-indigo-600' : 'text-zinc-400'
+                    'rounded-full p-2',
+                    isPrivate
+                      ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20'
+                      : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
                   )}
-                />
+                >
+                  <Lock className='h-4 w-4' />
+                </div>
                 <div className='flex flex-col'>
-                  <span className='text-sm font-medium'>
+                  <span className='text-sm font-semibold'>
                     {isPrivate ? 'Private Event' : 'Public Event'}
                   </span>
                   <span className='text-xs text-zinc-500'>
                     {initialEvent
                       ? 'Visibility cannot be changed'
                       : isPrivate
-                        ? 'Encrypted'
+                        ? 'Encrypted and private'
                         : 'Visible to everyone'}
                   </span>
                 </div>
@@ -593,12 +597,14 @@ export default function EditEventModal({
                 disabled={!!initialEvent}
               />
             </div>
+
             {initialEvent && (
-              <div className='mr-auto flex w-full items-center justify-between gap-2 sm:w-auto'>
+              <div className='flex w-full items-center gap-3'>
                 <Button
-                  variant='destructive'
+                  variant='outline'
+                  size='sm'
                   onClick={handleDelete}
-                  title='Delete Event'
+                  className='h-9 flex-1 rounded-lg border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900/30 dark:hover:bg-red-900/20'
                   disabled={isSubmitting}
                 >
                   <Trash2 className='mr-2 h-4 w-4' />
@@ -606,29 +612,39 @@ export default function EditEventModal({
                 </Button>
                 <Button
                   variant='outline'
+                  size='sm'
                   onClick={() => setShowReminderModal(true)}
-                  title='Send Reminder'
+                  className='h-9 flex-1 rounded-lg'
                   disabled={isSubmitting}
                 >
                   <Bell className='mr-2 h-4 w-4' />
-                  Send Reminder
+                  Remind
                 </Button>
               </div>
             )}
+
             <div className='grid gap-2'>
-              <Label htmlFor='title'>Title</Label>
+              <Label
+                htmlFor='title'
+                className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'
+              >
+                Title
+              </Label>
               <Input
                 id='title'
                 placeholder='Event name'
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className='text-lg font-medium dark:bg-zinc-900 dark:text-zinc-100'
+                className='h-11 rounded-xl text-lg font-medium dark:bg-zinc-900 dark:text-zinc-100'
               />
             </div>
 
             <div className='grid gap-2'>
-              <Label htmlFor='location' className='flex items-center gap-2'>
-                <MapPin className='h-4 w-4 text-zinc-500' />
+              <Label
+                htmlFor='location'
+                className='flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase'
+              >
+                <MapPin className='h-3.5 w-3.5' />
                 Location
               </Label>
               <Input
@@ -636,31 +652,41 @@ export default function EditEventModal({
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder='Add location'
-                className='dark:bg-zinc-900 dark:text-zinc-100'
+                className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
               />
             </div>
 
             <div className='grid gap-2'>
-              <Label htmlFor='description'>Description</Label>
+              <Label
+                htmlFor='description'
+                className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'
+              >
+                Description
+              </Label>
               <MarkdownEditor
                 id='description'
                 value={description}
                 onChange={(val) => setDescription(val || '')}
-                height={200}
-                className='dark:bg-zinc-900'
+                height={150}
+                className='rounded-xl dark:bg-zinc-900'
                 preview={initialEvent ? 'preview' : 'edit'}
               />
             </div>
 
             {isEdit && (
               <div className='grid gap-2'>
-                <Label htmlFor='type'>Type</Label>
-                <div className='flex w-full rounded-md border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
+                <Label
+                  htmlFor='type'
+                  className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'
+                >
+                  Type
+                </Label>
+                <div className='flex w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
                   <button
                     type='button'
                     onClick={() => setEventType('date')}
                     className={cn(
-                      'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
+                      'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
                       eventType === 'date'
                         ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
                         : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
@@ -672,13 +698,13 @@ export default function EditEventModal({
                     type='button'
                     onClick={() => setEventType('time')}
                     className={cn(
-                      'flex-1 rounded-sm py-1.5 text-sm font-medium transition-all',
+                      'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
                       eventType === 'time'
                         ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
                         : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
                     )}
                   >
-                    Time
+                    At Time
                   </button>
                 </div>
               </div>
@@ -686,12 +712,14 @@ export default function EditEventModal({
 
             <div className='grid grid-cols-2 gap-4'>
               <div className='grid gap-2'>
-                <Label>Start</Label>
+                <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                  Start
+                </Label>
                 <Input
                   type='date'
                   value={startDateStr}
                   onChange={(e) => setStartDateStr(e.target.value)}
-                  className='dark:bg-zinc-900 dark:text-zinc-100'
+                  className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
                   disabled={!!initialEvent?.parent}
                 />
                 {eventType === 'time' && (
@@ -699,17 +727,19 @@ export default function EditEventModal({
                     type='time'
                     value={startTimeStr}
                     onChange={(e) => setStartTimeStr(e.target.value)}
-                    className='dark:bg-zinc-900 dark:text-zinc-100'
+                    className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
                   />
                 )}
               </div>
               <div className='grid gap-2'>
-                <Label>End</Label>
+                <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                  End
+                </Label>
                 <Input
                   type='date'
                   value={endDateStr}
                   onChange={(e) => setEndDateStr(e.target.value)}
-                  className='dark:bg-zinc-900 dark:text-zinc-100'
+                  className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
                   disabled={!!initialEvent?.parent}
                 />
                 {eventType === 'time' && (
@@ -717,7 +747,7 @@ export default function EditEventModal({
                     type='time'
                     value={endTimeStr}
                     onChange={(e) => setEndTimeStr(e.target.value)}
-                    className='dark:bg-zinc-900 dark:text-zinc-100'
+                    className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
                   />
                 )}
               </div>
@@ -726,7 +756,9 @@ export default function EditEventModal({
             {eventType === 'time' && (
               <div className='grid grid-cols-2 gap-4'>
                 <div className='grid gap-2'>
-                  <Label>Start Timezone</Label>
+                  <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                    Start Timezone
+                  </Label>
                   <TimezoneSelector
                     value={
                       startTzid === ''
@@ -739,11 +771,13 @@ export default function EditEventModal({
                       )
                     }
                     placeholder='UTC (default)'
-                    className='dark:bg-zinc-900 dark:text-zinc-100'
+                    className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
                   />
                 </div>
                 <div className='grid gap-2'>
-                  <Label>End Timezone</Label>
+                  <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                    End Timezone
+                  </Label>
                   <TimezoneSelector
                     value={
                       endTzid === '' ? 'utc-placeholder-internal-id' : endTzid
@@ -754,19 +788,19 @@ export default function EditEventModal({
                       )
                     }
                     placeholder={startTzid || 'UTC (default)'}
-                    className='dark:bg-zinc-900 dark:text-zinc-100'
+                    className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
                   />
                 </div>
               </div>
             )}
 
             <div className='grid gap-2'>
-              <Label className='flex items-center gap-2'>
-                <CalendarIcon className='h-4 w-4 text-zinc-500' />
+              <Label className='flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                <CalendarIcon className='h-3.5 w-3.5' />
                 Calendar
               </Label>
               <Select value={calendarId} onValueChange={setCalendarId}>
-                <SelectTrigger className='dark:bg-zinc-900 dark:text-zinc-100'>
+                <SelectTrigger className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'>
                   <SelectValue placeholder='Personal' />
                 </SelectTrigger>
                 <SelectContent>
@@ -783,40 +817,42 @@ export default function EditEventModal({
             </div>
 
             <div className='grid gap-2'>
-              <Label className='flex items-center gap-2'>
-                <Repeat className='h-4 w-4 text-zinc-500' />
+              <Label className='flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                <Repeat className='h-3.5 w-3.5' />
                 Repeat
               </Label>
 
-              <Select value={repeatFreq} onValueChange={setRepeatFreq}>
-                <SelectTrigger className='dark:bg-zinc-900 dark:text-zinc-100'>
-                  <SelectValue placeholder='Does not repeat' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='none'>Does not repeat</SelectItem>
-                  <SelectItem value='daily' disabled={!isDailyAllowed}>
-                    Daily
-                  </SelectItem>
-                  <SelectItem value='weekly' disabled={!isWeeklyAllowed}>
-                    Weekly
-                  </SelectItem>
-                  <SelectItem value='monthly' disabled={!isMonthlyAllowed}>
-                    Monthly
-                  </SelectItem>
-                  <SelectItem value='yearly' disabled={!isYearlyAllowed}>
-                    Yearly
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              {repeatFreq !== 'none' && (
-                <Input
-                  type='date'
-                  value={repeatUntil}
-                  onChange={(e) => setRepeatUntil(e.target.value)}
-                  placeholder='Until date'
-                  className='dark:bg-zinc-900 dark:text-zinc-100'
-                />
-              )}
+              <div className='grid grid-cols-2 gap-4'>
+                <Select value={repeatFreq} onValueChange={setRepeatFreq}>
+                  <SelectTrigger className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'>
+                    <SelectValue placeholder='Does not repeat' />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='none'>Does not repeat</SelectItem>
+                    <SelectItem value='daily' disabled={!isDailyAllowed}>
+                      Daily
+                    </SelectItem>
+                    <SelectItem value='weekly' disabled={!isWeeklyAllowed}>
+                      Weekly
+                    </SelectItem>
+                    <SelectItem value='monthly' disabled={!isMonthlyAllowed}>
+                      Monthly
+                    </SelectItem>
+                    <SelectItem value='yearly' disabled={!isYearlyAllowed}>
+                      Yearly
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                {repeatFreq !== 'none' && (
+                  <Input
+                    type='date'
+                    value={repeatUntil}
+                    onChange={(e) => setRepeatUntil(e.target.value)}
+                    placeholder='Until date'
+                    className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                  />
+                )}
+              </div>
             </div>
 
             <div className='grid gap-2'>
@@ -835,9 +871,11 @@ export default function EditEventModal({
               />
             </div>
 
-            <div className='grid gap-2'>
-              <Label>Color</Label>
-              <div className='flex flex-wrap items-center gap-2'>
+            <div className='grid gap-3'>
+              <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                Color
+              </Label>
+              <div className='flex flex-wrap items-center gap-3'>
                 {PRESET_COLORS.map((c) => (
                   <button
                     key={c}
@@ -845,24 +883,24 @@ export default function EditEventModal({
                     onClick={() => setColor(c)}
                     disabled={!!initialEvent?.parent}
                     className={cn(
-                      'h-6 w-6 rounded-full border border-zinc-200 transition-all dark:border-zinc-700',
+                      'h-7 w-7 rounded-full border border-white/20 transition-all dark:border-zinc-700',
                       color === c
                         ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
                         : initialEvent?.parent
                           ? 'cursor-not-allowed opacity-50'
-                          : 'hover:scale-110'
+                          : 'hover:scale-110 active:scale-95'
                     )}
                     style={{ backgroundColor: c }}
                     title={c}
                   />
                 ))}
-                <div className='relative ml-2'>
+                <div className='relative ml-1'>
                   <Label htmlFor='custom-color' className='sr-only'>
                     Custom Color
                   </Label>
                   <div
                     className={cn(
-                      'h-6 w-6 overflow-hidden rounded-full border border-zinc-200 transition-all dark:border-zinc-700',
+                      'h-7 w-7 overflow-hidden rounded-full border border-white/20 transition-all dark:border-zinc-700',
                       !PRESET_COLORS.includes(color)
                         ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
                         : '',
@@ -880,137 +918,159 @@ export default function EditEventModal({
                       value={color}
                       onChange={(e) => setColor(e.target.value)}
                       disabled={!!initialEvent?.parent}
-                      className='absolute -top-1 -left-1 h-8 w-8 cursor-pointer opacity-0 disabled:cursor-not-allowed'
+                      className='absolute -top-1 -left-1 h-10 w-10 cursor-pointer opacity-0 disabled:cursor-not-allowed'
                     />
                   </div>
                 </div>
               </div>
             </div>
 
-            {!isPrivate && selectedInvitees.length > 0 && (
-              <div className='grid gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800'>
-                <div className='flex items-center justify-between'>
-                  <Label>
-                    {initialEvent ? 'Invitee Status' : 'Invited Guests'}
+            {!isPrivate && (
+              <div className='grid gap-4 border-t border-zinc-100 pt-6 dark:border-zinc-800'>
+                <div className='grid gap-2'>
+                  <Label className='flex items-center justify-between text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                    <span>Invite Guests</span>
+                    {selectedInvitees.length > 0 && (
+                      <span className='font-normal text-zinc-400 normal-case'>
+                        {selectedInvitees.length} selected
+                      </span>
+                    )}
                   </Label>
-                  {initialEvent && (
-                    <div className='flex gap-2 text-xs'>
-                      <span className='flex items-center gap-1 text-green-600 dark:text-green-400'>
-                        <Check className='h-3 w-3' />{' '}
-                        {rsvps.filter((r) => r.status === 'accepted').length}
-                      </span>
-                      <span className='flex items-center gap-1 text-red-600 dark:text-red-400'>
-                        <X className='h-3 w-3' />{' '}
-                        {rsvps.filter((r) => r.status === 'declined').length}
-                      </span>
-                      <span className='flex items-center gap-1 text-yellow-600 dark:text-yellow-400'>
-                        <HelpCircle className='h-3 w-3' />{' '}
-                        {rsvps.filter((r) => r.status === 'tentative').length}
-                      </span>
-                    </div>
-                  )}
+                  <ContactSelector
+                    multiple
+                    selectedPubkeys={selectedInvitees}
+                    onSelect={setSelectedInvitees}
+                  />
                 </div>
 
-                <InviteeList
-                  invitees={selectedInvitees}
-                  rsvps={rsvps}
-                  inviteeProfiles={inviteeProfiles}
-                  className='mt-2'
-                />
+                {selectedInvitees.length > 0 && (
+                  <div className='grid gap-3 rounded-xl border border-zinc-100 bg-zinc-50/50 p-4 dark:border-zinc-800/50 dark:bg-zinc-900/20'>
+                    <div className='flex items-center justify-between'>
+                      <Label className='text-xs font-semibold text-zinc-500'>
+                        {initialEvent ? 'Invitee Status' : 'Guest List'}
+                      </Label>
+                      {initialEvent && (
+                        <div className='flex gap-2 text-[10px] font-bold uppercase'>
+                          <span className='flex items-center gap-1 text-green-600 dark:text-green-500'>
+                            <Check className='h-3 w-3' />{' '}
+                            {
+                              rsvps.filter((r) => r.status === 'accepted')
+                                .length
+                            }
+                          </span>
+                          <span className='flex items-center gap-1 text-red-600 dark:text-red-500'>
+                            <X className='h-3 w-3' />{' '}
+                            {
+                              rsvps.filter((r) => r.status === 'declined')
+                                .length
+                            }
+                          </span>
+                          <span className='flex items-center gap-1 text-yellow-600 dark:text-yellow-500'>
+                            <HelpCircle className='h-3 w-3' />{' '}
+                            {
+                              rsvps.filter((r) => r.status === 'tentative')
+                                .length
+                            }
+                          </span>
+                        </div>
+                      )}
+                    </div>
 
-                {initialEvent && !isCreator && (
-                  <div className='mt-2 flex flex-wrap justify-end gap-2'>
-                    <Button
-                      size='sm'
-                      type='button'
-                      variant={
-                        myRSVP?.status === 'accepted' ? 'default' : 'outline'
-                      }
-                      disabled={isPublishing || isSubmitting}
-                      className={
-                        myRSVP?.status === 'accepted'
-                          ? 'bg-green-600 text-white hover:bg-green-700'
-                          : ''
-                      }
-                      onClick={async () => await publishRSVP('accepted')}
-                    >
-                      {isPublishing && myRSVP?.status !== 'accepted'
-                        ? 'Loading...'
-                        : 'Accept'}
-                    </Button>
-                    <Button
-                      size='sm'
-                      type='button'
-                      variant={
-                        myRSVP?.status === 'declined' ? 'default' : 'outline'
-                      }
-                      disabled={isPublishing || isSubmitting}
-                      className={
-                        myRSVP?.status === 'declined'
-                          ? 'bg-red-600 text-white hover:bg-red-700'
-                          : ''
-                      }
-                      onClick={async () => await publishRSVP('declined')}
-                    >
-                      {isPublishing && myRSVP?.status !== 'declined'
-                        ? 'Loading...'
-                        : 'Decline'}
-                    </Button>
-                    <Button
-                      size='sm'
-                      type='button'
-                      variant={
-                        myRSVP?.status === 'tentative' ? 'default' : 'outline'
-                      }
-                      disabled={isPublishing || isSubmitting}
-                      className={
-                        myRSVP?.status === 'tentative'
-                          ? 'bg-yellow-600 text-white hover:bg-yellow-700'
-                          : ''
-                      }
-                      onClick={async () => await publishRSVP('tentative')}
-                    >
-                      {isPublishing && myRSVP?.status !== 'tentative'
-                        ? 'Loading...'
-                        : 'Tentative'}
-                    </Button>
+                    <InviteeList
+                      invitees={selectedInvitees}
+                      rsvps={rsvps}
+                      inviteeProfiles={inviteeProfiles}
+                    />
+
+                    {initialEvent && !isCreator && (
+                      <div className='mt-2 flex flex-wrap justify-center gap-2'>
+                        <Button
+                          size='sm'
+                          type='button'
+                          variant={
+                            myRSVP?.status === 'accepted'
+                              ? 'default'
+                              : 'outline'
+                          }
+                          disabled={isPublishing || isSubmitting}
+                          className={cn(
+                            'rounded-lg text-xs',
+                            myRSVP?.status === 'accepted' &&
+                              'bg-green-600 text-white hover:bg-green-700'
+                          )}
+                          onClick={async () => await publishRSVP('accepted')}
+                        >
+                          {isPublishing && myRSVP?.status !== 'accepted'
+                            ? '...'
+                            : 'Accept'}
+                        </Button>
+                        <Button
+                          size='sm'
+                          type='button'
+                          variant={
+                            myRSVP?.status === 'declined'
+                              ? 'default'
+                              : 'outline'
+                          }
+                          disabled={isPublishing || isSubmitting}
+                          className={cn(
+                            'rounded-lg text-xs',
+                            myRSVP?.status === 'declined' &&
+                              'bg-red-600 text-white hover:bg-red-700'
+                          )}
+                          onClick={async () => await publishRSVP('declined')}
+                        >
+                          {isPublishing && myRSVP?.status !== 'declined'
+                            ? '...'
+                            : 'Decline'}
+                        </Button>
+                        <Button
+                          size='sm'
+                          type='button'
+                          variant={
+                            myRSVP?.status === 'tentative'
+                              ? 'default'
+                              : 'outline'
+                          }
+                          disabled={isPublishing || isSubmitting}
+                          className={cn(
+                            'rounded-lg text-xs',
+                            myRSVP?.status === 'tentative' &&
+                              'bg-yellow-600 text-white hover:bg-yellow-700'
+                          )}
+                          onClick={async () => await publishRSVP('tentative')}
+                        >
+                          {isPublishing && myRSVP?.status !== 'tentative'
+                            ? '...'
+                            : 'Tentative'}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             )}
-
-            {!isPrivate && (
-              <div className='grid gap-2'>
-                <Label className='flex items-center justify-between'>
-                  <span>Invite Guests</span>
-                  {selectedInvitees.length > 0 && (
-                    <span className='text-xs font-normal text-zinc-500'>
-                      {selectedInvitees.length} selected
-                    </span>
-                  )}
-                </Label>
-                <ContactSelector
-                  multiple
-                  selectedPubkeys={selectedInvitees}
-                  onSelect={setSelectedInvitees}
-                />
-              </div>
-            )}
           </div>
 
-          <DialogFooter className='border-t p-2'>
-            <div className='flex w-full justify-between gap-2 sm:w-auto'>
-              <Button variant='outline' onClick={onClose}>
+          <DialogFooter className='border-t border-zinc-100 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50'>
+            <div className='flex w-full items-center justify-end gap-3'>
+              <Button variant='ghost' onClick={onClose} className='rounded-lg'>
                 Cancel
               </Button>
 
               <Button
                 onClick={handleSubmit}
-                className='gap-2'
+                className='h-10 rounded-lg px-6 font-semibold shadow-lg shadow-indigo-500/20'
                 disabled={!title || isSubmitting}
               >
-                <Send className='h-4 w-4' />
-                {isSubmitting ? 'Saving...' : 'Save'}
+                {isSubmitting ? (
+                  'Saving...'
+                ) : (
+                  <>
+                    <Send className='mr-2 h-4 w-4' />
+                    {initialEvent ? 'Update' : 'Create'}
+                  </>
+                )}
               </Button>
             </div>
           </DialogFooter>
