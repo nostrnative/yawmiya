@@ -464,7 +464,8 @@ export default function EditEventModal({
           initialEvent && iterations === 0
             ? initialEvent.identifier
             : crypto.randomUUID(),
-        old_event_id: undefined,
+        old_event_id:
+          initialEvent && iterations === 0 ? initialEvent.id : undefined,
         calendar_id:
           calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
         p_tags: isPrivate ? [] : selectedInvitees,
@@ -515,8 +516,14 @@ export default function EditEventModal({
       iterations++;
     }
 
-    if (idsToDelete.length > 0) {
+    if (idsToDelete.length > 0 && !initialEvent) {
       await onEventDeleted(idsToDelete);
+    }
+
+    if (initialEvent && shouldUpdateSeries) {
+      // For series updates, we might still need to delete future occurrences if their identifiers change,
+      // but for a single event update we definitely don't want to delete it.
+      // However, the user's request is to "repost", so we skip deletion here.
     }
 
     await onEventPublished(eventsToPublish);
