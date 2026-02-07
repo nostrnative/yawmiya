@@ -23,6 +23,7 @@ import {
   X,
   HelpCircle,
   Lock,
+  Loader2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -565,7 +566,15 @@ export default function EditEventModal({
             </DialogTitle>
           </DialogHeader>
 
-          <div className='grid gap-6 overflow-y-auto px-6 py-4'>
+          <div className='relative grid gap-6 overflow-y-auto px-6 py-4'>
+            {isSubmitting && (
+              <div className='absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/60 backdrop-blur-[1px] dark:bg-zinc-950/60'>
+                <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
+                <span className='mt-2 text-sm font-medium text-zinc-600 dark:text-zinc-400'>
+                  Saving event...
+                </span>
+              </div>
+            )}
             <div className='flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/30'>
               <div className='flex items-center gap-3'>
                 <div
@@ -594,7 +603,7 @@ export default function EditEventModal({
               <Switch
                 checked={isPrivate}
                 onCheckedChange={setIsPrivate}
-                disabled={!!initialEvent}
+                disabled={!!initialEvent || isSubmitting}
               />
             </div>
 
@@ -636,6 +645,7 @@ export default function EditEventModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className='h-11 rounded-xl text-lg font-medium dark:bg-zinc-900 dark:text-zinc-100'
+                disabled={isSubmitting}
               />
             </div>
 
@@ -653,6 +663,7 @@ export default function EditEventModal({
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder='Add location'
                 className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                disabled={isSubmitting}
               />
             </div>
 
@@ -670,6 +681,7 @@ export default function EditEventModal({
                 height={150}
                 className='rounded-xl dark:bg-zinc-900'
                 preview={initialEvent ? 'preview' : 'edit'}
+                disabled={isSubmitting}
               />
             </div>
 
@@ -684,24 +696,28 @@ export default function EditEventModal({
                 <div className='flex w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
                   <button
                     type='button'
+                    disabled={isSubmitting}
                     onClick={() => setEventType('date')}
                     className={cn(
                       'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
                       eventType === 'date'
                         ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
+                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                      isSubmitting && 'cursor-not-allowed opacity-50'
                     )}
                   >
                     All Day
                   </button>
                   <button
                     type='button'
+                    disabled={isSubmitting}
                     onClick={() => setEventType('time')}
                     className={cn(
                       'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
                       eventType === 'time'
                         ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300'
+                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                      isSubmitting && 'cursor-not-allowed opacity-50'
                     )}
                   >
                     At Time
@@ -720,7 +736,7 @@ export default function EditEventModal({
                   value={startDateStr}
                   onChange={(e) => setStartDateStr(e.target.value)}
                   className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
-                  disabled={!!initialEvent?.parent}
+                  disabled={!!initialEvent?.parent || isSubmitting}
                 />
                 {eventType === 'time' && (
                   <Input
@@ -728,6 +744,7 @@ export default function EditEventModal({
                     value={startTimeStr}
                     onChange={(e) => setStartTimeStr(e.target.value)}
                     className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                    disabled={isSubmitting}
                   />
                 )}
               </div>
@@ -740,7 +757,7 @@ export default function EditEventModal({
                   value={endDateStr}
                   onChange={(e) => setEndDateStr(e.target.value)}
                   className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
-                  disabled={!!initialEvent?.parent}
+                  disabled={!!initialEvent?.parent || isSubmitting}
                 />
                 {eventType === 'time' && (
                   <Input
@@ -748,6 +765,7 @@ export default function EditEventModal({
                     value={endTimeStr}
                     onChange={(e) => setEndTimeStr(e.target.value)}
                     className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                    disabled={isSubmitting}
                   />
                 )}
               </div>
@@ -772,6 +790,7 @@ export default function EditEventModal({
                     }
                     placeholder='UTC (default)'
                     className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                    disabled={isSubmitting}
                   />
                 </div>
                 <div className='grid gap-2'>
@@ -789,6 +808,7 @@ export default function EditEventModal({
                     }
                     placeholder={startTzid || 'UTC (default)'}
                     className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>
@@ -799,7 +819,11 @@ export default function EditEventModal({
                 <CalendarIcon className='h-3.5 w-3.5' />
                 Calendar
               </Label>
-              <Select value={calendarId} onValueChange={setCalendarId}>
+              <Select
+                value={calendarId}
+                onValueChange={setCalendarId}
+                disabled={isSubmitting}
+              >
                 <SelectTrigger className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'>
                   <SelectValue placeholder='Personal' />
                 </SelectTrigger>
@@ -823,7 +847,11 @@ export default function EditEventModal({
               </Label>
 
               <div className='grid grid-cols-2 gap-4'>
-                <Select value={repeatFreq} onValueChange={setRepeatFreq}>
+                <Select
+                  value={repeatFreq}
+                  onValueChange={setRepeatFreq}
+                  disabled={isSubmitting}
+                >
                   <SelectTrigger className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'>
                     <SelectValue placeholder='Does not repeat' />
                   </SelectTrigger>
@@ -850,6 +878,7 @@ export default function EditEventModal({
                     onChange={(e) => setRepeatUntil(e.target.value)}
                     placeholder='Until date'
                     className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                    disabled={isSubmitting}
                   />
                 )}
               </div>
@@ -868,6 +897,7 @@ export default function EditEventModal({
                   )
                 }
                 className='col-span-2'
+                disabled={isSubmitting}
               />
             </div>
 
@@ -881,12 +911,12 @@ export default function EditEventModal({
                     key={c}
                     type='button'
                     onClick={() => setColor(c)}
-                    disabled={!!initialEvent?.parent}
+                    disabled={!!initialEvent?.parent || isSubmitting}
                     className={cn(
                       'h-7 w-7 rounded-full border border-white/20 transition-all dark:border-zinc-700',
                       color === c
                         ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
-                        : initialEvent?.parent
+                        : initialEvent?.parent || isSubmitting
                           ? 'cursor-not-allowed opacity-50'
                           : 'hover:scale-110 active:scale-95'
                     )}
@@ -904,7 +934,8 @@ export default function EditEventModal({
                       !PRESET_COLORS.includes(color)
                         ? 'ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-950'
                         : '',
-                      !!initialEvent?.parent && 'cursor-not-allowed opacity-50'
+                      (!!initialEvent?.parent || isSubmitting) &&
+                        'cursor-not-allowed opacity-50'
                     )}
                     style={{
                       background: PRESET_COLORS.includes(color)
@@ -917,7 +948,7 @@ export default function EditEventModal({
                       type='color'
                       value={color}
                       onChange={(e) => setColor(e.target.value)}
-                      disabled={!!initialEvent?.parent}
+                      disabled={!!initialEvent?.parent || isSubmitting}
                       className='absolute -top-1 -left-1 h-10 w-10 cursor-pointer opacity-0 disabled:cursor-not-allowed'
                     />
                   </div>
@@ -940,6 +971,7 @@ export default function EditEventModal({
                     multiple
                     selectedPubkeys={selectedInvitees}
                     onSelect={setSelectedInvitees}
+                    disabled={isSubmitting}
                   />
                 </div>
 

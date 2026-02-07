@@ -16,6 +16,7 @@ interface ReminderSelectorProps {
   onChange: (minutes: number) => void;
   eventStart: Date;
   className?: string;
+  disabled?: boolean;
 }
 
 const PRESET_REMINDERS = [
@@ -39,6 +40,7 @@ export default function ReminderSelector({
   onChange,
   eventStart,
   className,
+  disabled,
 }: ReminderSelectorProps) {
   const [isCustom, setIsCustom] = useState(false);
   const [customValue, setCustomValue] = useState(1);
@@ -211,6 +213,7 @@ export default function ReminderSelector({
         <Select
           value={getCurrentPresetValue()}
           onValueChange={handlePresetChange}
+          disabled={disabled}
         >
           <SelectTrigger
             className={cn(
@@ -256,10 +259,12 @@ export default function ReminderSelector({
                 error ? 'border-red-500 focus:border-red-500' : ''
               )}
               placeholder='1'
+              disabled={disabled}
             />
             <Select
               value={customUnit.toString()}
               onValueChange={(val) => setCustomUnit(parseInt(val))}
+              disabled={disabled}
             >
               <SelectTrigger className='w-32 shrink-0 dark:bg-zinc-900 dark:text-zinc-100'>
                 <SelectValue />

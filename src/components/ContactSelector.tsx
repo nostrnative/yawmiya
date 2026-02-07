@@ -10,12 +10,14 @@ interface ContactSelectorProps {
   selectedPubkeys: string[];
   multiple?: boolean;
   pubkeyFilter?: string[];
+  disabled?: boolean;
 }
 
 export default function ContactSelector({
   onSelect,
   selectedPubkeys,
   multiple = false,
+  disabled,
 }: ContactSelectorProps) {
   const { pubkey, relays, publicContactPubkeys, privateContactPubkeys } =
     useAppStore();
@@ -187,18 +189,26 @@ export default function ContactSelector({
 
   return (
     <div className='flex flex-col gap-2'>
-      <div className='relative'>
+      <div
+        className={cn('relative', disabled && 'pointer-events-none opacity-50')}
+      >
         <Search className='absolute top-2.5 left-3 h-4 w-4 text-zinc-400' />
         <input
           type='text'
           placeholder='Search contacts or enter npub...'
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          disabled={disabled}
           className='w-full rounded-lg border border-zinc-200 py-2 pr-4 pl-9 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100'
         />
       </div>
 
-      <div className='max-h-[120px] overflow-y-auto rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-700 dark:bg-zinc-800/50'>
+      <div
+        className={cn(
+          'max-h-[120px] overflow-y-auto rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-700 dark:bg-zinc-800/50',
+          disabled && 'pointer-events-none opacity-50'
+        )}
+      >
         {showManualOption && (
           <button
             onClick={handleManualEntry}
