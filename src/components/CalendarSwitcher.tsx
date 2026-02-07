@@ -32,7 +32,9 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
   } = useAppStore();
   const [isExpanded, setIsExpanded] = useState(true);
   const [isStatusExpanded, setIsStatusExpanded] = useState(true);
-  const [isContactsExpanded, setIsContactsExpanded] = useState(false);
+  const [isContactsExpanded, setIsContactsExpanded] = useState(
+    selectedContactPubkeys.length > 0
+  );
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newCalName, setNewCalName] = useState('');
   const [newCalDesc, setNewCalDesc] = useState('');

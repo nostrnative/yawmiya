@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
 import { nostrApi, UserProfile } from '@/lib/api';
@@ -7,24 +7,57 @@ import { useCalendars } from '@/hooks/useCalendars';
 import { useCalendarContacts } from '@/hooks/useCalendarContacts';
 import {
   Trash2,
-  Plus,
   X,
   Search,
   Bell,
-  BellOff,
   RefreshCw,
   User,
   Calendar as CalendarIcon,
-  Database,
-  Cloud,
-  CloudOff,
   Shield,
-  ShieldCheck,
   Copy,
   Check,
   Eye,
   EyeOff,
+  Palette,
+  Activity,
+  LogOut,
+  Clock,
+  Link,
+  Globe,
+  Database,
 } from 'lucide-react';
+
+interface SettingSectionProps {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+  className?: string;
+}
+
+function SettingSection({
+  title,
+  description,
+  children,
+  className = '',
+  icon: Icon,
+}: SettingSectionProps & { icon?: any }) {
+  return (
+    <section
+      className={`grid grid-cols-1 gap-x-8 gap-y-6 py-10 lg:grid-cols-3 ${className}`}
+    >
+      <div>
+        <div className='mb-1 flex items-center gap-2'>
+          {Icon && <Icon className='h-5 w-5 text-zinc-400' />}
+          <h3 className='text-base leading-7 font-semibold text-zinc-900 dark:text-zinc-50'>
+            {title}
+          </h3>
+        </div>
+        <p className='mt-1 text-sm leading-6 text-zinc-500'>{description}</p>
+      </div>
+      <div className='lg:col-span-2'>{children}</div>
+    </section>
+  );
+}
 
 export default function Settings() {
   const {
@@ -57,21 +90,19 @@ export default function Settings() {
     setSubscriptionEnabled,
     subscriptionNotificationEnabled,
     setSubscriptionNotificationEnabled,
-    useDifferentTimestamp,
-    setUseDifferentTimestamp,
-    lastSyncTimestamp,
     getAllRelays,
-    interestedContactPubkeys,
     publicContactPubkeys,
     privateContactPubkeys,
+    interestedContactPubkeys,
+    lastSyncTimestamp,
   } = useAppStore();
+
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
   const { updateContactList } = useCalendarContacts();
   const [inputNsec, setInputNsec] = useState(nsec || '');
   const [newRelay, setNewRelay] = useState('');
   const [inputLocalRelay, setInputLocalRelay] = useState(localRelay || '');
   const [newCalName, setNewCalName] = useState('');
-  const [newCalDesc, setNewCalDesc] = useState('');
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
@@ -84,9 +115,13 @@ export default function Settings() {
   const [copied, setCopied] = useState(false);
   const [showNsec, setShowNsec] = useState(false);
   const queryClient = useQueryClient();
+
   const { data: userNpub } = useQuery({
     queryKey: ['userNpub', pubkey],
-    queryFn: () => (pubkey ? nostrApi.hexToNpub(pubkey) : ''),
+    queryFn: () =>
+      pubkey
+        ? (nostrApi.hexToNpub(pubkey) as Promise<string>)
+        : Promise.resolve(''),
     enabled: !!pubkey,
   });
 
@@ -145,7 +180,6 @@ export default function Settings() {
     }
   }, [nsec, updateSync]);
 
-  // React Query for Contacts
   const contactsQuery = useQuery({
     queryKey: ['contacts', pubkey],
     queryFn: () =>
@@ -184,7 +218,6 @@ export default function Settings() {
       setError('Invalid npub/pubkey');
       console.error(e);
     } finally {
-      // Small delay to ensure React Query cache invalidation reflected in UI
       setTimeout(() => setProcessingPubkey(null), 100);
     }
   };
@@ -214,7 +247,6 @@ export default function Settings() {
     }
   };
 
-  // React Query for Profiles
   const profilesQuery = useQuery({
     queryKey: ['profiles', contacts.map((c) => c.pubkey)],
     queryFn: async () => {
@@ -259,45 +291,37 @@ export default function Settings() {
   ) => {
     const profile = isFollowList ? followListProfiles[pk] : profiles[pk];
     const name = profile?.display_name || profile?.name || formatPubkey(pk);
-    const npub = profile?.npub || pk;
 
     return (
       <div
         key={pk}
-        className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/50'
+        className='flex items-center gap-3 rounded-lg border border-zinc-100 bg-zinc-50 p-2 dark:border-zinc-800/50 dark:bg-zinc-900/50'
       >
-        <div className='flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+        <div className='flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
           {profile?.picture ? (
             <img
               src={profile.picture}
               alt={name}
               className='h-full w-full object-cover'
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-              }}
             />
           ) : (
-            <User className='h-5 w-5 text-zinc-400' />
+            <User className='h-4 w-4 text-zinc-400' />
           )}
         </div>
         <div className='min-w-0 flex-1'>
-          <div className='truncate font-medium text-zinc-900 dark:text-zinc-100'>
+          <div className='truncate text-xs font-medium text-zinc-900 dark:text-zinc-100'>
             {name}
-          </div>
-          <div className='truncate font-mono text-xs text-zinc-500'>
-            {npub.startsWith('npub') ? npub : formatPubkey(npub)}
           </div>
         </div>
         <button
           onClick={() => handleRemoveCalendarContact(pk, listType)}
           disabled={processingPubkey === pk}
-          className='rounded-md p-2 text-zinc-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950/30'
-          title='Remove'
+          className='rounded-md p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950/30'
         >
           {processingPubkey === pk ? (
-            <RefreshCw size={16} className='animate-spin' />
+            <RefreshCw size={12} className='animate-spin' />
           ) : (
-            <Trash2 size={16} />
+            <Trash2 size={12} />
           )}
         </button>
       </div>
@@ -313,10 +337,10 @@ export default function Settings() {
         currentClientNsec = await nostrApi.generateNsec();
       }
 
-      const pubkey = await nostrApi.verifyNsec(keyToVerify.trim());
+      const verifiedPubkey = await nostrApi.verifyNsec(keyToVerify.trim());
       setCredentials(
         keyToVerify.trim(),
-        pubkey,
+        verifiedPubkey,
         currentClientNsec || undefined
       );
       queryClient.invalidateQueries();
@@ -358,11 +382,10 @@ export default function Settings() {
     try {
       await createCalendar({
         name: newCalName,
-        description: newCalDesc,
+        description: '',
         identifier: crypto.randomUUID(),
       });
       setNewCalName('');
-      setNewCalDesc('');
     } catch (e) {
       console.error(e);
     }
@@ -372,7 +395,6 @@ export default function Settings() {
     setSyncing(true);
     setError('');
     try {
-      await updateSync();
       await nostrApi.triggerSync(forceAll);
       queryClient.invalidateQueries();
     } catch (e) {
@@ -412,876 +434,749 @@ export default function Settings() {
   };
 
   if (nsec) {
-    // Logged in View
     return (
-      <div className='mx-auto h-full max-w-2xl overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950'>
-        <h2 className='mb-6 text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
-          Settings
-        </h2>
+      <div className='mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8'>
+        <div className='space-y-10'>
+          <div>
+            <h2 className='text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50'>
+              Settings
+            </h2>
+            <p className='mt-2 text-sm text-zinc-500'>
+              Manage your identity, synchronization, and app preferences.
+            </p>
+          </div>
 
-        <div className='space-y-8'>
-          {/* Account Section */}
-          <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Account
-            </h3>
-            <div className='flex flex-col gap-3 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
-              <div>
-                <p className='text-sm font-medium text-zinc-500'>Public Key:</p>
-                <div className='mt-1 flex items-center gap-2'>
-                  <code className='flex-1 truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                    {userNpub || (pubkey ? formatPubkey(pubkey) : '')}
-                  </code>
-                  <button
-                    onClick={handleCopyNpub}
-                    className='rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'
-                    title='Copy npub'
-                  >
-                    {copiedNpub ? (
-                      <Check size={16} className='text-green-600' />
-                    ) : (
-                      <Copy size={16} />
-                    )}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <p className='text-sm font-medium text-zinc-500'>
-                  Private Key (nsec) / Bunker:
-                </p>
-                <div className='mt-1 flex items-center gap-2'>
-                  <code className='flex-1 truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                    {showNsec
-                      ? nsec
-                      : (nsec.startsWith('bunker://') ? 'bunker://' : 'nsec1') +
-                        '•'.repeat(50)}
-                  </code>
-                  <button
-                    onClick={() => setShowNsec(!showNsec)}
-                    className='rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'
-                    title={showNsec ? 'Hide' : 'Show'}
-                  >
-                    {showNsec ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                  <button
-                    onClick={handleCopyNsec}
-                    className='rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'
-                    title='Copy nsec'
-                  >
-                    {copied ? (
-                      <Check size={16} className='text-green-600' />
-                    ) : (
-                      <Copy size={16} />
-                    )}
-                  </button>
-                </div>
-              </div>
-              {clientNsec && nsec.startsWith('bunker://') && (
-                <div>
-                  <p className='text-sm font-medium text-zinc-500'>
-                    Client Key (for Bunker):
-                  </p>
-                  <div className='mt-1 flex items-center gap-2'>
-                    <code className='flex-1 truncate text-xs text-zinc-800 dark:text-zinc-200'>
-                      {showNsec ? clientNsec : 'nsec1' + '•'.repeat(50)}
-                    </code>
-                    <button
-                      onClick={async () => {
-                        await navigator.clipboard.writeText(clientNsec);
-                      }}
-                      className='rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800'
-                      title='Copy client nsec'
-                    >
-                      <Copy size={16} />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className='flex items-end justify-end'>
-              <button
-                onClick={logout}
-                className='rounded-md bg-red-100 px-4 py-2 text-sm text-red-700 transition-colors hover:bg-red-200'
-              >
-                Logout
-              </button>
-            </div>
-          </section>
-
-          {/* Theme Section */}
-          <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Theme
-            </h3>
-            <div className='flex items-center justify-between rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
-              <div className='flex flex-col'>
-                <span className='text-sm font-medium'>Appearance</span>
-                <span className='text-xs text-zinc-500'>
-                  Choose your preferred theme
-                </span>
-              </div>
-              <select
-                value={theme}
-                onChange={(e) =>
-                  setTheme(e.target.value as 'light' | 'dark' | 'system')
-                }
-                className='rounded-md border border-zinc-200 bg-white p-2 text-sm dark:border-zinc-800 dark:bg-zinc-950'
-              >
-                <option value='system'>System</option>
-                <option value='light'>Light</option>
-                <option value='dark'>Dark</option>
-              </select>
-            </div>
-          </section>
-
-          {/* Security & Privacy Section */}
-          <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Security & Privacy
-            </h3>
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-3'>
-                {onlyContacts ? (
-                  <ShieldCheck className='text-green-600' />
-                ) : (
-                  <Shield className='text-zinc-400' />
-                )}
-                <div className='flex flex-col'>
-                  <span className='text-sm font-medium'>
-                    Filter by Contacts
-                  </span>
-                  <span className='text-xs text-zinc-500'>
-                    Only show events from people in your contact list
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={() => setOnlyContacts(!onlyContacts)}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${onlyContacts ? 'bg-indigo-600' : 'bg-zinc-300'}`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${onlyContacts ? 'translate-x-6' : 'translate-x-1'}`}
-                />
-              </button>
-            </div>
-
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-3'>
-                <BellOff className='text-zinc-400' />
-                <div className='flex flex-col'>
-                  <span className='text-sm font-medium'>
-                    Hide Declined Events
-                  </span>
-                  <span className='text-xs text-zinc-500'>
-                    Globally hide events you have declined
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={() => setHideDeclinedEvents(!hideDeclinedEvents)}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${hideDeclinedEvents ? 'bg-indigo-600' : 'bg-zinc-300'}`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${hideDeclinedEvents ? 'translate-x-6' : 'translate-x-1'}`}
-                />
-              </button>
-            </div>
-
-            <div className='flex items-start justify-between'>
-              <div className='flex items-center gap-3'>
-                <RefreshCw className='mt-1 text-zinc-400' />
-                <div className='flex flex-col pr-4'>
-                  <span className='text-sm font-medium'>
-                    Efficient Event Filtering
-                  </span>
-                  <span className='text-xs text-zinc-500'>
-                    Store events using their start time as the publication date.
-                    This allows relays to filter events efficiently without
-                    downloading everything.
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={() => setUseDifferentTimestamp(!useDifferentTimestamp)}
-                className={`relative mt-1 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${useDifferentTimestamp ? 'bg-indigo-600' : 'bg-zinc-300'}`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${useDifferentTimestamp ? 'translate-x-6' : 'translate-x-1'}`}
-                />
-              </button>
-            </div>
-          </section>
-
-          {/* Notifications Section */}
-          <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Notifications
-            </h3>
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-3'>
-                {notificationsEnabled ? (
-                  <Bell className='text-indigo-600' />
-                ) : (
-                  <BellOff className='text-zinc-400' />
-                )}
-                <span>Enable Notifications</span>
-              </div>
-              <button
-                onClick={() => {
-                  if (!notificationsEnabled) requestNotificationPermission();
-                  else setNotificationsEnabled(false);
-                }}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${notificationsEnabled ? 'bg-indigo-600' : 'bg-zinc-300'}`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${notificationsEnabled ? 'translate-x-6' : 'translate-x-1'}`}
-                />
-              </button>
-            </div>
-
-            {notificationsEnabled && (
-              <div className='flex items-center justify-between rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
-                <div className='flex flex-col'>
-                  <span className='text-sm font-medium'>Check Interval</span>
-                  <span className='text-xs text-zinc-500'>
-                    How often to check for reminders (minutes)
-                  </span>
-                </div>
-                <div className='flex items-center gap-2'>
-                  <input
-                    type='number'
-                    min='1'
-                    max='60'
-                    value={reminderInterval}
-                    onChange={(e) =>
-                      setReminderInterval(parseInt(e.target.value) || 1)
-                    }
-                    className='w-16 rounded-md border border-zinc-200 p-1 text-center dark:border-zinc-800 dark:bg-zinc-950'
-                  />
-                  <span className='text-sm text-zinc-500'>min</span>
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Sync Section */}
-          <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Event Sync (Local-First)
-            </h3>
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-3'>
-                {syncEnabled ? (
-                  <Database className='text-indigo-600' />
-                ) : (
-                  <CloudOff className='text-zinc-400' />
-                )}
-                <span>Enable Background Sync</span>
-              </div>
-              <button
-                onClick={() => setSyncEnabled(!syncEnabled)}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${syncEnabled ? 'bg-indigo-600' : 'bg-zinc-300'}`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${syncEnabled ? 'translate-x-6' : 'translate-x-1'}`}
-                />
-              </button>
-            </div>
-
-            {syncEnabled && (
-              <>
-                <div className='space-y-2'>
-                  <label className='text-sm font-medium'>Local Relay URL</label>
-                  <input
-                    type='text'
-                    className='w-full rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
-                    placeholder='wss://localhost:8080'
-                    value={inputLocalRelay}
-                    onChange={(e) => handleLocalRelayChange(e.target.value)}
-                  />
-                  <p className='text-xs text-zinc-500'>
-                    Your local relay for offline-first calendar events
-                  </p>
-                </div>
-
-                <div className='flex items-center justify-between rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900'>
-                  <div className='flex flex-col'>
-                    <span className='text-sm font-medium'>Sync Interval</span>
-                    <span className='text-xs text-zinc-500'>
-                      Minutes between automatic syncs
-                    </span>
-                  </div>
-                  <div className='flex items-center gap-2'>
-                    <input
-                      type='number'
-                      min='1'
-                      max='60'
-                      value={syncIntervalMinutes}
-                      onChange={(e) =>
-                        setSyncIntervalMinutes(parseInt(e.target.value) || 1)
-                      }
-                      className='w-16 rounded-md border border-zinc-200 p-1 text-center dark:border-zinc-800 dark:bg-zinc-950'
-                    />
-                    <span className='text-sm text-zinc-500'>min</span>
-                  </div>
-                </div>
-
-                <div className='rounded-lg border border-indigo-200 bg-indigo-50 p-3 dark:border-indigo-900 dark:bg-indigo-950/30'>
-                  <div className='flex items-start gap-2'>
-                    <Cloud className='mt-0.5 h-4 w-4 text-indigo-600' />
-                    <div className='flex-1'>
-                      <p className='text-xs font-medium text-indigo-900 dark:text-indigo-200'>
-                        How it works
-                      </p>
-                      <p className='mt-1 text-xs text-indigo-700 dark:text-indigo-300'>
-                        Events sync bidirectionally between your local relay and
-                        remote relays. Only new or modified events are synced
-                        for efficiency.
-                      </p>
-                      {lastSyncTimestamp && (
-                        <p className='mt-2 text-[10px] text-indigo-600 dark:text-indigo-400'>
-                          Last Synced:{' '}
-                          {new Date(lastSyncTimestamp * 1000).toLocaleString()}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => handleManualSync(false)}
-                  disabled={syncing}
-                  className='mt-4 flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:opacity-50'
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`}
-                  />
-                  {syncing ? 'Syncing...' : 'Sync Now'}
-                </button>
-
-                <button
-                  onClick={() => handleManualSync(true)}
-                  disabled={syncing}
-                  className='mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600 transition-colors hover:bg-indigo-50 disabled:opacity-50 dark:hover:bg-indigo-950/30'
-                >
-                  <Database
-                    className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`}
-                  />
-                  {syncing ? 'Syncing All...' : 'Force Sync All Events'}
-                </button>
-              </>
-            )}
-          </section>
-
-          {/* Real-time Notifications Section */}
-          <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Real-time Notifications
-            </h3>
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-3'>
-                {subscriptionEnabled ? (
-                  <Bell className='text-indigo-600' />
-                ) : (
-                  <BellOff className='text-zinc-400' />
-                )}
-                <div className='flex flex-col'>
-                  <span className='text-sm font-medium'>
-                    Live Event Updates
-                  </span>
-                  <span className='text-xs text-zinc-500'>
-                    Receive real-time updates when events change or RSVPs are
-                    received
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={() => setSubscriptionEnabled(!subscriptionEnabled)}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${subscriptionEnabled ? 'bg-indigo-600' : 'bg-zinc-300'}`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${subscriptionEnabled ? 'translate-x-6' : 'translate-x-1'}`}
-                />
-              </button>
-            </div>
-
-            <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-3'>
-                {subscriptionNotificationEnabled ? (
-                  <Bell className='text-green-600' />
-                ) : (
-                  <BellOff className='text-zinc-400' />
-                )}
-                <div className='flex flex-col'>
-                  <span className='text-sm font-medium'>
-                    System Notifications
-                  </span>
-                  <span className='text-xs text-zinc-500'>
-                    Show system notifications for invitations and RSVPs
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={() =>
-                  setSubscriptionNotificationEnabled(
-                    !subscriptionNotificationEnabled
-                  )
-                }
-                disabled={!subscriptionEnabled}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${subscriptionNotificationEnabled && subscriptionEnabled ? 'bg-green-600' : 'bg-zinc-300'}`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${subscriptionNotificationEnabled && subscriptionEnabled ? 'translate-x-6' : 'translate-x-1'}`}
-                />
-              </button>
-            </div>
-          </section>
-
-          {/* Relays Section */}
-          <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Relays
-            </h3>
-            <div className='flex gap-2'>
-              <input
-                type='text'
-                className='flex-1 rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
-                placeholder='wss://...'
-                value={newRelay}
-                onChange={(e) => setNewRelay(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && addRelay()}
-              />
-              <button
-                onClick={addRelay}
-                className='rounded-md bg-zinc-900 p-2 text-white hover:bg-zinc-700'
-              >
-                <Plus size={20} />
-              </button>
-            </div>
-
-            <ul className='max-h-60 space-y-2 overflow-y-auto'>
-              {relays.map((relay) => (
-                <li
-                  key={relay}
-                  className='group flex items-center justify-between rounded-md bg-zinc-50 p-3 dark:bg-zinc-900'
-                >
-                  <span className='truncate text-sm'>{relay}</span>
-                  <button
-                    onClick={() => removeRelay(relay)}
-                    className='text-zinc-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500'
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* Calendars Section */}
-          <section className='space-y-4'>
-            <h3 className='border-b pb-2 text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-              Manage Calendars
-            </h3>
-            <div className='space-y-3'>
-              <div className='flex flex-col gap-2'>
-                <input
-                  type='text'
-                  className='rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
-                  placeholder='Calendar Name'
-                  value={newCalName}
-                  onChange={(e) => setNewCalName(e.target.value)}
-                />
-                <div className='flex gap-2'>
-                  <input
-                    type='text'
-                    className='flex-1 rounded-md border p-2 dark:border-zinc-700 dark:bg-zinc-900'
-                    placeholder='Description (optional)'
-                    value={newCalDesc}
-                    onChange={(e) => setNewCalDesc(e.target.value)}
-                    onKeyDown={(e) =>
-                      e.key === 'Enter' && newCalName && handleCreateCalendar()
-                    }
-                  />
-                  <button
-                    onClick={handleCreateCalendar}
-                    disabled={!newCalName.trim()}
-                    className='rounded-md bg-zinc-900 p-2 text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200'
-                  >
-                    <Plus size={20} />
-                  </button>
-                </div>
-              </div>
-
-              <ul className='space-y-2'>
-                <li
-                  className={`flex items-center justify-between rounded-md p-3 ${
-                    selectedCalendarId === null
-                      ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'
-                      : 'bg-zinc-50 dark:bg-zinc-900'
-                  }`}
-                  onClick={() => setSelectedCalendarId(null)}
-                >
-                  <div className='flex cursor-pointer items-center gap-2'>
-                    <CalendarIcon size={16} />
-                    <span className='text-sm font-medium'>
-                      All Events (Default)
-                    </span>
-                  </div>
-                </li>
-                {calendars.map((cal) => (
-                  <li
-                    key={cal.identifier}
-                    className={`group flex cursor-pointer items-center justify-between rounded-md p-3 ${
-                      selectedCalendarId === cal.identifier
-                        ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'
-                        : 'bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800'
-                    }`}
-                    onClick={() => setSelectedCalendarId(cal.identifier)}
-                  >
-                    <div className='min-w-0 flex-1'>
-                      <div className='flex items-center gap-2'>
-                        <div className='h-2 w-2 rounded-full bg-indigo-500' />
-                        <span className='truncate text-sm font-medium'>
-                          {cal.name}
-                        </span>
-                      </div>
-                      {cal.description && (
-                        <p className='mt-0.5 truncate text-xs text-zinc-500'>
-                          {cal.description}
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteCalendar(cal.identifier);
-                      }}
-                      className='text-red-500 transition-opacity'
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-
-          {/* Calendar Contact Management Section */}
-          <section className='space-y-4'>
-            <div className='flex flex-col border-b pb-2'>
-              <h3 className='text-lg font-semibold text-zinc-700 dark:text-zinc-300'>
-                Calendar Follow Lists
-              </h3>
-              <p className='mt-1 text-xs text-zinc-500'>
-                Follow other users' calendars. Public follows are visible to
-                everyone on Nostr, while Private follows are encrypted and only
-                you can see them.
-              </p>
-            </div>
-
-            <div className='grid grid-cols-1 gap-6 sm:grid-cols-2'>
-              {/* Public List */}
-              <div className='space-y-3'>
-                <div className='flex items-center justify-between'>
-                  <h4 className='text-sm font-medium text-zinc-600 dark:text-zinc-400'>
-                    Public ({publicContactPubkeys.length})
-                  </h4>
-                  <button
-                    onClick={() => setShowAddContactModal('public')}
-                    className='rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-                  >
-                    <Plus size={14} className='mr-1 inline' /> Add
-                  </button>
-                </div>
-                <div className='space-y-2'>
-                  {publicContactPubkeys.length === 0 ? (
-                    <p className='rounded-lg border border-dashed py-4 text-center text-xs text-zinc-500'>
-                      No public follows
-                    </p>
-                  ) : (
-                    publicContactPubkeys.map((pk) =>
-                      renderContactCard(pk, 'public', true)
-                    )
-                  )}
-                </div>
-              </div>
-
-              {/* Private List */}
-              <div className='space-y-3'>
-                <div className='flex items-center justify-between'>
-                  <h4 className='text-sm font-medium text-zinc-600 dark:text-zinc-400'>
-                    Private ({privateContactPubkeys.length})
-                  </h4>
-                  <button
-                    onClick={() => setShowAddContactModal('private')}
-                    className='rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-                  >
-                    <Plus size={14} className='mr-1 inline' /> Add
-                  </button>
-                </div>
-                <div className='space-y-2'>
-                  {privateContactPubkeys.length === 0 ? (
-                    <p className='rounded-lg border border-dashed py-4 text-center text-xs text-zinc-500'>
-                      No private follows
-                    </p>
-                  ) : (
-                    privateContactPubkeys.map((pk) =>
-                      renderContactCard(pk, 'private', true)
-                    )
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Add Contact Modal */}
-          {showAddContactModal && (
-            <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm'>
-              <div className='w-full max-w-lg rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-950'>
-                <div className='flex items-center justify-between border-b p-4'>
-                  <h3 className='text-lg font-bold text-zinc-900 dark:text-zinc-50'>
-                    Add to{' '}
-                    {showAddContactModal === 'public' ? 'Public' : 'Private'}{' '}
-                    List
-                  </h3>
-                  <button
-                    onClick={() => {
-                      setShowAddContactModal(null);
-                      setAddContactSearch('');
-                      setManualNpub('');
-                    }}
-                    className='rounded-md p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                  >
-                    <X size={20} />
-                  </button>
-                </div>
-
-                <div className='space-y-4 p-4'>
-                  <div className='space-y-2'>
-                    <label className='text-xs font-medium tracking-wider text-zinc-500 uppercase'>
-                      Manual Entry
+          <div className='divide-y divide-zinc-200 dark:divide-zinc-800'>
+            <SettingSection
+              title='Identity & Keys'
+              description='Keep your private keys confidential and safe.'
+            >
+              <div className='rounded-xl border border-zinc-200 bg-zinc-50/50 p-6 dark:border-zinc-800 dark:bg-zinc-900/50'>
+                <div className='space-y-4'>
+                  <div>
+                    <label className='block text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+                      Public Key (npub)
                     </label>
-                    <div className='flex gap-2'>
+                    <div className='mt-2 flex shadow-sm'>
                       <input
                         type='text'
-                        className='flex-1 rounded-md border p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900'
-                        placeholder='npub... or hex...'
-                        value={manualNpub}
-                        onChange={(e) => setManualNpub(e.target.value)}
+                        readOnly
+                        value={userNpub || (pubkey ? formatPubkey(pubkey) : '')}
+                        className='block w-full flex-1 rounded-l-lg border-0 bg-white px-3 py-2.5 font-mono text-sm ring-1 ring-zinc-300 ring-inset focus:ring-2 focus:ring-indigo-600 focus:ring-inset dark:bg-zinc-950 dark:text-zinc-100 dark:ring-zinc-800'
                       />
                       <button
-                        onClick={() => {
-                          handleAddManualNpub(showAddContactModal);
-                        }}
-                        disabled={!manualNpub.trim() || !!processingPubkey}
-                        className='flex min-w-[60px] items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50'
+                        onClick={handleCopyNpub}
+                        className='relative -ml-px inline-flex items-center gap-x-1.5 rounded-r-lg bg-white px-4 py-2 text-sm font-semibold text-zinc-900 ring-1 ring-zinc-300 ring-inset hover:bg-zinc-50 dark:bg-zinc-950 dark:text-zinc-200 dark:ring-zinc-800 dark:hover:bg-zinc-900'
                       >
-                        {processingPubkey === 'manual' ? (
-                          <RefreshCw size={16} className='animate-spin' />
+                        {copiedNpub ? (
+                          <Check size={16} className='text-green-600' />
                         ) : (
-                          'Add'
+                          <Copy size={16} />
                         )}
                       </button>
                     </div>
                   </div>
-
-                  <div className='relative'>
-                    <div className='absolute inset-0 flex items-center'>
-                      <span className='w-full border-t border-zinc-200 dark:border-zinc-700'></span>
-                    </div>
-                    <div className='relative flex justify-center text-[10px] uppercase'>
-                      <span className='bg-white px-2 tracking-widest text-zinc-400 dark:bg-zinc-950'>
-                        Or select from contacts
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className='space-y-2'>
-                    <div className='relative'>
-                      <Search
-                        className='absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400'
-                        size={16}
-                      />
+                  <div>
+                    <label className='block text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+                      Private Key (nsec)
+                    </label>
+                    <div className='mt-2 flex shadow-sm'>
                       <input
-                        type='text'
-                        className='w-full rounded-md border py-2 pr-4 pl-10 text-sm dark:border-zinc-700 dark:bg-zinc-900'
-                        placeholder='Search existing contacts...'
-                        value={addContactSearch}
-                        onChange={(e) => setAddContactSearch(e.target.value)}
+                        type={showNsec ? 'text' : 'password'}
+                        readOnly
+                        value={nsec || ''}
+                        className='block w-full flex-1 rounded-l-lg border-0 bg-white px-3 py-2.5 font-mono text-sm ring-1 ring-zinc-300 ring-inset focus:ring-2 focus:ring-indigo-600 focus:ring-inset dark:bg-zinc-950 dark:text-zinc-100 dark:ring-zinc-800'
                       />
-                    </div>
-
-                    <div className='max-h-60 space-y-1 overflow-y-auto pr-1'>
-                      {contacts
-                        .filter((c) => {
-                          if (c.pubkey === pubkey) return false;
-                          const profile = profiles[c.pubkey];
-                          const name =
-                            profile?.display_name ||
-                            profile?.name ||
-                            c.alias ||
-                            '';
-                          const searchTerm = addContactSearch.toLowerCase();
-                          return (
-                            name.toLowerCase().includes(searchTerm) ||
-                            c.pubkey.toLowerCase().includes(searchTerm) ||
-                            (c.npub &&
-                              c.npub.toLowerCase().includes(searchTerm))
-                          );
-                        })
-                        .map((contact) => {
-                          const profile = profiles[contact.pubkey];
-                          const name =
-                            profile?.display_name ||
-                            profile?.name ||
-                            contact.alias ||
-                            'Unknown';
-                          const isAlreadyInList = (
-                            showAddContactModal === 'public'
-                              ? publicContactPubkeys
-                              : privateContactPubkeys
-                          ).includes(contact.pubkey);
-
-                          return (
-                            <div
-                              key={contact.pubkey}
-                              className='flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900'
-                            >
-                              <div className='flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
-                                {profile?.picture ? (
-                                  <img
-                                    src={profile.picture}
-                                    alt={name}
-                                    className='h-full w-full object-cover'
-                                  />
-                                ) : (
-                                  <User size={14} className='text-zinc-400' />
-                                )}
-                              </div>
-                              <div className='min-w-0 flex-1'>
-                                <div className='truncate text-sm font-medium text-zinc-900 dark:text-zinc-100'>
-                                  {name}
-                                </div>
-                                <div className='truncate font-mono text-[10px] text-zinc-500'>
-                                  {contact.npub || formatPubkey(contact.pubkey)}
-                                </div>
-                              </div>
-                              {processingPubkey === contact.pubkey ? (
-                                <RefreshCw
-                                  size={14}
-                                  className='animate-spin text-indigo-600'
-                                />
-                              ) : isAlreadyInList ? (
-                                <button
-                                  onClick={async () => {
-                                    await handleRemoveCalendarContact(
-                                      contact.pubkey,
-                                      showAddContactModal!
-                                    );
-                                  }}
-                                  disabled={!!processingPubkey}
-                                  className='rounded-md bg-red-50 px-2 py-1 text-[10px] font-medium text-red-600 uppercase hover:bg-red-100 disabled:opacity-50 dark:bg-red-950/30 dark:text-red-400'
-                                >
-                                  Remove
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={async () => {
-                                    const list =
-                                      showAddContactModal === 'public'
-                                        ? publicContactPubkeys
-                                        : privateContactPubkeys;
-                                    setProcessingPubkey(contact.pubkey);
-                                    try {
-                                      await updateContactList({
-                                        identifier:
-                                          showAddContactModal === 'public'
-                                            ? 'calendar-contacts-public'
-                                            : 'calendar-contacts-private',
-                                        contacts: [...list, contact.pubkey],
-                                        is_private:
-                                          showAddContactModal === 'private',
-                                      });
-                                    } catch (e) {
-                                      console.error(e);
-                                    } finally {
-                                      setTimeout(
-                                        () => setProcessingPubkey(null),
-                                        100
-                                      );
-                                    }
-                                  }}
-                                  disabled={!!processingPubkey}
-                                  className='rounded-md bg-green-50 px-2 py-1 text-[10px] font-medium text-green-600 uppercase hover:bg-green-100 disabled:opacity-50 dark:bg-green-950/30 dark:text-green-400'
-                                >
-                                  Add
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
+                      <button
+                        onClick={() => setShowNsec(!showNsec)}
+                        className='relative -ml-px inline-flex items-center bg-white px-4 py-2 text-sm font-semibold text-zinc-900 ring-1 ring-zinc-300 ring-inset hover:bg-zinc-50 dark:bg-zinc-950 dark:text-zinc-200 dark:ring-zinc-800 dark:hover:bg-zinc-900'
+                      >
+                        {showNsec ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                      <button
+                        onClick={handleCopyNsec}
+                        className='relative -ml-px inline-flex items-center rounded-r-lg bg-white px-4 py-2 text-sm font-semibold text-zinc-900 ring-1 ring-zinc-300 ring-inset hover:bg-zinc-50 dark:bg-zinc-950 dark:text-zinc-200 dark:ring-zinc-800 dark:hover:bg-zinc-900'
+                      >
+                        {copied ? (
+                          <Check size={16} className='text-green-600' />
+                        ) : (
+                          <Copy size={16} />
+                        )}
+                      </button>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            </SettingSection>
+
+            <SettingSection
+              title='Appearance'
+              description='Customize your visual experience.'
+            >
+              <div className='flex flex-wrap gap-4'>
+                {[
+                  { id: 'light', label: 'Light', icon: Palette },
+                  { id: 'dark', label: 'Dark', icon: Activity },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setTheme(t.id as 'light' | 'dark')}
+                    className={`flex min-w-[120px] flex-col items-center gap-3 rounded-xl border p-4 text-sm font-semibold transition-all hover:shadow-md ${theme === t.id ? 'border-indigo-600 bg-indigo-50 text-indigo-600 ring-1 ring-indigo-600 dark:bg-indigo-900/20' : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400'}`}
+                  >
+                    <t.icon size={24} />
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            </SettingSection>
+
+            <SettingSection
+              title='Notifications'
+              description='Control reminders and live updates.'
+            >
+              <div className='space-y-4'>
+                <div className='flex items-center justify-between rounded-xl border border-zinc-200 p-5 dark:border-zinc-800'>
+                  <div className='flex items-center gap-4'>
+                    <div className='rounded-lg bg-orange-50 p-2 dark:bg-orange-950/30'>
+                      <Bell className='h-5 w-5 text-orange-600' />
+                    </div>
+                    <div>
+                      <span className='block text-sm font-semibold text-zinc-900 dark:text-zinc-100'>
+                        Reminders
+                      </span>
+                      <span className='text-xs text-zinc-500'>
+                        Desktop notifications for events.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      if (!notificationsEnabled)
+                        requestNotificationPermission();
+                      else setNotificationsEnabled(false);
+                    }}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${notificationsEnabled ? 'bg-indigo-600' : 'bg-zinc-200 dark:bg-zinc-800'}`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${notificationsEnabled ? 'translate-x-5' : 'translate-x-0'}`}
+                    />
+                  </button>
+                </div>
+                {notificationsEnabled && (
+                  <div className='flex items-center justify-between rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900/50'>
+                    <div className='flex items-center gap-3'>
+                      <Clock className='h-5 w-5 text-zinc-400' />
+                      <span className='text-sm font-medium'>Interval</span>
+                    </div>
+                    <div className='flex items-center gap-2'>
+                      <input
+                        type='number'
+                        min='1'
+                        max='60'
+                        value={reminderInterval}
+                        onChange={(e) =>
+                          setReminderInterval(parseInt(e.target.value) || 1)
+                        }
+                        className='w-16 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-center text-sm font-bold dark:border-zinc-800 dark:bg-zinc-950'
+                      />
+                      <span className='text-xs font-bold text-zinc-400 uppercase'>
+                        Min
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <div className='flex items-center justify-between rounded-xl border border-zinc-200 p-5 dark:border-zinc-800'>
+                  <div className='flex items-center gap-4'>
+                    <div className='rounded-lg bg-blue-50 p-2 dark:bg-blue-950/30'>
+                      <Activity className='h-5 w-5 text-blue-600' />
+                    </div>
+                    <div>
+                      <span className='block text-sm font-semibold text-zinc-900 dark:text-zinc-100'>
+                        Live Updates
+                      </span>
+                      <span className='text-xs text-zinc-500'>
+                        Real-time RSVP changes.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setSubscriptionEnabled(!subscriptionEnabled)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${subscriptionEnabled ? 'bg-indigo-600' : 'bg-zinc-200 dark:bg-zinc-800'}`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${subscriptionEnabled ? 'translate-x-5' : 'translate-x-0'}`}
+                    />
+                  </button>
+                </div>
+                <div className='flex items-center justify-between rounded-xl border border-zinc-200 p-5 dark:border-zinc-800'>
+                  <div className='flex items-center gap-4'>
+                    <div className='rounded-lg bg-green-50 p-2 dark:bg-green-950/30'>
+                      <Check className='h-5 w-5 text-green-600' />
+                    </div>
+                    <div>
+                      <span className='block text-sm font-semibold text-zinc-900 dark:text-zinc-100'>
+                        Event Status Notifications
+                      </span>
+                      <span className='text-xs text-zinc-500'>
+                        Show system toasts for invitations and RSVPs.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() =>
+                      setSubscriptionNotificationEnabled(
+                        !subscriptionNotificationEnabled
+                      )
+                    }
+                    disabled={!subscriptionEnabled}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${subscriptionNotificationEnabled && subscriptionEnabled ? 'bg-green-600' : 'bg-zinc-200 dark:bg-zinc-800'}`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${subscriptionNotificationEnabled && subscriptionEnabled ? 'translate-x-5' : 'translate-x-0'}`}
+                    />
+                  </button>
+                </div>
+              </div>
+            </SettingSection>
+
+            <SettingSection
+              title='Sync & Data'
+              description='Relay and database synchronization.'
+            >
+              <div className='space-y-6'>
+                <div className='flex items-center justify-between rounded-xl border border-zinc-200 p-5 dark:border-zinc-800'>
+                  <div className='flex items-center gap-4'>
+                    <div className='rounded-lg bg-indigo-50 p-2 dark:bg-indigo-950/30'>
+                      <RefreshCw className='h-5 w-5 text-indigo-600' />
+                    </div>
+                    <div>
+                      <span className='block text-sm font-semibold text-zinc-900 dark:text-zinc-100'>
+                        Background Sync
+                      </span>
+                      <span className='text-xs text-zinc-500'>
+                        Update data automatically.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setSyncEnabled(!syncEnabled)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${syncEnabled ? 'bg-indigo-600' : 'bg-zinc-200 dark:bg-zinc-800'}`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${syncEnabled ? 'translate-x-5' : 'translate-x-0'}`}
+                    />
+                  </button>
+                </div>
+                {syncEnabled && (
+                  <div className='space-y-6 rounded-xl bg-zinc-50 p-6 dark:bg-zinc-900/50'>
+                    <div className='space-y-2'>
+                      <div className='flex items-center gap-2 text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+                        <Link className='h-3 w-3' />
+                        Local Relay URL
+                      </div>
+                      <input
+                        type='text'
+                        placeholder='wss://localhost:8080'
+                        value={inputLocalRelay}
+                        onChange={(e) => handleLocalRelayChange(e.target.value)}
+                        className='block w-full rounded-lg border-0 bg-white px-3 py-2.5 font-mono text-sm ring-1 ring-zinc-300 ring-inset focus:ring-2 focus:ring-indigo-600 focus:ring-inset dark:bg-zinc-950 dark:text-zinc-100 dark:ring-zinc-800'
+                      />
+                    </div>
+                    <div className='flex items-center justify-between'>
+                      <span className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>
+                        Sync Interval
+                      </span>
+                      <div className='flex items-center gap-2'>
+                        <input
+                          type='number'
+                          min='1'
+                          max='60'
+                          value={syncIntervalMinutes}
+                          onChange={(e) =>
+                            setSyncIntervalMinutes(
+                              parseInt(e.target.value) || 1
+                            )
+                          }
+                          className='w-16 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-center text-sm font-bold dark:border-zinc-800 dark:bg-zinc-950'
+                        />
+                        <span className='text-xs font-bold text-zinc-400 uppercase'>
+                          Min
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                <div className='rounded-xl border border-zinc-200 p-6 dark:border-zinc-800'>
+                  <h4 className='mb-4 text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+                    Connected Relays ({relays.length})
+                  </h4>
+                  <div className='mb-4 flex gap-2'>
+                    <input
+                      type='text'
+                      placeholder='wss://...'
+                      value={newRelay}
+                      onChange={(e) => setNewRelay(e.target.value)}
+                      className='block w-full flex-1 rounded-lg border-0 bg-white px-3 py-2 text-sm ring-1 ring-zinc-300 ring-inset focus:ring-2 focus:ring-indigo-600 focus:ring-inset dark:bg-zinc-50/5 dark:text-zinc-100 dark:ring-zinc-800'
+                    />
+                    <button
+                      onClick={addRelay}
+                      className='rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200'
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
+                    {relays.map((relay) => (
+                      <div
+                        key={relay}
+                        className='flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-2 dark:bg-zinc-900/50'
+                      >
+                        <span className='truncate text-xs font-medium'>
+                          {relay}
+                        </span>
+                        <button
+                          onClick={() => removeRelay(relay)}
+                          className='text-zinc-400 hover:text-red-500'
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className='flex gap-4'>
+                  <button
+                    onClick={() => handleManualSync(false)}
+                    disabled={syncing}
+                    className='flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/20 transition-all hover:bg-indigo-500 active:scale-95 disabled:opacity-50'
+                  >
+                    {syncing ? (
+                      <RefreshCw className='h-4 w-4 animate-spin' />
+                    ) : (
+                      <Globe size={18} />
+                    )}{' '}
+                    Sync Now
+                  </button>
+                  <button
+                    onClick={() => handleManualSync(true)}
+                    disabled={syncing}
+                    className='flex flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm font-bold text-zinc-900 hover:bg-zinc-50 active:scale-95 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100'
+                  >
+                    <Database size={18} /> Full Sync
+                  </button>
+                </div>
+              </div>
+            </SettingSection>
+
+            <SettingSection
+              title='Calendars'
+              description='Manage your calendar collections.'
+            >
+              <div className='space-y-4'>
+                <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                  <div
+                    onClick={() => setSelectedCalendarId(null)}
+                    className={`flex cursor-pointer items-center justify-between rounded-xl border p-4 transition-all ${selectedCalendarId === null ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' : 'border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900'}`}
+                  >
+                    <div className='flex items-center gap-3'>
+                      <CalendarIcon size={18} className='text-zinc-400' />
+                      <span className='text-sm font-bold'>
+                        Default Calendar
+                      </span>
+                    </div>
+                    {selectedCalendarId === null && (
+                      <Check size={16} className='text-indigo-600' />
+                    )}
+                  </div>
+                  {calendars.map((cal) => (
+                    <div
+                      key={cal.identifier}
+                      onClick={() => setSelectedCalendarId(cal.identifier)}
+                      className={`group flex cursor-pointer items-center justify-between rounded-xl border p-4 transition-all ${selectedCalendarId === cal.identifier ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' : 'border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900'}`}
+                    >
+                      <span className='truncate text-sm font-bold'>
+                        {cal.name}
+                      </span>
+                      <div className='flex items-center gap-2'>
+                        {selectedCalendarId === cal.identifier && (
+                          <Check size={16} className='text-indigo-600' />
+                        )}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteCalendar(cal.identifier);
+                          }}
+                          className='text-zinc-400 opacity-0 group-hover:opacity-100 hover:text-red-500'
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className='flex gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/30'>
+                  <input
+                    type='text'
+                    placeholder='New calendar name...'
+                    value={newCalName}
+                    onChange={(e) => setNewCalName(e.target.value)}
+                    className='block w-full flex-1 rounded-lg border-0 bg-white px-3 py-2 text-sm ring-1 ring-zinc-300 ring-inset focus:ring-2 focus:ring-indigo-600 focus:ring-inset dark:bg-zinc-950 dark:text-zinc-100 dark:ring-zinc-800'
+                  />
+                  <button
+                    onClick={handleCreateCalendar}
+                    disabled={!newCalName.trim()}
+                    className='rounded-lg bg-zinc-900 px-5 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900'
+                  >
+                    Create
+                  </button>
+                </div>
+              </div>
+            </SettingSection>
+
+            <SettingSection
+              title='Follow Lists'
+              description="Subscribe to others' calendars."
+            >
+              <div className='grid grid-cols-1 gap-8 md:grid-cols-2'>
+                <div className='space-y-4'>
+                  <div className='flex items-center justify-between'>
+                    <h4 className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+                      Public
+                    </h4>
+                    <button
+                      onClick={() => setShowAddContactModal('public')}
+                      className='text-xs font-bold text-indigo-600 hover:text-indigo-500'
+                    >
+                      Add New
+                    </button>
+                  </div>
+                  <div className='space-y-2'>
+                    {publicContactPubkeys.length === 0 ? (
+                      <p className='text-xs text-zinc-400 italic'>None</p>
+                    ) : (
+                      publicContactPubkeys.map((pk) =>
+                        renderContactCard(pk, 'public', true)
+                      )
+                    )}
+                  </div>
+                </div>
+                <div className='space-y-4'>
+                  <div className='flex items-center justify-between'>
+                    <h4 className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+                      Private
+                    </h4>
+                    <button
+                      onClick={() => setShowAddContactModal('private')}
+                      className='text-xs font-bold text-indigo-600 hover:text-indigo-500'
+                    >
+                      Add New
+                    </button>
+                  </div>
+                  <div className='space-y-2'>
+                    {privateContactPubkeys.length === 0 ? (
+                      <p className='text-xs text-zinc-400 italic'>None</p>
+                    ) : (
+                      privateContactPubkeys.map((pk) =>
+                        renderContactCard(pk, 'private', true)
+                      )
+                    )}
+                  </div>
+                </div>
+              </div>
+            </SettingSection>
+
+            <SettingSection
+              title='Privacy & Safety'
+              description='Control your visibility and filtering.'
+            >
+              <div className='space-y-4'>
+                <div className='flex items-center justify-between rounded-xl border border-zinc-200 p-5 dark:border-zinc-800'>
+                  <div className='flex items-center gap-4'>
+                    <div className='rounded-lg bg-zinc-50 p-2 dark:bg-zinc-800/50'>
+                      <Shield className='h-5 w-5 text-zinc-500' />
+                    </div>
+                    <div>
+                      <span className='block text-sm font-semibold'>
+                        Contact Filtering
+                      </span>
+                      <span className='text-xs text-zinc-500'>
+                        Only show events from followed users.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setOnlyContacts(!onlyContacts)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${onlyContacts ? 'bg-indigo-600' : 'bg-zinc-200 dark:bg-zinc-800'}`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${onlyContacts ? 'translate-x-5' : 'translate-x-0'}`}
+                    />
+                  </button>
+                </div>
+                <div className='flex items-center justify-between rounded-xl border border-zinc-200 p-5 dark:border-zinc-800'>
+                  <div className='flex items-center gap-4'>
+                    <div className='rounded-lg bg-zinc-50 p-2 dark:bg-zinc-800/50'>
+                      <X className='h-5 w-5 text-zinc-500' />
+                    </div>
+                    <div>
+                      <span className='block text-sm font-semibold'>
+                        Hide Declined
+                      </span>
+                      <span className='text-xs text-zinc-500'>
+                        Automatically hide events you have declined.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setHideDeclinedEvents(!hideDeclinedEvents)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${hideDeclinedEvents ? 'bg-indigo-600' : 'bg-zinc-200 dark:bg-zinc-800'}`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${hideDeclinedEvents ? 'translate-x-5' : 'translate-x-0'}`}
+                    />
+                  </button>
+                </div>
+              </div>
+            </SettingSection>
+
+            <SettingSection
+              title='Danger Zone'
+              description=''
+              className='group/danger'
+            >
+              <div className='relative overflow-hidden rounded-2xl border-2 border-dashed border-red-200 bg-red-50/30 p-8 transition-all hover:border-red-400 dark:border-red-900/30 dark:bg-red-950/10'>
+                <div className='relative z-10 flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left'>
+                  <div className='flex h-16 w-16 shrink-0 rotate-12 items-center justify-center rounded-2xl bg-red-600 text-white shadow-xl shadow-red-500/40 transition-transform group-hover/danger:rotate-0'>
+                    <LogOut size={32} strokeWidth={2.5} />
+                  </div>
+                  <div className='flex-1'>
+                    <h4 className='text-lg font-black tracking-tight text-red-600 dark:text-red-500'>
+                      BEGONE, FOUL DATA!
+                    </h4>
+                    <p className='mt-1 text-sm leading-relaxed text-red-700/70 dark:text-red-400/60'>
+                      Logging out will scrub your session. You better have your
+                      nsec backed up, or it's "bye-bye" forever!
+                    </p>
+                  </div>
+                  <button
+                    onClick={logout}
+                    className='group relative flex items-center gap-3 overflow-hidden rounded-xl bg-red-600 px-8 py-4 text-sm font-black text-white shadow-lg shadow-red-500/30 transition-all hover:scale-105 hover:bg-red-500 active:scale-95'
+                  >
+                    <span className='relative z-10 flex items-center gap-2'>
+                      <LogOut size={18} />
+                      ESCAPEEE!
+                    </span>
+                    <div className='absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-500 group-hover:translate-x-full' />
+                  </button>
+                </div>
+                {/* Decorative fanny blobs */}
+                <div className='absolute -top-10 -right-10 h-32 w-32 rounded-full bg-red-500/10 blur-3xl' />
+                <div className='absolute -bottom-10 -left-10 h-32 w-32 rounded-full bg-red-500/10 blur-3xl' />
+              </div>
+            </SettingSection>
+          </div>
         </div>
+
+        {/* Modal */}
+        {showAddContactModal && (
+          <div className='fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm'>
+            <div className='w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950'>
+              <div className='flex items-center justify-between border-b border-zinc-100 bg-zinc-50/50 p-6 dark:border-zinc-800/50'>
+                <h3 className='text-xl font-bold text-zinc-900 dark:text-zinc-50'>
+                  Add to {showAddContactModal} List
+                </h3>
+                <button
+                  onClick={() => setShowAddContactModal(null)}
+                  className='rounded-lg bg-white p-2 text-zinc-500 shadow-sm transition-colors hover:text-red-500 dark:bg-zinc-800'
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className='space-y-6 p-6'>
+                <div className='space-y-2'>
+                  <label className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+                    Manual Entry
+                  </label>
+                  <div className='flex gap-2'>
+                    <input
+                      type='text'
+                      placeholder='npub1... or hex...'
+                      value={manualNpub}
+                      onChange={(e) => setManualNpub(e.target.value)}
+                      className='block w-full flex-1 rounded-lg border-0 bg-zinc-50 px-3 py-2 text-sm ring-1 ring-zinc-200 ring-inset focus:ring-2 focus:ring-indigo-600 dark:bg-zinc-900 dark:ring-zinc-800'
+                    />
+                    <button
+                      onClick={() => handleAddManualNpub(showAddContactModal!)}
+                      disabled={!manualNpub.trim() || !!processingPubkey}
+                      className='rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50'
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+                <div className='space-y-4'>
+                  <div className='relative'>
+                    <Search
+                      className='absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400'
+                      size={18}
+                    />
+                    <input
+                      type='text'
+                      placeholder='Search contacts...'
+                      value={addContactSearch}
+                      onChange={(e) => setAddContactSearch(e.target.value)}
+                      className='block w-full rounded-lg border-0 bg-zinc-50 py-2 pr-3 pl-10 text-sm ring-1 ring-zinc-200 ring-inset focus:ring-2 focus:ring-indigo-600 dark:bg-zinc-900 dark:ring-zinc-800'
+                    />
+                  </div>
+                  <div className='max-h-60 space-y-1 overflow-y-auto pr-1'>
+                    {contacts
+                      .filter((c) => {
+                        if (c.pubkey === pubkey) return false;
+                        const profile = profiles[c.pubkey];
+                        const name =
+                          profile?.display_name ||
+                          profile?.name ||
+                          c.alias ||
+                          '';
+                        return (
+                          name
+                            .toLowerCase()
+                            .includes(addContactSearch.toLowerCase()) ||
+                          c.pubkey
+                            .toLowerCase()
+                            .includes(addContactSearch.toLowerCase())
+                        );
+                      })
+                      .map((contact) => {
+                        const isAlready = (
+                          showAddContactModal === 'public'
+                            ? publicContactPubkeys
+                            : privateContactPubkeys
+                        ).includes(contact.pubkey);
+                        return (
+                          <div
+                            key={contact.pubkey}
+                            className='flex items-center gap-3 rounded-lg p-2 hover:bg-zinc-50 dark:hover:bg-zinc-900/50'
+                          >
+                            <div className='flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+                              {profiles[contact.pubkey]?.picture ? (
+                                <img
+                                  src={profiles[contact.pubkey].picture || ''}
+                                  className='h-full w-full object-cover'
+                                />
+                              ) : (
+                                <User size={16} className='text-zinc-400' />
+                              )}
+                            </div>
+                            <div className='min-w-0 flex-1'>
+                              <div className='truncate text-sm font-bold'>
+                                {profiles[contact.pubkey]?.display_name ||
+                                  profiles[contact.pubkey]?.name ||
+                                  'Unknown'}
+                              </div>
+                            </div>
+                            {!isAlready && (
+                              <button
+                                onClick={async () => {
+                                  const list =
+                                    showAddContactModal === 'public'
+                                      ? publicContactPubkeys
+                                      : privateContactPubkeys;
+                                  setProcessingPubkey(contact.pubkey);
+                                  try {
+                                    await updateContactList({
+                                      identifier: (showAddContactModal ===
+                                      'public'
+                                        ? 'calendar-contacts-public'
+                                        : 'calendar-contacts-private') as
+                                        | 'calendar-contacts-public'
+                                        | 'calendar-contacts-private',
+                                      contacts: [...list, contact.pubkey],
+                                      is_private:
+                                        showAddContactModal === 'private',
+                                    });
+                                  } finally {
+                                    setProcessingPubkey(null);
+                                  }
+                                }}
+                                className='rounded-lg bg-green-50 px-3 py-1.5 text-[10px] font-bold text-green-600 uppercase transition-all hover:bg-green-100 dark:bg-green-950/30'
+                              >
+                                Add
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
-  // Logged Out View
   return (
-    <div className='mx-auto max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950'>
-      <h2 className='mb-6 text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
-        Welcome
-      </h2>
-
-      <div className='space-y-6'>
-        <div>
-          <label className='mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300'>
-            Nostr Private Key (nsec) or Bunker URL
-          </label>
-          <input
-            type='password'
-            value={inputNsec}
-            onChange={(e) => setInputNsec(e.target.value)}
-            className='w-full rounded-md border border-zinc-300 bg-transparent p-2 outline-none focus:ring-2 focus:ring-indigo-500 dark:border-zinc-700'
-            placeholder='nsec1... or bunker://...'
-          />
+    <div className='mx-auto max-w-md px-4 py-20'>
+      <div className='rounded-3xl border border-zinc-200 bg-white p-8 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950'>
+        <div className='mb-8 text-center'>
+          <div className='mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/40'>
+            <CalendarIcon size={32} />
+          </div>
+          <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
+            Welcome Back
+          </h2>
+          <p className='mt-1 text-sm text-zinc-500'>
+            Connect your identity to continue.
+          </p>
         </div>
-
-        {error && <p className='text-sm text-red-500'>{error}</p>}
-
-        <div className='space-y-3'>
+        <div className='space-y-6'>
+          <div>
+            <label className='mb-1.5 block text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+              Private Key or Bunker
+            </label>
+            <input
+              type='password'
+              value={inputNsec}
+              onChange={(e) => setInputNsec(e.target.value)}
+              className='w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900'
+              placeholder='nsec1... or bunker://...'
+            />
+          </div>
           <button
             onClick={() => verifyAndConnect(inputNsec)}
-            disabled={loading || !inputNsec}
-            className='w-full rounded-md bg-zinc-900 px-4 py-2 text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900'
+            disabled={loading || !inputNsec.trim()}
+            className='flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3.5 font-bold text-white shadow-lg shadow-indigo-500/20 transition-all hover:bg-indigo-50 active:scale-[0.98] disabled:opacity-50'
           >
-            {loading ? 'Connecting...' : 'Connect'}
+            {loading ? (
+              <RefreshCw className='h-5 w-5 animate-spin' />
+            ) : (
+              'Connect Identity'
+            )}
           </button>
-
           <div className='relative'>
             <div className='absolute inset-0 flex items-center'>
-              <span className='w-full border-t border-zinc-200 dark:border-zinc-700'></span>
+              <span className='w-full border-t border-zinc-100 dark:border-zinc-800' />
             </div>
-            <div className='relative flex justify-center text-xs uppercase'>
-              <span className='bg-white px-2 text-zinc-500 dark:bg-zinc-950'>
+            <div className='relative flex justify-center'>
+              <span className='bg-white px-4 text-[10px] font-bold tracking-[0.2em] text-zinc-400 uppercase dark:bg-zinc-950'>
                 Or
               </span>
             </div>
           </div>
-
           <button
             onClick={handleGenerateKeys}
             disabled={loading}
-            className='flex w-full items-center justify-center gap-2 rounded-md border border-zinc-300 px-4 py-2 text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900'
+            className='w-full rounded-xl border border-zinc-200 py-3 text-sm font-bold text-zinc-600 transition-all hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900'
           >
-            <RefreshCw size={16} />
             Generate New Identity
           </button>
+          {error && (
+            <div className='rounded-xl bg-red-50 p-3 text-center text-xs font-medium text-red-600 dark:bg-red-950/20'>
+              {error}
+            </div>
+          )}
         </div>
       </div>
     </div>

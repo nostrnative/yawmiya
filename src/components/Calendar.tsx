@@ -53,7 +53,8 @@ export interface ViewProps {
 }
 
 export default function Calendar() {
-  const { selectedCalendarId, pubkey } = useAppStore();
+  const { selectedCalendarId, pubkey, selectedContactPubkeys } = useAppStore();
+  const hasSelectedContacts = selectedContactPubkeys.length > 0;
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<
     'year' | 'month' | 'week' | 'day' | 'notifications'
@@ -280,7 +281,7 @@ export default function Calendar() {
           <div className='flex items-center justify-between px-2 pb-3 lg:hidden'>
             <button
               onClick={() => setShowCalendarSwitcher(true)}
-              className='flex touch-manipulation items-center gap-1 text-sm font-medium text-indigo-600 outline-none dark:text-indigo-400'
+              className='relative flex touch-manipulation items-center gap-1 text-sm font-medium text-indigo-600 outline-none dark:text-indigo-400'
             >
               <span className='max-w-[80px] truncate'>
                 {selectedCalendarId
@@ -289,6 +290,9 @@ export default function Calendar() {
                   : 'All Events'}
               </span>
               <FilterIcon className='h-3 w-3' />
+              {hasSelectedContacts && (
+                <span className='absolute -top-1 -right-2 h-2 w-2 rounded-full bg-indigo-500' />
+              )}
             </button>
             {/* Mobile View Switcher */}
             <div className='flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900'>
