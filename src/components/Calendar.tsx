@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useIsFetching } from '@tanstack/react-query';
 import {
   format,
@@ -32,7 +33,6 @@ import { CalendarEventRequest } from '@/lib/api';
 import { useCalendars } from '@/hooks/useCalendars';
 import { useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
-import Settings from './Settings';
 import CalendarSwitcher from './CalendarSwitcher';
 import EditEventModal from './EditEventModal';
 import ViewEventModal from './ViewEventModal';
@@ -90,9 +90,29 @@ export default function Calendar() {
   );
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showCalendarSwitcher, setShowCalendarSwitcher] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<ParsedEvent | null>(null);
   const [viewingEvent, setViewingEvent] = useState<ParsedEvent | null>(null);
+  const navigate = useNavigate();
+
+  // Handle back button for modals
+  useEffect(() => {
+    if (!showCreateModal && !showCalendarSwitcher && !viewingEvent) return;
+
+    let unlisten: (() => void) | undefined;
+    import('@tauri-apps/api/event').then(({ listen }) => {
+      listen('tauri://back-button', () => {
+        if (showCreateModal) setShowCreateModal(false);
+        else if (showCalendarSwitcher) setShowCalendarSwitcher(false);
+        else if (viewingEvent) setViewingEvent(null);
+      }).then((u) => {
+        unlisten = u;
+      });
+    });
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [showCreateModal, showCalendarSwitcher, viewingEvent]);
 
   const handleOpenCreateModal = (date: Date, endDate?: Date) => {
     setSelectedDate(date);
@@ -160,25 +180,6 @@ export default function Calendar() {
       );
     }
   };
-
-  if (showSettingsModal) {
-    return (
-      <div className='flex h-full flex-col bg-white dark:bg-zinc-950'>
-        <div className='sticky top-0 z-50 flex items-center gap-4 bg-white/80 p-4 backdrop-blur-md dark:bg-zinc-950/80'>
-          <button
-            onClick={() => setShowSettingsModal(false)}
-            className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
-          >
-            <ChevronLeft />
-          </button>
-          <h2 className='font-bold'>Settings</h2>
-        </div>
-        <div className='flex-1 overflow-auto'>
-          <Settings />
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className='flex h-full w-full bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>
@@ -269,7 +270,7 @@ export default function Calendar() {
                 </div>
               )}
               <button
-                onClick={() => setShowSettingsModal(true)}
+                onClick={() => navigate('/settings')}
                 className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               >
                 <Menu className='h-5 w-5' />
@@ -466,7 +467,7 @@ export default function Calendar() {
                 )}
               </button>
               <button
-                onClick={() => setShowSettingsModal(true)}
+                onClick={() => navigate('/settings')}
                 className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
               >
                 <SettingsIcon className='h-5 w-5' />
