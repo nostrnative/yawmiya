@@ -63,12 +63,14 @@ export default function Settings() {
     interestedContactPubkeys,
   } = useAppStore();
 
-  const { calendars, createCalendar, deleteCalendar } = useCalendars();
+  const { calendars, createCalendar, deleteCalendar, updateCalendar } =
+    useCalendars();
   const { updateContactList } = useCalendarContacts();
   const [inputNsec, setInputNsec] = useState(nsec || '');
   const [newRelay, setNewRelay] = useState('');
   const [inputLocalRelay, setInputLocalRelay] = useState(localRelay || '');
   const [newCalName, setNewCalName] = useState('');
+  const [newCalDesc, setNewCalDesc] = useState('');
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
@@ -309,12 +311,25 @@ export default function Settings() {
     try {
       await createCalendar({
         name: newCalName,
-        description: '',
+        description: newCalDesc,
         identifier: crypto.randomUUID(),
       });
       setNewCalName('');
-    } catch (e) {
-      console.error(e);
+      setNewCalDesc('');
+    } catch {
+      console.error('Failed to create calendar');
+    }
+  };
+
+  const handleUpdateCalendar = async (calendar: {
+    name: string;
+    description?: string;
+    identifier: string;
+  }) => {
+    try {
+      await updateCalendar(calendar);
+    } catch {
+      console.error('Failed to update calendar');
     }
   };
 
@@ -336,8 +351,8 @@ export default function Settings() {
     try {
       await deleteCalendar(identifier);
       if (selectedCalendarId === identifier) setSelectedCalendarId(null);
-    } catch (e) {
-      console.error(e);
+    } catch {
+      console.error('Failed to delete calendar');
     }
   };
 
@@ -503,6 +518,7 @@ export default function Settings() {
           setSelectedCalendarId={setSelectedCalendarId}
           calendars={calendars}
           handleDeleteCalendar={handleDeleteCalendar}
+          handleUpdateCalendar={handleUpdateCalendar}
           newCalName={newCalName}
           setNewCalName={setNewCalName}
           handleCreateCalendar={handleCreateCalendar}
@@ -607,6 +623,7 @@ export default function Settings() {
           setSelectedCalendarId={setSelectedCalendarId}
           calendars={calendars}
           handleDeleteCalendar={handleDeleteCalendar}
+          handleUpdateCalendar={handleUpdateCalendar}
           newCalName={newCalName}
           setNewCalName={setNewCalName}
           handleCreateCalendar={handleCreateCalendar}

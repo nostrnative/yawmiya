@@ -47,11 +47,28 @@ export function useCalendars() {
     },
   });
 
+  const updateCalendarMutation = useMutation({
+    mutationFn: (calendar: CalendarRequest) => {
+      if (!nsec) throw new Error('No nsec');
+      return nostrApi.publishCalendar(
+        nsec,
+        getAllRelays(),
+        calendar,
+        clientNsec || undefined
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['calendars', pubkey] });
+    },
+  });
+
   return {
     calendars: calendarsQuery.data || [],
     isLoading: calendarsQuery.isLoading,
     createCalendar: createCalendarMutation.mutateAsync,
     isCreating: createCalendarMutation.isPending,
+    updateCalendar: updateCalendarMutation.mutateAsync,
+    isUpdating: updateCalendarMutation.isPending,
     deleteCalendar: deleteCalendarMutation.mutateAsync,
     isDeleting: deleteCalendarMutation.isPending,
   };
