@@ -804,7 +804,7 @@ export default function EditEventModal({
                         : 'T00:00:00')
                   )
                 }
-                className=''
+                className='col-span-2'
               />
             </div>
 

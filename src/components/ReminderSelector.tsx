@@ -240,7 +240,7 @@ export default function ReminderSelector({
                 setCustomValue(Math.max(1, parseInt(e.target.value) || 1))
               }
               className={cn(
-                'dark:bg-zinc-900 dark:text-zinc-100',
+                'flex-1 dark:bg-zinc-900 dark:text-zinc-100',
                 error ? 'border-red-500 focus:border-red-500' : ''
               )}
               placeholder='1'
@@ -248,7 +248,7 @@ export default function ReminderSelector({
             <Select
               value={customUnit.toString()}
               onChange={(e) => setCustomUnit(parseInt(e.target.value))}
-              className='dark:bg-zinc-900 dark:text-zinc-100'
+              className='w-32 shrink-0 dark:bg-zinc-900 dark:text-zinc-100'
             >
               {TIME_UNITS.map((unit) => (
                 <option key={unit.value} value={unit.value}>
