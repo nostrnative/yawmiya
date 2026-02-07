@@ -272,7 +272,7 @@ export default function Settings() {
         </div>
 
         <div className='mt-12 pb-10 text-center'>
-          <p className='text-[10px] font-black tracking-[0.3em] text-zinc-300 uppercase dark:text-zinc-700'>
+          <p className='animate-shimmer inline-block bg-gradient-to-r from-zinc-500 via-zinc-300 to-zinc-500 bg-[length:200%_auto] bg-clip-text text-[10px] font-black tracking-[0.3em] text-transparent uppercase drop-shadow-[0_0_1px_rgba(0,0,0,0.1)] dark:from-zinc-400 dark:via-zinc-200 dark:to-zinc-400 dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.3)]'>
             Yawmiya {version ? `v${version}` : '...'}
           </p>
         </div>

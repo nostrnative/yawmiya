@@ -5,6 +5,16 @@
 @theme {
   --font-sans: 'Inter', 'sans-serif';
   --font-mono: 'Fira Code', 'monospace';
+  --animate-shimmer: shimmer 3s linear infinite;
+
+  @keyframes shimmer {
+    from {
+      background-position: 200% center;
+    }
+    to {
+      background-position: -200% center;
+    }
+  }
 }
 
 @theme inline {
