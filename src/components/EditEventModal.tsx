@@ -760,68 +760,66 @@ export default function EditEventModal({
               </div>
             )}
 
-            <div className='grid grid-cols-2 gap-4'>
-              <div className='grid gap-2'>
-                <Label className='flex items-center gap-2'>
-                  <CalendarIcon className='h-4 w-4 text-zinc-500' />
-                  Calendar
-                </Label>
-                <Select value={calendarId} onValueChange={setCalendarId}>
-                  <SelectTrigger className='dark:bg-zinc-900 dark:text-zinc-100'>
-                    <SelectValue placeholder='Personal' />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='personal-placeholder-internal-id'>
-                      Personal
+            <div className='grid gap-2'>
+              <Label className='flex items-center gap-2'>
+                <CalendarIcon className='h-4 w-4 text-zinc-500' />
+                Calendar
+              </Label>
+              <Select value={calendarId} onValueChange={setCalendarId}>
+                <SelectTrigger className='dark:bg-zinc-900 dark:text-zinc-100'>
+                  <SelectValue placeholder='Personal' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='personal-placeholder-internal-id'>
+                    Personal
+                  </SelectItem>
+                  {calendars.map((cal) => (
+                    <SelectItem key={cal.identifier} value={cal.identifier}>
+                      {cal.name}
                     </SelectItem>
-                    {calendars.map((cal) => (
-                      <SelectItem key={cal.identifier} value={cal.identifier}>
-                        {cal.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-              <div className='grid w-full gap-2'>
-                <Label className='flex items-center gap-2'>
-                  <Repeat className='h-4 w-4 text-zinc-500' />
-                  Repeat
-                </Label>
+            <div className='grid gap-2'>
+              <Label className='flex items-center gap-2'>
+                <Repeat className='h-4 w-4 text-zinc-500' />
+                Repeat
+              </Label>
 
-                <div className='grid gap-4'>
-                  <Select value={repeatFreq} onValueChange={setRepeatFreq}>
-                    <SelectTrigger className='dark:bg-zinc-900 dark:text-zinc-100'>
-                      <SelectValue placeholder='Does not repeat' />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value='none'>Does not repeat</SelectItem>
-                      <SelectItem value='daily' disabled={!isDailyAllowed}>
-                        Daily
-                      </SelectItem>
-                      <SelectItem value='weekly' disabled={!isWeeklyAllowed}>
-                        Weekly
-                      </SelectItem>
-                      <SelectItem value='monthly' disabled={!isMonthlyAllowed}>
-                        Monthly
-                      </SelectItem>
-                      <SelectItem value='yearly' disabled={!isYearlyAllowed}>
-                        Yearly
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  {repeatFreq !== 'none' && (
-                    <Input
-                      type='date'
-                      value={repeatUntil}
-                      onChange={(e) => setRepeatUntil(e.target.value)}
-                      placeholder='Until date'
-                      className='dark:bg-zinc-900 dark:text-zinc-100'
-                    />
-                  )}
-                </div>
-              </div>
+              <Select value={repeatFreq} onValueChange={setRepeatFreq}>
+                <SelectTrigger className='dark:bg-zinc-900 dark:text-zinc-100'>
+                  <SelectValue placeholder='Does not repeat' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='none'>Does not repeat</SelectItem>
+                  <SelectItem value='daily' disabled={!isDailyAllowed}>
+                    Daily
+                  </SelectItem>
+                  <SelectItem value='weekly' disabled={!isWeeklyAllowed}>
+                    Weekly
+                  </SelectItem>
+                  <SelectItem value='monthly' disabled={!isMonthlyAllowed}>
+                    Monthly
+                  </SelectItem>
+                  <SelectItem value='yearly' disabled={!isYearlyAllowed}>
+                    Yearly
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              {repeatFreq !== 'none' && (
+                <Input
+                  type='date'
+                  value={repeatUntil}
+                  onChange={(e) => setRepeatUntil(e.target.value)}
+                  placeholder='Until date'
+                  className='dark:bg-zinc-900 dark:text-zinc-100'
+                />
+              )}
+            </div>
 
+            <div className='grid gap-2'>
               <ReminderSelector
                 value={reminderMinutes}
                 onChange={setReminderMinutes}
