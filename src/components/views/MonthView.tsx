@@ -246,13 +246,13 @@ export default function MonthView({
 
   return (
     <div
-      className='flex flex-1 flex-col'
+      className='flex flex-1 flex-col overflow-y-auto'
       onMouseLeave={() => {
         // Optional cleanup
       }}
     >
       {/* Grid Header */}
-      <div className='grid grid-cols-7 border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
+      <div className='sticky top-0 z-20 grid grid-cols-7 border-b border-zinc-200 bg-zinc-50/30 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/30'>
         {weekDays.map((day) => (
           <div
             key={day}
@@ -266,9 +266,9 @@ export default function MonthView({
 
       {/* Grid Body */}
       <div
-        className='relative grid flex-1 grid-cols-7 overflow-y-auto'
+        className='relative grid flex-1 grid-cols-7'
         style={{
-          gridTemplateRows: `repeat(${days.length / 7}, minmax(100px, 1fr))`,
+          gridTemplateRows: `repeat(${days.length / 7}, minmax(max(100px, 14vh), 1fr))`,
         }}
       >
         {isLoading && (

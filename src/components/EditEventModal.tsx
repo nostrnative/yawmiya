@@ -1082,10 +1082,8 @@ export default function EditEventModal({
                 )}
               </div>
             )}
-          </div>
 
-          <DialogFooter className='border-t border-zinc-100 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/50'>
-            <div className='flex w-full items-center justify-end gap-3'>
+            <div className='mt-4 flex w-full items-center justify-end gap-3 border-t border-zinc-100 pt-6 dark:border-zinc-800'>
               <Button variant='ghost' onClick={onClose} className='rounded-lg'>
                 Cancel
               </Button>
@@ -1105,7 +1103,7 @@ export default function EditEventModal({
                 )}
               </Button>
             </div>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
