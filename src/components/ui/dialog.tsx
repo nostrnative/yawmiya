@@ -37,6 +37,7 @@ const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         'bg-background fixed top-[50%] left-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border border-zinc-200 bg-white p-6 text-zinc-900 shadow-lg duration-200 sm:rounded-lg dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100',
+        'px-[calc(1.5rem+env(safe-area-inset-left))] pt-[calc(1.5rem+env(safe-area-inset-top))] pr-[calc(1.5rem+env(safe-area-inset-right))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]',
         className
       )}
       {...props}

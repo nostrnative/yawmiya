@@ -14,21 +14,23 @@ export function SettingPage({
   onBack,
 }: SettingPageProps) {
   return (
-    <div className='mx-auto max-w-2xl px-4 py-8'>
-      <div className='mb-8 flex items-center gap-4'>
-        <button
-          onClick={onBack}
-          className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
-        >
-          <ChevronLeft className='h-6 w-6 text-zinc-600 dark:text-zinc-400' />
-        </button>
-        <div>
-          <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
-            {title}
-          </h2>
-          {description && (
-            <p className='text-sm text-zinc-500'>{description}</p>
-          )}
+    <div className='mx-auto min-h-full max-w-2xl px-4 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'>
+      <div className='sticky top-0 z-10 -mx-4 mb-4 bg-white/80 px-4 py-4 backdrop-blur-md dark:bg-zinc-950/80'>
+        <div className='flex items-center gap-4'>
+          <button
+            onClick={onBack}
+            className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
+          >
+            <ChevronLeft className='h-6 w-6 text-zinc-600 dark:text-zinc-400' />
+          </button>
+          <div>
+            <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
+              {title}
+            </h2>
+            {description && (
+              <p className='text-sm text-zinc-500'>{description}</p>
+            )}
+          </div>
         </div>
       </div>
       <div className='divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800'>

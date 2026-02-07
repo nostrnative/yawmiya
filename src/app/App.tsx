@@ -98,15 +98,16 @@ function AppContent() {
   ]);
 
   return (
-    <main className='h-screen w-screen overflow-hidden bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>
-      <div className='fixed top-0 right-0 left-0 z-50 h-[env(safe-area-inset-top)] bg-zinc-500/50 backdrop-blur-md' />
-      {nsec ? (
-        <Calendar />
-      ) : (
-        <div className='flex h-full items-center justify-center'>
-          <Settings />
-        </div>
-      )}
+    <main className='h-screen w-screen overflow-hidden bg-white font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>
+      <div className='flex h-full w-full flex-col px-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]'>
+        {nsec ? (
+          <Calendar />
+        ) : (
+          <div className='flex h-full items-center justify-center'>
+            <Settings />
+          </div>
+        )}
+      </div>
       <RealtimeNotifications />
     </main>
   );

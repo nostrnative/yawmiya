@@ -163,11 +163,11 @@ export default function Calendar() {
 
   if (showSettingsModal) {
     return (
-      <div className='flex h-full flex-col'>
-        <div className='flex items-center gap-4 border-b p-4'>
+      <div className='flex h-full flex-col bg-white dark:bg-zinc-950'>
+        <div className='sticky top-0 z-50 flex items-center gap-4 bg-white/80 p-4 backdrop-blur-md dark:bg-zinc-950/80'>
           <button
             onClick={() => setShowSettingsModal(false)}
-            className='rounded-full p-2 hover:bg-zinc-100'
+            className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
           >
             <ChevronLeft />
           </button>
