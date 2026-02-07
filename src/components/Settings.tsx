@@ -172,8 +172,8 @@ export default function Settings() {
 
   return (
     <div className='h-full overflow-y-auto'>
-      <div className='mx-auto max-w-xl px-4 py-10'>
-        <div className='mb-8 flex items-center gap-4'>
+      <div className='mx-auto max-w-3xl py-4'>
+        <div className='mb-8 flex items-center gap-4 px-4'>
           <button
             onClick={() => navigate('/')}
             className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -185,7 +185,7 @@ export default function Settings() {
           </h2>
         </div>
 
-        <div className='mb-12 flex flex-col items-center text-center'>
+        <div className='mb-12 flex flex-col items-center px-4 text-center'>
           <div className='group relative mb-4'>
             <div className='h-24 w-24 rounded-[2rem] bg-gradient-to-tr from-indigo-600 to-violet-600 p-1 shadow-2xl transition-transform duration-300 group-hover:scale-105'>
               <div className='flex h-full w-full items-center justify-center overflow-hidden rounded-[1.8rem] bg-white dark:bg-zinc-950'>
@@ -226,7 +226,7 @@ export default function Settings() {
           </button>
         </div>
 
-        <div className='space-y-2'>
+        <div className='space-y-2 px-4'>
           <SettingItem
             label='Identity & Keys'
             description='Keep your private keys confidential and safe.'
