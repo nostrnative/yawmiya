@@ -374,18 +374,11 @@ function ContactsWrapper() {
             is_private: type === 'private',
           });
         }}
-        setShowAddContactModal={() => {}}
-        showAddContactModal={null}
-        manualNpub=''
-        setManualNpub={() => {}}
-        handleAddManualNpub={() => {}}
-        addContactSearch=''
-        setAddContactSearch={() => {}}
         contacts={contactsQuery.data || []}
-        profiles={{}}
         pubkey={pubkey}
         updateContactList={updateContactList}
         onBack={() => window.history.back()}
+        getAllRelays={getAllRelays}
       />
     </div>
   );

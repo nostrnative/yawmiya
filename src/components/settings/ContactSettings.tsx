@@ -1,26 +1,26 @@
 import { SettingPage } from './shared';
 import { formatPubkey } from '@/lib/utils';
-import { User, Trash2, X, Search } from 'lucide-react';
-import { UserProfile, Contact, CalendarContactListRequest } from '@/lib/api';
+import { User, Trash2, X, Search, Loader2 } from 'lucide-react';
+import {
+  UserProfile,
+  Contact,
+  CalendarContactListRequest,
+  nostrApi,
+} from '@/lib/api';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 interface ContactSettingsProps {
   publicContactPubkeys: string[];
   privateContactPubkeys: string[];
   followListProfiles: Record<string, UserProfile>;
   handleRemoveCalendarContact: (pk: string, type: 'public' | 'private') => void;
-  setShowAddContactModal: (type: 'public' | 'private' | null) => void;
-  showAddContactModal: 'public' | 'private' | null;
-  manualNpub: string;
-  setManualNpub: (value: string) => void;
-  handleAddManualNpub: (type: 'public' | 'private') => void;
-  addContactSearch: string;
-  setAddContactSearch: (value: string) => void;
   contacts: Contact[];
-  profiles: Record<string, UserProfile>;
   pubkey: string | null;
   updateContactList: (req: CalendarContactListRequest) => Promise<string>;
   onBack: () => void;
   description?: string;
+  getAllRelays: () => string[];
 }
 
 export function ContactSettings({
@@ -28,20 +28,99 @@ export function ContactSettings({
   privateContactPubkeys,
   followListProfiles,
   handleRemoveCalendarContact,
-  setShowAddContactModal,
-  showAddContactModal,
-  manualNpub,
-  setManualNpub,
-  handleAddManualNpub,
-  addContactSearch,
-  setAddContactSearch,
   contacts,
-  profiles,
   pubkey,
   updateContactList,
   onBack,
   description,
+  getAllRelays,
 }: ContactSettingsProps) {
+  const [showAddContactModal, setShowAddContactModal] = useState<
+    'public' | 'private' | null
+  >(null);
+  const [manualNpub, setManualNpub] = useState('');
+  const [addContactSearch, setAddContactSearch] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const profilesQuery = useQuery({
+    queryKey: ['allProfiles', contacts],
+    queryFn: async () => {
+      const pks = contacts.map((c) => c.pubkey);
+      if (pks.length === 0) return {};
+      const fetchedProfiles = await nostrApi.fetchProfiles(pks, getAllRelays());
+      const profileMap: Record<string, UserProfile> = {};
+      fetchedProfiles.forEach((p) => (profileMap[p.pubkey] = p));
+      return profileMap;
+    },
+    enabled: contacts.length > 0,
+  });
+
+  const profiles = profilesQuery.data || {};
+
+  const handleAddManualNpub = async (type: 'public' | 'private') => {
+    if (!manualNpub || actionLoading) return;
+    const list =
+      type === 'public' ? publicContactPubkeys : privateContactPubkeys;
+
+    if (list.includes(manualNpub)) {
+      setManualNpub('');
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      await updateContactList({
+        identifier:
+          type === 'public'
+            ? 'calendar-contacts-public'
+            : 'calendar-contacts-private',
+        contacts: [...list, manualNpub],
+        is_private: type === 'private',
+      });
+      setManualNpub('');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleToggleContact = async (cPubkey: string) => {
+    if (!showAddContactModal || actionLoading) return;
+
+    const type = showAddContactModal;
+    const list =
+      type === 'public' ? publicContactPubkeys : privateContactPubkeys;
+    const isSelected = list.includes(cPubkey);
+
+    setActionLoading(true);
+    try {
+      await updateContactList({
+        identifier:
+          type === 'public'
+            ? 'calendar-contacts-public'
+            : 'calendar-contacts-private',
+        contacts: isSelected
+          ? list.filter((pk) => pk !== cPubkey)
+          : [...list, cPubkey],
+        is_private: type === 'private',
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRemoveContact = async (
+    pk: string,
+    type: 'public' | 'private'
+  ) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    try {
+      await handleRemoveCalendarContact(pk, type);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const renderContact = (pk: string, type: 'public' | 'private') => {
     const p = followListProfiles[pk];
     const name = p?.display_name || p?.name || formatPubkey(pk);
@@ -59,10 +138,15 @@ export function ContactSettings({
         </div>
         <span className='flex-1 truncate text-xs font-bold'>{name}</span>
         <button
-          onClick={() => handleRemoveCalendarContact(pk, type)}
-          className='p-1 text-zinc-400 hover:text-red-500'
+          onClick={() => handleRemoveContact(pk, type)}
+          disabled={actionLoading}
+          className='p-1 text-zinc-400 transition-colors hover:text-red-500 disabled:opacity-50'
         >
-          <Trash2 size={12} />
+          {actionLoading ? (
+            <Loader2 size={12} className='animate-spin' />
+          ) : (
+            <Trash2 size={12} />
+          )}
         </button>
       </div>
     );
@@ -123,13 +207,19 @@ export function ContactSettings({
                   value={manualNpub}
                   onChange={(e) => setManualNpub(e.target.value)}
                   placeholder='npub... or hex...'
-                  className='flex-1 rounded-xl border-none bg-zinc-50 px-4 py-3 text-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800'
+                  disabled={actionLoading}
+                  className='flex-1 rounded-xl border-none bg-zinc-50 px-4 py-3 text-sm ring-1 ring-zinc-200 focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 dark:bg-zinc-900 dark:ring-zinc-800'
                 />
                 <button
                   onClick={() => handleAddManualNpub(showAddContactModal)}
-                  className='rounded-xl bg-indigo-600 px-6 py-3 font-bold text-white'
+                  disabled={actionLoading || !manualNpub}
+                  className='flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 font-bold text-white transition-all hover:bg-indigo-700 disabled:opacity-50'
                 >
-                  Add
+                  {actionLoading ? (
+                    <Loader2 size={18} className='animate-spin' />
+                  ) : (
+                    'Add'
+                  )}
                 </button>
               </div>
               <div className='relative'>
@@ -141,7 +231,8 @@ export function ContactSettings({
                   value={addContactSearch}
                   onChange={(e) => setAddContactSearch(e.target.value)}
                   placeholder='Search contacts...'
-                  className='w-full rounded-xl border-none bg-zinc-50 py-3 pr-4 pl-12 text-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800'
+                  disabled={actionLoading}
+                  className='w-full rounded-xl border-none bg-zinc-50 py-3 pr-4 pl-12 text-sm ring-1 ring-zinc-200 focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 dark:bg-zinc-900 dark:ring-zinc-800'
                 />
               </div>
               <div className='max-h-60 space-y-1 overflow-y-auto'>
@@ -152,47 +243,56 @@ export function ContactSettings({
                       (profiles[c.pubkey]?.name
                         ?.toLowerCase()
                         .includes(addContactSearch.toLowerCase()) ||
+                        profiles[c.pubkey]?.display_name
+                          ?.toLowerCase()
+                          .includes(addContactSearch.toLowerCase()) ||
                         c.pubkey.includes(addContactSearch))
                   )
-                  .map((c) => (
-                    <div
-                      key={c.pubkey}
-                      className='flex items-center gap-3 rounded-2xl p-3 hover:bg-zinc-50 dark:hover:bg-zinc-900'
-                    >
-                      <div className='h-10 w-10 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
-                        {profiles[c.pubkey]?.picture && (
-                          <img
-                            src={profiles[c.pubkey].picture!}
-                            className='h-full w-full object-cover'
-                          />
-                        )}
-                      </div>
-                      <span className='flex-1 text-sm font-bold'>
-                        {profiles[c.pubkey]?.display_name ||
-                          profiles[c.pubkey]?.name ||
-                          'Unknown'}
-                      </span>
-                      <button
-                        onClick={async () => {
-                          const list =
-                            showAddContactModal === 'public'
-                              ? publicContactPubkeys
-                              : privateContactPubkeys;
-                          await updateContactList({
-                            identifier:
-                              showAddContactModal === 'public'
-                                ? 'calendar-contacts-public'
-                                : 'calendar-contacts-private',
-                            contacts: [...list, c.pubkey],
-                            is_private: showAddContactModal === 'private',
-                          });
-                        }}
-                        className='rounded-xl bg-green-100 px-4 py-2 text-[10px] font-black text-green-600 uppercase dark:bg-green-950/30'
+                  .map((c) => {
+                    const isSelected = (
+                      showAddContactModal === 'public'
+                        ? publicContactPubkeys
+                        : privateContactPubkeys
+                    ).includes(c.pubkey);
+
+                    return (
+                      <div
+                        key={c.pubkey}
+                        className='flex items-center gap-3 rounded-2xl p-3 hover:bg-zinc-50 dark:hover:bg-zinc-900'
                       >
-                        Add
-                      </button>
-                    </div>
-                  ))}
+                        <div className='h-10 w-10 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800'>
+                          {profiles[c.pubkey]?.picture && (
+                            <img
+                              src={profiles[c.pubkey].picture!}
+                              className='h-full w-full object-cover'
+                            />
+                          )}
+                        </div>
+                        <span className='flex-1 text-sm font-bold'>
+                          {profiles[c.pubkey]?.display_name ||
+                            profiles[c.pubkey]?.name ||
+                            'Unknown'}
+                        </span>
+                        <button
+                          onClick={() => handleToggleContact(c.pubkey)}
+                          disabled={actionLoading}
+                          className={`flex items-center justify-center rounded-xl px-4 py-2 text-[10px] font-black uppercase transition-all ${
+                            isSelected
+                              ? 'bg-red-100 text-red-600 dark:bg-red-950/30'
+                              : 'bg-green-100 text-green-600 dark:bg-green-950/30'
+                          } disabled:opacity-50`}
+                        >
+                          {actionLoading ? (
+                            <Loader2 size={12} className='animate-spin' />
+                          ) : isSelected ? (
+                            'Remove'
+                          ) : (
+                            'Add'
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           </div>
