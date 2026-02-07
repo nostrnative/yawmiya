@@ -1,4 +1,12 @@
-import { Select } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 // Common IANA timezones grouped by region
 const TIMEZONE_GROUPS = {
@@ -63,27 +71,26 @@ export default function TimezoneSelector({
   disabled,
   placeholder = 'Select timezone',
 }: TimezoneSelectorProps) {
-  const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    onChange(e.target.value);
-  };
-
   return (
-    <Select
-      value={value}
-      onChange={handleChange}
-      className={className}
-      disabled={disabled}
-    >
-      <option value=''>{placeholder}</option>
-      {Object.entries(TIMEZONE_GROUPS).map(([groupName, timezones]) => (
-        <optgroup key={groupName} label={groupName}>
-          {timezones.map((timezone) => (
-            <option key={timezone} value={timezone}>
-              {timezone.replace(/_/g, ' ')}
-            </option>
-          ))}
-        </optgroup>
-      ))}
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger className={className}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value='utc-placeholder-internal-id'>
+          {placeholder}
+        </SelectItem>
+        {Object.entries(TIMEZONE_GROUPS).map(([groupName, timezones]) => (
+          <SelectGroup key={groupName}>
+            <SelectLabel>{groupName}</SelectLabel>
+            {timezones.map((timezone) => (
+              <SelectItem key={timezone} value={timezone}>
+                {timezone.replace(/_/g, ' ')}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ))}
+      </SelectContent>
     </Select>
   );
 }

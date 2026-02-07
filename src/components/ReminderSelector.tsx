@@ -3,7 +3,13 @@ import { AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 interface ReminderSelectorProps {
   value: number; // minutes before event
@@ -204,30 +210,36 @@ export default function ReminderSelector({
       <div className='space-y-2'>
         <Select
           value={getCurrentPresetValue()}
-          onChange={(e) => handlePresetChange(e.target.value)}
-          className={cn(
-            'dark:bg-zinc-900 dark:text-zinc-100',
-            error && !isCustom ? 'border-red-500 focus:border-red-500' : ''
-          )}
+          onValueChange={handlePresetChange}
         >
-          {PRESET_REMINDERS.map((preset) => {
-            const isDisabled =
-              preset.value > 0 &&
-              isValidEventStart &&
-              preset.value > timeUntilEvent &&
-              !isEventInPast;
+          <SelectTrigger
+            className={cn(
+              'dark:bg-zinc-900 dark:text-zinc-100',
+              error && !isCustom ? 'border-red-500 focus:border-red-500' : ''
+            )}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PRESET_REMINDERS.map((preset) => {
+              const isDisabled =
+                preset.value > 0 &&
+                isValidEventStart &&
+                preset.value > timeUntilEvent &&
+                !isEventInPast;
 
-            return (
-              <option
-                key={preset.value}
-                value={preset.value}
-                disabled={isDisabled}
-              >
-                {preset.label}
-                {isDisabled ? ' (too far in advance)' : ''}
-              </option>
-            );
-          })}
+              return (
+                <SelectItem
+                  key={preset.value}
+                  value={preset.value.toString()}
+                  disabled={isDisabled}
+                >
+                  {preset.label}
+                  {isDisabled ? ' (too far in advance)' : ''}
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
         </Select>
 
         {isCustom && (
@@ -247,14 +259,18 @@ export default function ReminderSelector({
             />
             <Select
               value={customUnit.toString()}
-              onChange={(e) => setCustomUnit(parseInt(e.target.value))}
-              className='w-32 shrink-0 dark:bg-zinc-900 dark:text-zinc-100'
+              onValueChange={(val) => setCustomUnit(parseInt(val))}
             >
-              {TIME_UNITS.map((unit) => (
-                <option key={unit.value} value={unit.value}>
-                  {unit.label}
-                </option>
-              ))}
+              <SelectTrigger className='w-32 shrink-0 dark:bg-zinc-900 dark:text-zinc-100'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TIME_UNITS.map((unit) => (
+                  <SelectItem key={unit.value} value={unit.value.toString()}>
+                    {unit.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </div>
         )}

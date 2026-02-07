@@ -37,7 +37,13 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Select } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useRSVPs } from '@/hooks/useRSVPs';
 import { useAppStore } from '@/lib/store';
@@ -96,7 +102,9 @@ export default function EditEventModal({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
-  const [calendarId, setCalendarId] = useState('');
+  const [calendarId, setCalendarId] = useState(
+    'personal-placeholder-internal-id'
+  );
   const [color, setColor] = useState('#3b82f6');
 
   // Date/Time State
@@ -170,7 +178,9 @@ export default function EditEventModal({
         setTitle(initialEvent.title);
         setDescription(initialEvent.description);
         setLocation(initialEvent.location || '');
-        setCalendarId(initialEvent.calendarIds[0] || '');
+        setCalendarId(
+          initialEvent.calendarIds[0] || 'personal-placeholder-internal-id'
+        );
         setColor(initialEvent.color || '#3b82f6');
         setReminderMinutes(initialEvent.reminderMinutes || 0);
         setSelectedInvitees(initialEvent.invitees);
@@ -236,7 +246,7 @@ export default function EditEventModal({
         // Create Mode
         resetForm();
         setStartDateStr(format(selectedDate, 'yyyy-MM-dd'));
-        setCalendarId(defaultCalendarId || '');
+        setCalendarId(defaultCalendarId || 'personal-placeholder-internal-id');
 
         if (initialEndDate) {
           // If endDate is provided, logic to determine view range
@@ -454,7 +464,8 @@ export default function EditEventModal({
             ? initialEvent.identifier
             : crypto.randomUUID(),
         old_event_id: undefined,
-        calendar_id: calendarId,
+        calendar_id:
+          calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
         p_tags: isPrivate ? [] : selectedInvitees,
         is_private: isPrivate,
       };
@@ -717,8 +728,16 @@ export default function EditEventModal({
                 <div className='grid gap-2'>
                   <Label>Start Timezone</Label>
                   <TimezoneSelector
-                    value={startTzid}
-                    onChange={setStartTzid}
+                    value={
+                      startTzid === ''
+                        ? 'utc-placeholder-internal-id'
+                        : startTzid
+                    }
+                    onChange={(val) =>
+                      setStartTzid(
+                        val === 'utc-placeholder-internal-id' ? '' : val
+                      )
+                    }
                     placeholder='UTC (default)'
                     className='dark:bg-zinc-900 dark:text-zinc-100'
                   />
@@ -726,8 +745,14 @@ export default function EditEventModal({
                 <div className='grid gap-2'>
                   <Label>End Timezone</Label>
                   <TimezoneSelector
-                    value={endTzid}
-                    onChange={setEndTzid}
+                    value={
+                      endTzid === '' ? 'utc-placeholder-internal-id' : endTzid
+                    }
+                    onChange={(val) =>
+                      setEndTzid(
+                        val === 'utc-placeholder-internal-id' ? '' : val
+                      )
+                    }
                     placeholder={startTzid || 'UTC (default)'}
                     className='dark:bg-zinc-900 dark:text-zinc-100'
                   />
@@ -741,17 +766,20 @@ export default function EditEventModal({
                   <CalendarIcon className='h-4 w-4 text-zinc-500' />
                   Calendar
                 </Label>
-                <Select
-                  value={calendarId}
-                  onChange={(e) => setCalendarId(e.target.value)}
-                  className='dark:bg-zinc-900 dark:text-zinc-100'
-                >
-                  <option value=''>Personal</option>
-                  {calendars.map((cal) => (
-                    <option key={cal.identifier} value={cal.identifier}>
-                      {cal.name}
-                    </option>
-                  ))}
+                <Select value={calendarId} onValueChange={setCalendarId}>
+                  <SelectTrigger className='dark:bg-zinc-900 dark:text-zinc-100'>
+                    <SelectValue placeholder='Personal' />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='personal-placeholder-internal-id'>
+                      Personal
+                    </SelectItem>
+                    {calendars.map((cal) => (
+                      <SelectItem key={cal.identifier} value={cal.identifier}>
+                        {cal.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
               </div>
 
@@ -762,24 +790,25 @@ export default function EditEventModal({
                 </Label>
 
                 <div className='grid gap-4'>
-                  <Select
-                    value={repeatFreq}
-                    onChange={(e) => setRepeatFreq(e.target.value)}
-                    className='dark:bg-zinc-900 dark:text-zinc-100'
-                  >
-                    <option value='none'>Does not repeat</option>
-                    <option value='daily' disabled={!isDailyAllowed}>
-                      Daily
-                    </option>
-                    <option value='weekly' disabled={!isWeeklyAllowed}>
-                      Weekly
-                    </option>
-                    <option value='monthly' disabled={!isMonthlyAllowed}>
-                      Monthly
-                    </option>
-                    <option value='yearly' disabled={!isYearlyAllowed}>
-                      Yearly
-                    </option>
+                  <Select value={repeatFreq} onValueChange={setRepeatFreq}>
+                    <SelectTrigger className='dark:bg-zinc-900 dark:text-zinc-100'>
+                      <SelectValue placeholder='Does not repeat' />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='none'>Does not repeat</SelectItem>
+                      <SelectItem value='daily' disabled={!isDailyAllowed}>
+                        Daily
+                      </SelectItem>
+                      <SelectItem value='weekly' disabled={!isWeeklyAllowed}>
+                        Weekly
+                      </SelectItem>
+                      <SelectItem value='monthly' disabled={!isMonthlyAllowed}>
+                        Monthly
+                      </SelectItem>
+                      <SelectItem value='yearly' disabled={!isYearlyAllowed}>
+                        Yearly
+                      </SelectItem>
+                    </SelectContent>
                   </Select>
                   {repeatFreq !== 'none' && (
                     <Input
