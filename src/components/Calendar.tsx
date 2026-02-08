@@ -126,11 +126,14 @@ export default function Calendar() {
   ) => {
     // Publish all events
     try {
-      await publishEvents(eventsToPublish);
+      // Close modal immediately for optimistic UI
       setShowCreateModal(false);
+      // Then trigger background publish
+      publishEvents(eventsToPublish).catch((e) => {
+        console.error('Background publish failed (will retry):', e);
+      });
     } catch (e) {
-      console.error('Failed to publish', e);
-      alert('Failed to publish event: ' + e);
+      console.error('Failed to initiate publish', e);
     }
   };
 

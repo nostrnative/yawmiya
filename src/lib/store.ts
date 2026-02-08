@@ -21,6 +21,8 @@ interface AppState {
   lastSyncTimestamp: number | null;
   lastNotificationVisit: number;
   lastNotificationCollectedAt: number;
+  pendingEvents: any[];
+  cachedEvents: any[];
   selectedContactPubkeys: string[];
   interestedContactPubkeys: string[];
   publicContactPubkeys: string[];
@@ -48,6 +50,10 @@ interface AppState {
   setLastSyncTimestamp: (timestamp: number | null) => void;
   setLastNotificationVisit: (timestamp: number) => void;
   setLastNotificationCollectedAt: (timestamp: number) => void;
+  addPendingEvent: (event: any) => void;
+  removePendingEvent: (eventId: string) => void;
+  clearPendingEvents: () => void;
+  setCachedEvents: (events: any[]) => void;
   setSelectedContactPubkeys: (pubkeys: string[]) => void;
   toggleSelectedContactPubkey: (pubkey: string) => void;
   setInterestedContactPubkeys: (pubkeys: string[]) => void;
@@ -91,6 +97,8 @@ export const useAppStore = create<AppState>()(
       lastSyncTimestamp: null,
       lastNotificationVisit: 0,
       lastNotificationCollectedAt: 0,
+      pendingEvents: [],
+      cachedEvents: [],
       selectedContactPubkeys: [],
       interestedContactPubkeys: [],
       publicContactPubkeys: [],
@@ -126,6 +134,14 @@ export const useAppStore = create<AppState>()(
         set({ lastNotificationVisit: timestamp }),
       setLastNotificationCollectedAt: (timestamp) =>
         set({ lastNotificationCollectedAt: timestamp }),
+      addPendingEvent: (event) =>
+        set((state) => ({ pendingEvents: [...state.pendingEvents, event] })),
+      removePendingEvent: (eventId) =>
+        set((state) => ({
+          pendingEvents: state.pendingEvents.filter((e) => e.id !== eventId),
+        })),
+      clearPendingEvents: () => set({ pendingEvents: [] }),
+      setCachedEvents: (events) => set({ cachedEvents: events }),
       setSelectedContactPubkeys: (pubkeys) =>
         set({ selectedContactPubkeys: pubkeys }),
       toggleSelectedContactPubkey: (pk) => {

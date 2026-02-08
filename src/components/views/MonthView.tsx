@@ -20,6 +20,7 @@ import {
   Loader2,
   Lock,
   Repeat,
+  Clock,
 } from 'lucide-react';
 
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -483,6 +484,9 @@ export default function MonthView({
                               )}
                               {event.isPrivate && (
                                 <Lock className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />
+                              )}
+                              {(event as any).isPending && (
+                                <Clock className='h-2.5 w-2.5 flex-shrink-0 animate-pulse opacity-70' />
                               )}
                               {event.invitees.length > 0 && (
                                 <>

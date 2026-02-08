@@ -68,6 +68,11 @@ export function useEvents(
     selectedContactPubkeys,
     publicContactPubkeys,
     privateContactPubkeys,
+    pendingEvents,
+    cachedEvents,
+    addPendingEvent,
+    removePendingEvent,
+    setCachedEvents,
   } = useAppStore();
   const queryClient = useQueryClient();
 
@@ -98,6 +103,10 @@ export function useEvents(
       );
 
       const parsed = rawEvents.map(parseNostrEvent);
+
+      if (parsed.length > 0) {
+        setCachedEvents(parsed);
+      }
 
       const uniqueEventsMap = parsed.reduce(
         (acc, event) => {
@@ -144,9 +153,13 @@ export function useEvents(
     queryFn: () => fetchEvents(fetchParams),
     enabled: !!pubkey,
     staleTime: 60000,
-    gcTime: 300000, // 5 minutes
+    gcTime: 1000 * 60 * 60 * 24, // Keep in query cache for 24 hours
     refetchInterval: 60000,
     placeholderData: keepPreviousData,
+    initialData: () => {
+      if (cachedEvents.length > 0) return cachedEvents;
+      return undefined;
+    },
   });
 
   // Fetch my RSVPs for filtering
@@ -224,13 +237,18 @@ export function useEvents(
   ]);
 
   const publishEventMutation = useMutation({
-    mutationFn: (events: CalendarEventRequest[]) => {
+    mutationFn: async (events: CalendarEventRequest[]) => {
       if (!nsec) throw new Error('No nsec');
+
       const eventsWithTimestamp = events.map((e) => ({
         ...e,
         use_different_timestamp: useDifferentTimestamp,
       }));
-      return nostrApi.publishBatchEvents(
+
+      // We do NOT catch here anymore. Let the error propagate so
+      // the mutation status is 'error', but we will handle the UI
+      // closure in Calendar.tsx
+      return await nostrApi.publishBatchEvents(
         nsec,
         getAllRelays(),
         eventsWithTimestamp,
@@ -239,6 +257,24 @@ export function useEvents(
     },
     onMutate: async (newEvents) => {
       await queryClient.cancelQueries({ queryKey: ['events'] });
+
+      // PERSIST to store immediately so they survive a crash/refresh
+      newEvents.forEach((event) => {
+        const state = useAppStore.getState();
+        const isAlreadyPending = state.pendingEvents.some(
+          (p) =>
+            (event.identifier && p.identifier === event.identifier) ||
+            (event.old_event_id && p.id === event.old_event_id)
+        );
+        if (!isAlreadyPending) {
+          addPendingEvent({
+            ...event,
+            id: event.old_event_id || `pending-${Date.now()}-${Math.random()}`,
+            isPending: true,
+          });
+        }
+      });
+
       const previousEvents = queryClient.getQueriesData({
         queryKey: ['events'],
       });
@@ -300,6 +336,21 @@ export function useEvents(
         });
       }
     },
+    onSuccess: (_data, variables) => {
+      // If successful, remove from pending if they were there
+      variables.forEach((req) => {
+        // Use a more robust check for pending events
+        const state = useAppStore.getState();
+        const pending = state.pendingEvents.find(
+          (p) =>
+            (req.old_event_id && p.id === req.old_event_id) ||
+            (req.identifier && p.identifier === req.identifier)
+        );
+        if (pending) {
+          removePendingEvent(pending.id);
+        }
+      });
+    },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
     },
@@ -347,13 +398,70 @@ export function useEvents(
     },
   });
 
-  const filteredEvents = useMemo(() => {
-    if (!eventsQuery.data) return [];
+  // Background sync for pending events
+  useEffect(() => {
+    if (pendingEvents.length > 0 && nsec) {
+      const timer = setTimeout(() => {
+        publishEventMutation.mutate(pendingEvents);
+      }, 30000); // Try every 30 seconds if there are pending events
+      return () => clearTimeout(timer);
+    }
+  }, [pendingEvents, nsec, publishEventMutation]);
 
-    return eventsQuery.data.filter((event) => {
+  const filteredEvents = useMemo(() => {
+    // Combine relay data with cache. Prefer relay data if available.
+    // IMPORTANT: If eventsQuery.data is undefined (e.g. fetch failed), use cachedEvents.
+    const relayEvents =
+      eventsQuery.data && eventsQuery.data.length > 0
+        ? eventsQuery.data
+        : cachedEvents;
+
+    const seenIdentifiers = new Set();
+    const seenIds = new Set();
+    const finalEvents: any[] = [];
+
+    // Add relay/cached events first
+    relayEvents.forEach((e) => {
+      finalEvents.push(e);
+      if (e.identifier) seenIdentifiers.add(e.identifier);
+      seenIds.add(e.id);
+    });
+
+    // Add pending events
+    pendingEvents.forEach((p) => {
+      const isAlreadyPresent =
+        (p.identifier && seenIdentifiers.has(p.identifier)) ||
+        seenIds.has(p.id);
+
+      if (!isAlreadyPresent) {
+        finalEvents.push({
+          id: p.id,
+          title: p.title,
+          description: p.description || '',
+          start: p.start,
+          end: p.end,
+          location: p.location,
+          isAllDay: p.is_all_day,
+          identifier: p.identifier,
+          reminderMinutes: p.reminder_minutes,
+          createdAt: Math.floor(Date.now() / 1000),
+          kind: p.is_all_day ? 31922 : 31923,
+          calendarIds: p.calendar_id ? [p.calendar_id] : [],
+          color: p.color,
+          pubkey: pubkey!,
+          invitees: p.p_tags || [],
+          isPrivate: p.is_private || false,
+          isPending: true,
+        });
+      }
+    });
+
+    return finalEvents.filter((event) => {
       // 1. Calendar Filter
+      // Only apply calendar filter if it's not a pending event (or if pending event has the ID)
       if (
         selectedCalendarId &&
+        event.calendarIds.length > 0 &&
         !event.calendarIds.includes(selectedCalendarId)
       ) {
         return false;
@@ -399,5 +507,6 @@ export function useEvents(
     deleteEvent: deleteEventMutation.mutateAsync,
     isDeleting: deleteEventMutation.isPending,
     refetch: eventsQuery.refetch,
+    pendingEventsCount: pendingEvents.length,
   };
 }

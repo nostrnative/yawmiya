@@ -16,6 +16,7 @@ import {
   ZoomIn,
   ZoomOut,
   Repeat,
+  Clock,
 } from 'lucide-react';
 import { cn, getEventColor, formatEventTimeRange } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -504,6 +505,9 @@ export default function DayView({
                             )}
                             {event.parent && (
                               <Repeat className='h-3 w-3 flex-shrink-0' />
+                            )}
+                            {(event as any).isPending && (
+                              <Clock className='h-3 w-3 flex-shrink-0 animate-pulse' />
                             )}
                             {event.invitees.length > 0 && (
                               <>
