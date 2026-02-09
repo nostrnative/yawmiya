@@ -172,116 +172,120 @@ export default function Settings() {
   }
 
   return (
-    <div className='h-full overflow-y-auto'>
-      <div className='mx-auto max-w-3xl py-4'>
-        <div className='mb-8 flex items-center gap-4 px-4'>
-          <button
-            onClick={() => navigate('/')}
-            className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
-          >
-            <ChevronLeft className='h-6 w-6' />
-          </button>
-          <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
-            Settings
-          </h2>
-        </div>
-
-        <div className='mb-12 flex flex-col items-center px-4 text-center'>
-          <div className='group relative mb-4'>
-            <div className='h-24 w-24 rounded-[2rem] bg-gradient-to-tr from-indigo-600 to-violet-600 p-1 shadow-2xl transition-transform duration-300 group-hover:scale-105'>
-              <div className='flex h-full w-full items-center justify-center overflow-hidden rounded-[1.8rem] bg-white dark:bg-zinc-950'>
-                {userProfile?.picture ? (
-                  <img
-                    src={userProfile.picture}
-                    alt='Profile'
-                    className='h-full w-full object-cover'
-                  />
-                ) : (
-                  <User size={40} className='text-zinc-300' />
-                )}
-              </div>
-            </div>
-            {userProfile?.nip05 && (
-              <div className='absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-zinc-100 bg-white px-3 py-1 text-[10px] font-bold text-indigo-600 shadow-lg dark:border-zinc-800 dark:bg-zinc-900'>
-                {userProfile.nip05}
-              </div>
-            )}
+    <div className='h-full overflow-y-auto pt-[env(safe-area-inset-top)]'>
+      <div className='mx-auto max-w-3xl'>
+        <div className='sticky top-0 z-10 bg-zinc-50 px-4 py-4 dark:bg-zinc-900'>
+          <div className='flex items-center gap-4'>
+            <button
+              onClick={() => navigate('/')}
+              className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            >
+              <ChevronLeft className='h-6 w-6' />
+            </button>
+            <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
+              Settings
+            </h2>
           </div>
-          <h2 className='text-3xl font-black tracking-tight text-zinc-900 dark:text-zinc-50'>
-            {userProfile?.display_name || userProfile?.name || 'Anon'}
-          </h2>
-          <button
-            onClick={handleCopyNpub}
-            className='mt-2 flex items-center gap-1.5 text-xs font-bold text-zinc-400 transition-colors hover:text-indigo-500'
-          >
-            {userNpub
-              ? userNpub.length > 20
-                ? formatPubkey(userNpub)
-                : userNpub
-              : '...'}
-            {copiedNpub ? (
-              <Check size={12} className='text-green-500' />
-            ) : (
-              <Copy size={12} />
-            )}
-          </button>
         </div>
 
-        <div className='space-y-2 px-4'>
-          <SettingItem
-            label='Identity & Keys'
-            description='Keep your private keys confidential and safe.'
-            icon={Shield}
-            onClick={() => navigate('/settings/identity')}
-          />
-          <SettingItem
-            label='Appearance'
-            description='Customize your visual experience.'
-            icon={Palette}
-            onClick={() => navigate('/settings/appearance')}
-          />
-          <SettingItem
-            label='Notifications'
-            description='Control reminders and live updates.'
-            icon={Bell}
-            onClick={() => navigate('/settings/notifications')}
-          />
-          <SettingItem
-            label='Sync & Data'
-            description='Relay and database synchronization.'
-            icon={RefreshCw}
-            onClick={() => navigate('/settings/sync')}
-          />
-          <SettingItem
-            label='Calendars'
-            description='Manage your calendar collections.'
-            icon={CalendarIcon}
-            onClick={() => navigate('/settings/calendars')}
-          />
-          <SettingItem
-            label='Follow Lists'
-            description="Subscribe to others' calendars."
-            icon={User}
-            onClick={() => navigate('/settings/contacts')}
-          />
-          <SettingItem
-            label='Privacy & Safety'
-            description='Control your visibility and filtering.'
-            icon={Shield}
-            onClick={() => navigate('/settings/privacy')}
-          />
-          <SettingItem
-            label='Email Integration'
-            description='SMTP, LLM Agents and Paid Services.'
-            icon={Mail}
-            onClick={() => navigate('/settings/email')}
-          />
-        </div>
+        <div className='relative z-0 pt-4'>
+          <div className='mb-12 flex flex-col items-center px-4 text-center'>
+            <div className='group relative mb-4'>
+              <div className='h-24 w-24 rounded-[2rem] bg-gradient-to-tr from-indigo-600 to-violet-600 p-1 shadow-2xl transition-transform duration-300 group-hover:scale-105'>
+                <div className='flex h-full w-full items-center justify-center overflow-hidden rounded-[1.8rem] bg-white dark:bg-zinc-950'>
+                  {userProfile?.picture ? (
+                    <img
+                      src={userProfile.picture}
+                      alt='Profile'
+                      className='h-full w-full object-cover'
+                    />
+                  ) : (
+                    <User size={40} className='text-zinc-300' />
+                  )}
+                </div>
+              </div>
+              {userProfile?.nip05 && (
+                <div className='absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-zinc-100 bg-white px-3 py-1 text-[10px] font-bold text-indigo-600 shadow-lg dark:border-zinc-800 dark:bg-zinc-900'>
+                  {userProfile.nip05}
+                </div>
+              )}
+            </div>
+            <h2 className='text-3xl font-black tracking-tight text-zinc-900 dark:text-zinc-50'>
+              {userProfile?.display_name || userProfile?.name || 'Anon'}
+            </h2>
+            <button
+              onClick={handleCopyNpub}
+              className='mt-2 flex items-center gap-1.5 text-xs font-bold text-zinc-400 transition-colors hover:text-indigo-500'
+            >
+              {userNpub
+                ? userNpub.length > 20
+                  ? formatPubkey(userNpub)
+                  : userNpub
+                : '...'}
+              {copiedNpub ? (
+                <Check size={12} className='text-green-500' />
+              ) : (
+                <Copy size={12} />
+              )}
+            </button>
+          </div>
 
-        <div className='mt-12 pb-10 text-center'>
-          <p className='animate-shimmer inline-block bg-gradient-to-r from-zinc-500 via-zinc-300 to-zinc-500 bg-[length:200%_auto] bg-clip-text text-[10px] font-black tracking-[0.3em] text-transparent uppercase drop-shadow-[0_0_1px_rgba(0,0,0,0.1)] dark:from-zinc-400 dark:via-zinc-200 dark:to-zinc-400 dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.3)]'>
-            Yawmiya {version ? `v${version}` : '...'}
-          </p>
+          <div className='space-y-2 px-4'>
+            <SettingItem
+              label='Identity & Keys'
+              description='Keep your private keys confidential and safe.'
+              icon={Shield}
+              onClick={() => navigate('/settings/identity')}
+            />
+            <SettingItem
+              label='Appearance'
+              description='Customize your visual experience.'
+              icon={Palette}
+              onClick={() => navigate('/settings/appearance')}
+            />
+            <SettingItem
+              label='Notifications'
+              description='Control reminders and live updates.'
+              icon={Bell}
+              onClick={() => navigate('/settings/notifications')}
+            />
+            <SettingItem
+              label='Sync & Data'
+              description='Relay and database synchronization.'
+              icon={RefreshCw}
+              onClick={() => navigate('/settings/sync')}
+            />
+            <SettingItem
+              label='Calendars'
+              description='Manage your calendar collections.'
+              icon={CalendarIcon}
+              onClick={() => navigate('/settings/calendars')}
+            />
+            <SettingItem
+              label='Follow Lists'
+              description="Subscribe to others' calendars."
+              icon={User}
+              onClick={() => navigate('/settings/contacts')}
+            />
+            <SettingItem
+              label='Privacy & Safety'
+              description='Control your visibility and filtering.'
+              icon={Shield}
+              onClick={() => navigate('/settings/privacy')}
+            />
+            <SettingItem
+              label='Email Integration'
+              description='SMTP, LLM Agents and Paid Services.'
+              icon={Mail}
+              onClick={() => navigate('/settings/email')}
+            />
+          </div>
+
+          <div className='mt-12 pb-10 text-center'>
+            <p className='animate-shimmer inline-block bg-gradient-to-r from-zinc-500 via-zinc-300 to-zinc-500 bg-[length:200%_auto] bg-clip-text text-[10px] font-black tracking-[0.3em] text-transparent uppercase drop-shadow-[0_0_1px_rgba(0,0,0,0.1)] dark:from-zinc-400 dark:via-zinc-200 dark:to-zinc-400 dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.3)]'>
+              Yawmiya {version ? `v${version}` : '...'}
+            </p>
+          </div>
         </div>
       </div>
     </div>

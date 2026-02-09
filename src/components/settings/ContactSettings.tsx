@@ -1,6 +1,14 @@
 import { SettingPage } from './shared';
 import { formatPubkey } from '@/lib/utils';
-import { User, Trash2, X, Search, Loader2, Mail, RefreshCw } from 'lucide-react';
+import {
+  User,
+  Trash2,
+  X,
+  Search,
+  Loader2,
+  Mail,
+  RefreshCw,
+} from 'lucide-react';
 import { UserProfile } from '@/lib/api';
 import { nostrApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
@@ -36,7 +44,9 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
     try {
       // Refetch all related queries using queryClient
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['calendarContactLists', pubkey] }),
+        queryClient.invalidateQueries({
+          queryKey: ['calendarContactLists', pubkey],
+        }),
         queryClient.invalidateQueries({ queryKey: ['contacts', pubkey] }),
         queryClient.invalidateQueries({ queryKey: ['followProfiles'] }),
         queryClient.invalidateQueries({ queryKey: ['allProfiles'] }),
@@ -364,14 +374,17 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
           aria-label='Refresh'
         >
           {isRefreshing ? (
-            <Loader2 size={20} className='animate-spin text-zinc-600 dark:text-zinc-400' />
+            <Loader2
+              size={20}
+              className='animate-spin text-zinc-600 dark:text-zinc-400'
+            />
           ) : (
             <RefreshCw size={20} className='text-zinc-600 dark:text-zinc-400' />
           )}
         </button>
       }
     >
-      <div className='space-y-8 py-6'>
+      <div className='relative z-0 space-y-8 py-6'>
         {/* Nostr Section */}
         <div className='space-y-6'>
           <div className='relative overflow-hidden rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-900/40'>

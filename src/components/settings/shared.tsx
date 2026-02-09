@@ -17,7 +17,7 @@ export function SettingPage({
 }: SettingPageProps) {
   return (
     <div className='mx-auto min-h-full max-w-3xl pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'>
-      <div className='sticky top-0 z-10 mb-4 bg-white/80 px-4 py-4 backdrop-blur-md dark:bg-zinc-950/80'>
+      <div className='sticky top-0 z-10 bg-zinc-50 px-4 py-4 dark:bg-zinc-900'>
         <div className='flex items-center gap-4'>
           <button
             onClick={onBack}
@@ -36,7 +36,7 @@ export function SettingPage({
           {headerActions && <div>{headerActions}</div>}
         </div>
       </div>
-      <div className='px-4'>
+      <div className='relative z-0 px-4 pt-4'>
         <div className='divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800'>
           {children}
         </div>
