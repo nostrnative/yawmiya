@@ -16,29 +16,33 @@ export function SettingPage({
   headerActions,
 }: SettingPageProps) {
   return (
-    <div className='mx-auto min-h-full max-w-3xl pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'>
-      <div className='sticky top-0 z-10 bg-zinc-50 px-4 py-4 dark:bg-zinc-900'>
-        <div className='flex items-center gap-4'>
-          <button
-            onClick={onBack}
-            className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
-          >
-            <ChevronLeft className='h-6 w-6 text-zinc-600 dark:text-zinc-400' />
-          </button>
-          <div className='flex-1'>
-            <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
-              {title}
-            </h2>
-            {description && (
-              <p className='text-sm text-zinc-500'>{description}</p>
-            )}
+    <div className='h-full overflow-y-auto'>
+      <div className='sticky top-0 z-20 bg-zinc-50 pt-[env(safe-area-inset-top)] dark:bg-zinc-900'>
+        <div className='mx-auto max-w-3xl px-4 py-4'>
+          <div className='flex items-center gap-4'>
+            <button
+              onClick={onBack}
+              className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            >
+              <ChevronLeft className='h-6 w-6 text-zinc-600 dark:text-zinc-400' />
+            </button>
+            <div className='flex-1'>
+              <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
+                {title}
+              </h2>
+              {description && (
+                <p className='text-sm text-zinc-500'>{description}</p>
+              )}
+            </div>
+            {headerActions && <div>{headerActions}</div>}
           </div>
-          {headerActions && <div>{headerActions}</div>}
         </div>
       </div>
-      <div className='relative z-0 px-4 pt-4'>
-        <div className='divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800'>
-          {children}
+      <div className='mx-auto max-w-3xl'>
+        <div className='relative z-0 px-4 pt-4'>
+          <div className='divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800'>
+            {children}
+          </div>
         </div>
       </div>
     </div>

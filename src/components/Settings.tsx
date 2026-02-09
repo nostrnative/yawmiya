@@ -188,7 +188,7 @@ export default function Settings() {
   }
 
   return (
-    <div className='h-full overflow-y-auto pt-[env(safe-area-inset-top)]'>
+    <div className='h-full overflow-y-auto'>
       {showAddAccount && (
         <div className='fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm'>
           <div className='relative w-full max-w-md'>
@@ -251,8 +251,8 @@ export default function Settings() {
         </div>
       )}
 
-      <div className='mx-auto max-w-3xl'>
-        <div className='sticky top-0 z-10 bg-zinc-50 px-4 py-4 dark:bg-zinc-900'>
+      <div className='sticky top-0 z-20 bg-zinc-50 pt-[env(safe-area-inset-top)] dark:bg-zinc-900'>
+        <div className='mx-auto max-w-3xl px-4 py-4'>
           <div className='flex items-center gap-4'>
             <button
               onClick={() => navigate('/')}
@@ -265,9 +265,11 @@ export default function Settings() {
             </h2>
           </div>
         </div>
+      </div>
 
-        <div className='relative z-0 pt-4'>
-          <div className='mb-12 flex flex-col items-center px-4 text-center'>
+      <div className='mx-auto max-w-3xl'>
+        <div className='relative z-0'>
+          <div className='mb-12 flex flex-col items-center px-4 pt-4 text-center'>
             <div className='group relative mb-4'>
               <div className='h-24 w-24 rounded-[2rem] bg-gradient-to-tr from-indigo-600 to-violet-600 p-1 shadow-2xl transition-transform duration-300 group-hover:scale-105'>
                 <div className='flex h-full w-full items-center justify-center overflow-hidden rounded-[1.8rem] bg-white dark:bg-zinc-950'>
