@@ -77,7 +77,9 @@ export default function SendReminderModal({
       ...(emailSettings?.privateEmails || []),
     ]
   );
+  const [ccEmails, setCcEmails] = useState<string[]>([]);
   const [newEmail, setNewEmail] = useState('');
+  const [newCcEmail, setNewCcEmail] = useState('');
 
   const [error, setError] = useState<string | null>(null);
 
@@ -134,6 +136,7 @@ export default function SendReminderModal({
                 from_email: smtp.from,
               },
               recipient,
+              ccEmails,
               `${event.title}`,
               message
             );
@@ -151,6 +154,7 @@ export default function SendReminderModal({
                 instruction: `${llmInstruction}\n\nEvent Description:\n${message}`,
               },
               recipient,
+              ccEmails,
               `${event.title}`,
               message
             );
@@ -170,6 +174,7 @@ export default function SendReminderModal({
                 payment_method: emailServicePayment,
               },
               recipient,
+              ccEmails,
               `${event.title}`,
               message
             );
@@ -202,11 +207,31 @@ export default function SendReminderModal({
     }
   };
 
+  const handleAddCcEmail = () => {
+    if (newCcEmail && !ccEmails.includes(newCcEmail.trim())) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(newCcEmail.trim())) {
+        alert('Please enter a valid email address');
+        return;
+      }
+      setCcEmails([...ccEmails, newCcEmail.trim()]);
+      setNewCcEmail('');
+    }
+  };
+
   const toggleEmailRecipient = (email: string) => {
     if (emailNotifications.includes(email)) {
       setEmailNotifications(emailNotifications.filter((e) => e !== email));
     } else {
       setEmailNotifications([...emailNotifications, email]);
+    }
+  };
+
+  const toggleCcRecipient = (email: string) => {
+    if (ccEmails.includes(email)) {
+      setCcEmails(ccEmails.filter((e) => e !== email));
+    } else {
+      setCcEmails([...ccEmails, email]);
     }
   };
 
@@ -427,6 +452,104 @@ export default function SendReminderModal({
                           0 && (
                           <div className='py-8 text-center text-xs text-zinc-500'>
                             No emails saved. Type to add one.
+                          </div>
+                        )}
+                    </div>
+                  </div>
+
+                  <div className='space-y-3 border-t border-zinc-100 pt-3 dark:border-zinc-800'>
+                    <Label className='text-[10px] font-black text-zinc-400 uppercase'>
+                      CC Recipients
+                    </Label>
+                    <div className='flex gap-2'>
+                      <div className='relative flex-1'>
+                        <Search
+                          size={16}
+                          className='absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400'
+                        />
+                        <Input
+                          type='email'
+                          value={newCcEmail}
+                          onChange={(e) => setNewCcEmail(e.target.value)}
+                          onKeyDown={(e) =>
+                            e.key === 'Enter' && handleAddCcEmail()
+                          }
+                          placeholder='Add CC email...'
+                          className='h-10 rounded-xl bg-zinc-50 pl-10 dark:bg-zinc-800'
+                          disabled={sending}
+                        />
+                      </div>
+                      <Button
+                        type='button'
+                        size='icon'
+                        variant='outline'
+                        className='h-10 w-10 shrink-0 rounded-xl'
+                        onClick={handleAddCcEmail}
+                        disabled={sending}
+                      >
+                        <Plus className='h-4 w-4' />
+                      </Button>
+                    </div>
+
+                    <div className='max-h-32 space-y-1 overflow-y-auto rounded-xl border border-zinc-100 bg-zinc-50/50 p-1 dark:border-zinc-800 dark:bg-zinc-900/30'>
+                      {/* Current CC Selection */}
+                      {ccEmails.map((email) => (
+                        <button
+                          key={email}
+                          type='button'
+                          onClick={() => toggleCcRecipient(email)}
+                          className='flex w-full items-center gap-3 rounded-lg bg-zinc-100 p-2 transition-all dark:bg-zinc-800'
+                        >
+                          <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200 dark:bg-zinc-700'>
+                            <Mail size={14} className='text-indigo-600' />
+                          </div>
+                          <span className='flex-1 truncate text-left text-xs font-bold text-indigo-600'>
+                            {email}
+                          </span>
+                          <div className='flex h-5 w-5 items-center justify-center rounded-full border border-indigo-600 bg-indigo-600 text-white'>
+                            <Check size={12} />
+                          </div>
+                        </button>
+                      ))}
+
+                      {/* Filtered Saved Emails for CC (Not yet selected as CC or Primary) */}
+                      {[
+                        ...(emailSettings?.publicEmails || []),
+                        ...(emailSettings?.privateEmails || []),
+                      ]
+                        .filter(
+                          (e) =>
+                            !ccEmails.includes(e) &&
+                            !emailNotifications.includes(e) &&
+                            (newCcEmail === '' ||
+                              e
+                                .toLowerCase()
+                                .includes(newCcEmail.toLowerCase()))
+                        )
+                        .map((email) => (
+                          <button
+                            key={email}
+                            type='button'
+                            onClick={() => toggleCcRecipient(email)}
+                            className='group flex w-full items-center gap-3 rounded-lg p-2 transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          >
+                            <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200 dark:bg-zinc-700'>
+                              <Mail size={14} className='text-zinc-400' />
+                            </div>
+                            <span className='flex-1 truncate text-left text-xs font-bold text-zinc-600 dark:text-zinc-400'>
+                              {email}
+                            </span>
+                            <div className='flex h-5 w-5 items-center justify-center rounded-full border border-zinc-300 transition-all group-hover:border-indigo-500 dark:border-zinc-600' />
+                          </button>
+                        ))}
+
+                      {newCcEmail === '' &&
+                        ccEmails.length === 0 &&
+                        (emailSettings?.publicEmails?.length || 0) +
+                          (emailSettings?.privateEmails?.length || 0) ===
+                          0 && (
+                          <div className='py-4 text-center text-[10px] text-zinc-400'>
+                            No CC recipients added.
                           </div>
                         )}
                     </div>

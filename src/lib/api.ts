@@ -331,10 +331,17 @@ export const nostrApi = {
       from_email: string;
     },
     recipient: string,
+    cc_emails: string[],
     subject: string,
     body: string
   ): Promise<void> => {
-    return await invoke('send_email', { config, recipient, subject, body });
+    return await invoke('send_email', {
+      config,
+      recipient,
+      ccEmails: cc_emails,
+      subject,
+      body,
+    });
   },
 
   sendEmailViaLlm: async (
@@ -342,12 +349,14 @@ export const nostrApi = {
       instruction: string;
     },
     recipient: string,
+    cc_emails: string[],
     subject: string,
     body: string
   ): Promise<void> => {
     return await invoke('send_email_via_llm', {
       config,
       recipient,
+      ccEmails: cc_emails,
       subject,
       body,
     });
@@ -360,12 +369,14 @@ export const nostrApi = {
       payment_method: string;
     },
     recipient: string,
+    cc_emails: string[],
     subject: string,
     body: string
   ): Promise<void> => {
     return await invoke('send_email_via_service', {
       config,
       recipient,
+      ccEmails: cc_emails,
       subject,
       body,
     });

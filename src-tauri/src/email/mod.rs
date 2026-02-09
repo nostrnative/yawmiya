@@ -30,11 +30,13 @@ pub struct ServiceConfig {
 pub async fn send_email(
     config: SmtpConfig,
     recipient: String,
+    cc_emails: Vec<String>,
     subject: String,
     body: String,
 ) -> Result<(), String> {
     let details = EmailDetails {
         to: recipient,
+        cc: cc_emails,
         subject,
         body,
     };
@@ -60,6 +62,7 @@ pub async fn send_email(
 pub async fn send_email_via_llm(
     _config: LlmConfig,
     recipient: String,
+    cc_emails: Vec<String>,
     subject: String,
     body: String,
 ) -> Result<(), String> {
@@ -67,6 +70,7 @@ pub async fn send_email_via_llm(
     // The LLM instruction can be used to enhance the email content
     let details = EmailDetails {
         to: recipient,
+        cc: cc_emails,
         subject,
         body,
     };
@@ -93,6 +97,7 @@ pub async fn send_email_via_llm(
 pub async fn send_email_via_service(
     config: ServiceConfig,
     recipient: String,
+    cc_emails: Vec<String>,
     subject: String,
     body: String,
 ) -> Result<(), String> {
@@ -100,6 +105,7 @@ pub async fn send_email_via_service(
     let client = reqwest::Client::new();
     let payload = serde_json::json!({
         "to": recipient,
+        "cc": cc_emails,
         "subject": subject,
         "body": body,
         "payment_method": config.payment_method,
