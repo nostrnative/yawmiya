@@ -9,7 +9,7 @@ import {
 import { useAppStore } from '@/lib/store';
 import Settings from '@/components/Settings';
 import Calendar from '@/components/Calendar';
-import { nostrApi, type UserProfile } from '@/lib/api';
+import { nostrApi } from '@/lib/api';
 import { useBackgroundSubscription } from '@/hooks/useBackgroundSubscription';
 import RealtimeNotifications from '@/components/RealtimeNotifications';
 
@@ -23,7 +23,6 @@ import { ContactSettings } from '@/components/settings/ContactSettings';
 import { PrivacySettings } from '@/components/settings/PrivacySettings';
 import { EmailSettings } from '@/components/settings/EmailSettings';
 import { useCalendars } from '@/hooks/useCalendars';
-import { useCalendarContacts } from '@/hooks/useCalendarContacts';
 
 const queryClient = new QueryClient();
 
@@ -323,65 +322,9 @@ function CalendarsWrapper() {
 }
 
 function ContactsWrapper() {
-  const {
-    publicContactPubkeys,
-    privateContactPubkeys,
-    pubkey,
-    getAllRelays,
-    nsec,
-  } = useAppStore();
-  const { updateContactList } = useCalendarContacts();
-
-  const contactsQuery = useQuery({
-    queryKey: ['contacts', pubkey],
-    queryFn: () =>
-      pubkey ? nostrApi.fetchContactList(pubkey, getAllRelays()) : [],
-    enabled: !!pubkey && !!nsec,
-  });
-
-  const followListProfilesQuery = useQuery({
-    queryKey: [
-      'followProfiles',
-      [...publicContactPubkeys, ...privateContactPubkeys],
-    ],
-    queryFn: async () => {
-      const pks = Array.from(
-        new Set([...publicContactPubkeys, ...privateContactPubkeys])
-      );
-      if (pks.length === 0) return {};
-      const fetchedProfiles = await nostrApi.fetchProfiles(pks, getAllRelays());
-      const profileMap: Record<string, UserProfile> = {};
-      fetchedProfiles.forEach((p) => (profileMap[p.pubkey] = p));
-      return profileMap;
-    },
-    enabled:
-      publicContactPubkeys.length > 0 || privateContactPubkeys.length > 0,
-  });
-
   return (
     <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
-      <ContactSettings
-        publicContactPubkeys={publicContactPubkeys}
-        privateContactPubkeys={privateContactPubkeys}
-        followListProfiles={followListProfilesQuery.data || {}}
-        handleRemoveCalendarContact={async (pk, type) => {
-          const list =
-            type === 'public' ? publicContactPubkeys : privateContactPubkeys;
-          await updateContactList({
-            identifier:
-              type === 'public'
-                ? 'calendar-contacts-public'
-                : 'calendar-contacts-private',
-            contacts: list.filter((x) => x !== pk),
-            is_private: type === 'private',
-          });
-        }}
-        contacts={contactsQuery.data || []}
-        pubkey={pubkey}
-        updateContactList={updateContactList}
-        onBack={() => window.history.back()}
-        getAllRelays={getAllRelays}
-      />
+      <ContactSettings onBack={() => window.history.back()} />
     </div>
   );
 }

@@ -1,37 +1,30 @@
 import { SettingPage } from './shared';
 import { formatPubkey } from '@/lib/utils';
 import { User, Trash2, X, Search, Loader2, Mail } from 'lucide-react';
-import { UserProfile, Contact, CalendarContactListRequest } from '@/lib/api';
+import { UserProfile } from '@/lib/api';
 import { nostrApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useCalendarContacts } from '@/hooks/useCalendarContacts';
 
 interface ContactSettingsProps {
-  publicContactPubkeys: string[];
-  privateContactPubkeys: string[];
-  followListProfiles: Record<string, UserProfile>;
-  handleRemoveCalendarContact: (pk: string, type: 'public' | 'private') => void;
-  contacts: Contact[];
-  pubkey: string | null;
-  updateContactList: (req: CalendarContactListRequest) => Promise<string>;
   onBack: () => void;
   description?: string;
-  getAllRelays: () => string[];
 }
 
-export function ContactSettings({
-  publicContactPubkeys,
-  privateContactPubkeys,
-  followListProfiles,
-  handleRemoveCalendarContact,
-  contacts,
-  pubkey,
-  updateContactList,
-  onBack,
-  description,
-  getAllRelays,
-}: ContactSettingsProps) {
+export function ContactSettings({ onBack, description }: ContactSettingsProps) {
+  const {
+    publicContactPubkeys,
+    privateContactPubkeys,
+    pubkey,
+    getAllRelays,
+    nsec,
+    emailSettings,
+    setEmailSettings,
+  } = useAppStore();
+  const { updateContactList } = useCalendarContacts();
+
   const [showAddModal, setShowAddModal] = useState<{
     type: 'public' | 'private';
     mode: 'nostr' | 'email';
@@ -40,7 +33,50 @@ export function ContactSettings({
   const [addContactSearch, setAddContactSearch] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  const { emailSettings, setEmailSettings } = useAppStore();
+  const contactsQuery = useQuery({
+    queryKey: ['contacts', pubkey],
+    queryFn: () =>
+      pubkey ? nostrApi.fetchContactList(pubkey, getAllRelays()) : [],
+    enabled: !!pubkey && !!nsec,
+  });
+
+  const followListProfilesQuery = useQuery({
+    queryKey: [
+      'followProfiles',
+      [...publicContactPubkeys, ...privateContactPubkeys],
+    ],
+    queryFn: async () => {
+      const pks = Array.from(
+        new Set([...publicContactPubkeys, ...privateContactPubkeys])
+      );
+      if (pks.length === 0) return {};
+      const fetchedProfiles = await nostrApi.fetchProfiles(pks, getAllRelays());
+      const profileMap: Record<string, UserProfile> = {};
+      fetchedProfiles.forEach((p) => (profileMap[p.pubkey] = p));
+      return profileMap;
+    },
+    enabled:
+      publicContactPubkeys.length > 0 || privateContactPubkeys.length > 0,
+  });
+
+  const followListProfiles = followListProfilesQuery.data || {};
+  const contacts = contactsQuery.data || [];
+
+  const handleRemoveCalendarContact = async (
+    pk: string,
+    type: 'public' | 'private'
+  ) => {
+    const list =
+      type === 'public' ? publicContactPubkeys : privateContactPubkeys;
+    await updateContactList({
+      identifier:
+        type === 'public'
+          ? 'calendar-contacts-public'
+          : 'calendar-contacts-private',
+      contacts: list.filter((x) => x !== pk),
+      is_private: type === 'private',
+    });
+  };
 
   const handleAddManual = async () => {
     if (!manualInput || actionLoading || !showAddModal) return;
