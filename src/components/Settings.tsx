@@ -194,7 +194,7 @@ export default function Settings() {
           <div className='relative w-full max-w-md'>
             <button
               onClick={() => setShowAddAccount(false)}
-              className='absolute -top-12 right-0 rounded-full p-2 text-white transition-colors hover:bg-white/10'
+              className='absolute right-0 rounded-full p-2 transition-colors'
             >
               <X size={24} />
             </button>
