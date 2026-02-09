@@ -100,7 +100,10 @@ export default function DayView({
   const [isCompact, setIsCompact] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const { pubkey, selectedContactPubkeys } = useAppStore();
+  const { activePubkey, accounts } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
   const [selection, setSelection] = useState<{
     day: Date;
     startMin: number;

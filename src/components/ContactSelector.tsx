@@ -19,8 +19,12 @@ export default function ContactSelector({
   multiple = false,
   disabled,
 }: ContactSelectorProps) {
-  const { pubkey, relays, publicContactPubkeys, privateContactPubkeys } =
-    useAppStore();
+  const { activePubkey, accounts } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const relays = activeAccount?.relays || [];
+  const publicContactPubkeys = activeAccount?.publicContactPubkeys || [];
+  const privateContactPubkeys = activeAccount?.privateContactPubkeys || [];
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [loading, setLoading] = useState(false);

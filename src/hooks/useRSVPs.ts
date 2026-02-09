@@ -4,7 +4,11 @@ import { useAppStore } from '@/lib/store';
 import { ParsedRSVP, parseRSVP } from '@/lib/nostr-utils';
 
 export function useRSVPs(eventCoordinate?: string, eventAuthor?: string) {
-  const { nsec, clientNsec, pubkey, getAllRelays } = useAppStore();
+  const { activePubkey, accounts, getAllRelays } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const nsec = activeAccount?.nsec;
+  const clientNsec = activeAccount?.clientNsec;
   const queryClient = useQueryClient();
 
   const rsvpsQuery = useQuery({

@@ -18,13 +18,16 @@ export interface NotificationItem {
 
 export function useNotifications() {
   const {
-    pubkey,
-    nsec,
-    clientNsec,
+    activePubkey,
+    accounts,
     getAllRelays,
     lastNotificationVisit,
     setLastNotificationVisit,
   } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const nsec = activeAccount?.nsec;
+  const clientNsec = activeAccount?.clientNsec;
 
   // 1. Fetch received RSVPs
   const rsvpsQuery = useQuery({

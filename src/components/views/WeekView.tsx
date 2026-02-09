@@ -124,7 +124,10 @@ export default function WeekView({
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const [isCompact, setIsCompact] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { pubkey, selectedContactPubkeys } = useAppStore();
+  const { activePubkey, accounts } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
 
   const [selection, setSelection] = useState<{
     start: Date;

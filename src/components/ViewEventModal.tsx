@@ -29,7 +29,8 @@ export default function ViewEventModal({
   event,
   isCreator = false,
 }: ViewEventModalProps) {
-  const { getAllRelays, pubkey } = useAppStore();
+  const { activePubkey, getAllRelays } = useAppStore();
+  const pubkey = activePubkey;
   const [inviteeProfiles, setInviteeProfiles] = useState<
     Record<string, UserProfile>
   >({});

@@ -141,7 +141,8 @@ export default function EditEventModal({
   );
 
   // UI State
-  const { pubkey, getAllRelays } = useAppStore();
+  const { activePubkey, getAllRelays } = useAppStore();
+  const pubkey = activePubkey;
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [selectedInvitees, setSelectedInvitees] = useState<string[]>([]);
   const [inviteeProfiles, setInviteeProfiles] = useState<
@@ -207,6 +208,16 @@ export default function EditEventModal({
         );
         setEmailNotifications(
           initialEvent.emailNotifications || [
+            ...(emailSettings?.publicEmails || []),
+            ...(emailSettings?.privateEmails || []),
+          ]
+        );
+        setEmailServicePayment(
+          (initialEvent as any).emailServicePayment ||
+            emailSettings.serviceSettings.paymentMethod
+        );
+        setEmailNotifications(
+          (initialEvent as any).emailNotifications || [
             ...(emailSettings?.publicEmails || []),
             ...(emailSettings?.privateEmails || []),
           ]

@@ -24,14 +24,17 @@ interface ContactSettingsProps {
 export function ContactSettings({ onBack, description }: ContactSettingsProps) {
   const queryClient = useQueryClient();
   const {
-    publicContactPubkeys,
-    privateContactPubkeys,
-    pubkey,
+    activePubkey,
+    accounts,
     getAllRelays,
-    nsec,
     emailSettings,
     setEmailSettings,
   } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const nsec = activeAccount?.nsec;
+  const publicContactPubkeys = activeAccount?.publicContactPubkeys || [];
+  const privateContactPubkeys = activeAccount?.privateContactPubkeys || [];
   const { updateContactList, contactLists: rawContactLists } =
     useCalendarContacts();
   console.log('contact: ', rawContactLists);
@@ -146,7 +149,7 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
         type === 'public'
           ? 'calendar-contacts-public'
           : 'calendar-contacts-private',
-      contacts: list.filter((x) => x !== pk),
+      contacts: list.filter((x: string) => x !== pk),
       is_private: type === 'private',
     });
   };

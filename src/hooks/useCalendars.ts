@@ -4,7 +4,11 @@ import { parseCalendar } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 
 export function useCalendars() {
-  const { pubkey, nsec, clientNsec, getAllRelays } = useAppStore();
+  const { activePubkey, accounts, getAllRelays } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const nsec = activeAccount?.nsec;
+  const clientNsec = activeAccount?.clientNsec;
   const queryClient = useQueryClient();
 
   const calendarsQuery = useQuery({

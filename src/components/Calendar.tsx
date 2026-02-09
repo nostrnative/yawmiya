@@ -34,6 +34,7 @@ import { useCalendars } from '@/hooks/useCalendars';
 import { useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
 import CalendarSwitcher from './CalendarSwitcher';
+import AccountSwitcher from './accounts/AccountSwitcher';
 import EditEventModal from './EditEventModal';
 import ViewEventModal from './ViewEventModal';
 import MonthView from './views/MonthView';
@@ -53,7 +54,11 @@ export interface ViewProps {
 }
 
 export default function Calendar() {
-  const { selectedCalendarId, pubkey, selectedContactPubkeys } = useAppStore();
+  const { activePubkey: pubkey, accounts } = useAppStore();
+  const activeAccount = pubkey ? accounts[pubkey] : null;
+  const selectedCalendarId = activeAccount?.selectedCalendarId;
+  const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
+
   const hasSelectedContacts = selectedContactPubkeys.length > 0;
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<
@@ -129,7 +134,7 @@ export default function Calendar() {
       // Close modal immediately for optimistic UI
       setShowCreateModal(false);
       // Then trigger background publish
-      publishEvents(eventsToPublish).catch((e) => {
+      publishEvents(eventsToPublish).catch((e: Error) => {
         console.error('Background publish failed (will retry):', e);
       });
     } catch (e) {
@@ -543,11 +548,11 @@ export default function Calendar() {
             onClick={() => setShowCalendarSwitcher(false)}
           >
             <div
-              className='flex max-h-[85vh] w-full flex-col rounded-t-xl bg-white p-4 pb-8 shadow-xl sm:max-w-sm sm:rounded-xl sm:pb-4 dark:bg-zinc-900'
+              className='flex max-h-[85vh] w-full flex-col rounded-t-xl bg-white p-4 pb-8 shadow-xl sm:max-w-md sm:rounded-xl sm:pb-4 dark:bg-zinc-900'
               onClick={(e) => e.stopPropagation()}
             >
               <div className='mb-4 flex flex-shrink-0 items-center justify-between'>
-                <h3 className='text-lg font-semibold'>Select Calendar</h3>
+                <h3 className='text-lg font-semibold'>Context</h3>
                 <button
                   onClick={() => setShowCalendarSwitcher(false)}
                   className='rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -556,6 +561,8 @@ export default function Calendar() {
                 </button>
               </div>
               <div className='flex-1 overflow-y-auto pr-1'>
+                <AccountSwitcher />
+                <div className='my-4 border-t border-zinc-100 dark:border-zinc-800' />
                 <CalendarSwitcher
                   onSelect={() => setShowCalendarSwitcher(false)}
                 />
@@ -571,7 +578,7 @@ export default function Calendar() {
           initialEndDate={selectedEndDate}
           initialEvent={editingEvent}
           calendars={calendars}
-          defaultCalendarId={selectedCalendarId}
+          defaultCalendarId={selectedCalendarId ?? null}
           onEventPublished={handleEventPublished}
           onEventDeleted={handleEventDeleted}
           events={events}

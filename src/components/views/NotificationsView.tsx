@@ -19,7 +19,7 @@ import ViewEventModal from '../ViewEventModal';
 export default function NotificationsView() {
   const { notifications, isLoading, markAllAsRead, refetch } =
     useNotifications();
-  const { getAllRelays } = useAppStore();
+  const { activePubkey } = useAppStore();
   const [selectedNotification, setSelectedNotification] =
     useState<NotificationItem | null>(null);
 
@@ -39,7 +39,7 @@ export default function NotificationsView() {
       const uniquePubkeys = Array.from(new Set(pubkeys));
       const fetched = await nostrApi.fetchProfiles(
         uniquePubkeys,
-        getAllRelays()
+        useAppStore.getState().getAllRelays()
       );
       const map: Record<string, UserProfile> = {};
       fetched.forEach((p) => (map[p.pubkey] = p));
@@ -185,9 +185,7 @@ export default function NotificationsView() {
           isOpen={!!selectedNotification}
           onClose={() => setSelectedNotification(null)}
           event={selectedNotification.event}
-          isCreator={
-            selectedNotification.event.pubkey === useAppStore.getState().pubkey
-          }
+          isCreator={selectedNotification.event.pubkey === activePubkey}
         />
       )}
     </div>

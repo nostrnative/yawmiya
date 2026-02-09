@@ -56,24 +56,33 @@ export function useEvents(
   view: 'year' | 'month' | 'week' | 'day'
 ) {
   const {
-    pubkey,
-    nsec,
-    clientNsec,
-    selectedCalendarId,
+    activePubkey: pubkey,
+    accounts,
     getAllRelays,
     onlyContacts,
     hideDeclinedEvents,
     useDifferentTimestamp,
-    statusFilters,
-    selectedContactPubkeys,
-    publicContactPubkeys,
-    privateContactPubkeys,
-    pendingEvents,
-    cachedEvents,
     addPendingEvent,
     removePendingEvent,
     setCachedEvents,
   } = useAppStore();
+
+  const activeAccount = pubkey ? accounts[pubkey] : null;
+  const nsec = activeAccount?.nsec;
+  const clientNsec = activeAccount?.clientNsec;
+  const selectedCalendarId = activeAccount?.selectedCalendarId;
+  const statusFilters = activeAccount?.statusFilters || {
+    accepted: true,
+    tentative: true,
+    declined: true,
+    self: true,
+  };
+  const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
+  const publicContactPubkeys = activeAccount?.publicContactPubkeys || [];
+  const privateContactPubkeys = activeAccount?.privateContactPubkeys || [];
+  const pendingEvents = activeAccount?.pendingEvents || [];
+  const cachedEvents = activeAccount?.cachedEvents || [];
+
   const queryClient = useQueryClient();
 
   const fetchEvents = useCallback(
@@ -264,8 +273,13 @@ export function useEvents(
       // PERSIST to store immediately so they survive a crash/refresh
       newEvents.forEach((event) => {
         const state = useAppStore.getState();
-        const isAlreadyPending = state.pendingEvents.some(
-          (p) =>
+        const activeAccount = state.activePubkey
+          ? state.accounts[state.activePubkey]
+          : null;
+        const pendingEvents = activeAccount?.pendingEvents || [];
+
+        const isAlreadyPending = pendingEvents.some(
+          (p: any) =>
             (event.identifier && p.identifier === event.identifier) ||
             (event.old_event_id && p.id === event.old_event_id)
         );

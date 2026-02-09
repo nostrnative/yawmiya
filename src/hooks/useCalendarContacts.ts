@@ -4,13 +4,16 @@ import { useAppStore } from '@/lib/store';
 
 export function useCalendarContacts() {
   const {
-    pubkey,
-    nsec,
-    clientNsec,
-    relays,
+    activePubkey,
+    accounts,
     setPublicContactPubkeys,
     setPrivateContactPubkeys,
   } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const nsec = activeAccount?.nsec;
+  const clientNsec = activeAccount?.clientNsec;
+  const relays = activeAccount?.relays || [];
   const queryClient = useQueryClient();
 
   const contactListsQuery = useQuery({

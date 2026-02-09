@@ -115,7 +115,10 @@ export default function MonthView({
   onViewSwitch,
   onSelectionChange,
 }: ViewProps) {
-  const { pubkey, selectedContactPubkeys } = useAppStore();
+  const { activePubkey, accounts } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(monthStart);
   const startDate = startOfWeek(monthStart);

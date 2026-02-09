@@ -33,7 +33,10 @@ export default function SendReminderModal({
   event,
   onClose,
 }: SendReminderModalProps) {
-  const { relays, nsec, emailSettings } = useAppStore();
+  const { activePubkey, accounts, emailSettings } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const nsec = activeAccount?.nsec;
+  const relays = activeAccount?.relays || [];
   const [selectedPubkeys, setSelectedPubkeys] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);

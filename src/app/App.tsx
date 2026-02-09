@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import {
   QueryClient,
@@ -28,21 +28,33 @@ const queryClient = new QueryClient();
 
 function AppContent() {
   const {
-    nsec,
-    clientNsec,
-    pubkey,
-    relays,
-    reminderInterval,
-    notificationsEnabled,
+    activePubkey: pubkey,
     theme,
+    notificationsEnabled,
+    reminderInterval,
     localRelay,
     syncEnabled,
     syncIntervalMinutes,
     onlyContacts,
-    lastSyncTimestamp,
+    accounts,
     setLastSyncTimestamp,
-    interestedContactPubkeys,
   } = useAppStore();
+
+  const activeAccount = pubkey ? accounts[pubkey] : null;
+  const nsec = useMemo(() => activeAccount?.nsec || null, [activeAccount]);
+  const clientNsec = useMemo(
+    () => activeAccount?.clientNsec || null,
+    [activeAccount]
+  );
+  const relays = useMemo(() => activeAccount?.relays || [], [activeAccount]);
+  const lastSyncTimestamp = useMemo(
+    () => activeAccount?.lastSyncTimestamp || null,
+    [activeAccount]
+  );
+  const interestedContactPubkeys = useMemo(
+    () => activeAccount?.interestedContactPubkeys || [],
+    [activeAccount]
+  );
 
   // Initialize background subscription service
   useBackgroundSubscription();
@@ -152,7 +164,10 @@ function AppContent() {
 }
 
 function IdentityWrapper() {
-  const { nsec, pubkey } = useAppStore();
+  const { accounts, activePubkey: pubkey } = useAppStore();
+  const activeAccount = pubkey ? accounts[pubkey] : null;
+  const nsec = activeAccount?.nsec || null;
+
   const { data: userNpub } = useQuery({
     queryKey: ['userNpub', pubkey],
     queryFn: async () => {
@@ -248,9 +263,13 @@ function SyncWrapper() {
     setSyncIntervalMinutes,
     localRelay,
     setLocalRelay,
-    relays,
     setRelays,
+    activePubkey,
+    accounts,
   } = useAppStore();
+
+  const relays = activePubkey ? accounts[activePubkey]?.relays || [] : [];
+
   const [syncing, setSyncing] = useState(false);
   const [newRelay, setNewRelay] = useState('');
   const queryClient = useQueryClient();
@@ -281,7 +300,9 @@ function SyncWrapper() {
           if (newRelay) setRelays([...relays, newRelay]);
           setNewRelay('');
         }}
-        removeRelay={(r) => setRelays(relays.filter((x) => x !== r))}
+        removeRelay={(r: string) =>
+          setRelays(relays.filter((x: string) => x !== r))
+        }
         handleManualSync={handleManualSync}
         syncing={syncing}
         onBack={() => window.history.back()}
@@ -291,7 +312,10 @@ function SyncWrapper() {
 }
 
 function CalendarsWrapper() {
-  const { selectedCalendarId, setSelectedCalendarId } = useAppStore();
+  const { setSelectedCalendarId, activePubkey, accounts } = useAppStore();
+  const selectedCalendarId = activePubkey
+    ? accounts[activePubkey]?.selectedCalendarId
+    : null;
   const { calendars, deleteCalendar, updateCalendar, createCalendar } =
     useCalendars();
   const [newCalName, setNewCalName] = useState('');

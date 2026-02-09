@@ -3,15 +3,35 @@ import { persist } from 'zustand/middleware';
 import { CalendarEventRequest } from './api';
 import { ParsedEvent } from './nostr-utils';
 
-interface AppState {
+interface UserAccount {
   nsec: string | null;
   clientNsec: string | null;
   pubkey: string | null;
   relays: string[];
+  lastSyncTimestamp: number | null;
+  pendingEvents: CalendarEventRequest[];
+  cachedEvents: ParsedEvent[];
+  selectedContactPubkeys: string[];
+  interestedContactPubkeys: string[];
+  publicContactPubkeys: string[];
+  privateContactPubkeys: string[];
+  selectedCalendarId: string | null;
+  statusFilters: {
+    accepted: boolean;
+    tentative: boolean;
+    declined: boolean;
+    self: boolean;
+  };
+}
+
+interface AppState {
+  accounts: Record<string, UserAccount>;
+  activePubkey: string | null;
+
+  // Global settings (shared across accounts)
+  theme: 'light' | 'dark' | 'system';
   notificationsEnabled: boolean;
   reminderInterval: number;
-  selectedCalendarId: string | null;
-  theme: 'light' | 'dark' | 'system';
   localRelay: string | null;
   syncEnabled: boolean;
   syncIntervalMinutes: number;
@@ -20,21 +40,8 @@ interface AppState {
   subscriptionEnabled: boolean;
   subscriptionNotificationEnabled: boolean;
   useDifferentTimestamp: boolean;
-  lastSyncTimestamp: number | null;
   lastNotificationVisit: number;
   lastNotificationCollectedAt: number;
-  pendingEvents: CalendarEventRequest[];
-  cachedEvents: ParsedEvent[];
-  selectedContactPubkeys: string[];
-  interestedContactPubkeys: string[];
-  publicContactPubkeys: string[];
-  privateContactPubkeys: string[];
-  statusFilters: {
-    accepted: boolean;
-    tentative: boolean;
-    declined: boolean;
-    self: boolean;
-  };
   emailSettings: {
     method: 'smtp' | 'llm' | 'service' | 'none';
     smtp: {
@@ -53,7 +60,17 @@ interface AppState {
     publicEmails: string[];
     privateEmails: string[];
   };
-  setCredentials: (nsec: string, pubkey: string, clientNsec?: string) => void;
+
+  // Actions
+  addAccount: (nsec: string, pubkey: string, clientNsec?: string) => void;
+  switchAccount: (pubkey: string) => void;
+  removeAccount: (pubkey: string) => void;
+  updateActiveAccount: (updates: Partial<UserAccount>) => void;
+
+  // Legacy/Helper getters (map to active account)
+  getnsec: () => string | null;
+  getPubkey: () => string | null;
+
   setRelays: (relays: string[]) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
   setReminderInterval: (interval: number) => void;
@@ -81,32 +98,56 @@ interface AppState {
   setPublicContactPubkeys: (pubkeys: string[]) => void;
   setPrivateContactPubkeys: (pubkeys: string[]) => void;
   setEmailSettings: (settings: Partial<AppState['emailSettings']>) => void;
-  setStatusFilters: (filters: {
-    accepted: boolean;
-    tentative: boolean;
-    declined: boolean;
-    self: boolean;
-  }) => void;
+  setStatusFilters: (
+    filters: AppState['emailSettings'] extends any
+      ? UserAccount['statusFilters']
+      : any
+  ) => void;
   getAllRelays: () => string[];
   logout: () => void;
 }
 
+const DEFAULT_RELAYS = [
+  'wss://relay.damus.io',
+  'wss://nos.lol',
+  'wss://relay.primal.net',
+  'wss://relay.0xchat.com',
+];
+
+const createAccount = (
+  nsec: string,
+  pubkey: string,
+  clientNsec?: string
+): UserAccount => ({
+  nsec,
+  pubkey,
+  clientNsec: clientNsec || null,
+  relays: [...DEFAULT_RELAYS],
+  lastSyncTimestamp: null,
+  pendingEvents: [],
+  cachedEvents: [],
+  selectedContactPubkeys: [],
+  interestedContactPubkeys: [],
+  publicContactPubkeys: [],
+  privateContactPubkeys: [],
+  selectedCalendarId: null,
+  statusFilters: {
+    accepted: true,
+    tentative: true,
+    declined: true,
+    self: true,
+  },
+});
+
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      nsec: null,
-      clientNsec: null,
-      pubkey: null,
-      relays: [
-        'wss://relay.damus.io',
-        'wss://nos.lol',
-        'wss://relay.primal.net',
-        'wss://relay.0xchat.com',
-      ],
+      accounts: {},
+      activePubkey: null,
+
+      theme: 'system',
       notificationsEnabled: false,
       reminderInterval: 1,
-      selectedCalendarId: null,
-      theme: 'system',
       localRelay: null,
       syncEnabled: false,
       syncIntervalMinutes: 5,
@@ -115,21 +156,8 @@ export const useAppStore = create<AppState>()(
       subscriptionEnabled: true,
       subscriptionNotificationEnabled: true,
       useDifferentTimestamp: false,
-      lastSyncTimestamp: null,
       lastNotificationVisit: 0,
       lastNotificationCollectedAt: 0,
-      pendingEvents: [],
-      cachedEvents: [],
-      selectedContactPubkeys: [],
-      interestedContactPubkeys: [],
-      publicContactPubkeys: [],
-      privateContactPubkeys: [],
-      statusFilters: {
-        accepted: true,
-        tentative: true,
-        declined: true,
-        self: true,
-      },
       emailSettings: {
         method: 'none',
         smtp: {
@@ -149,13 +177,66 @@ export const useAppStore = create<AppState>()(
         publicEmails: [],
         privateEmails: [],
       },
-      setCredentials: (nsec, pubkey, clientNsec) =>
-        set({ nsec, pubkey, clientNsec: clientNsec || null }),
-      setRelays: (relays) => set({ relays }),
+
+      // Actions
+      addAccount: (nsec, pubkey, clientNsec) => {
+        const { accounts } = get();
+        const newAccount = createAccount(nsec, pubkey, clientNsec);
+        set({
+          accounts: { ...accounts, [pubkey]: newAccount },
+          activePubkey: pubkey,
+        });
+      },
+
+      switchAccount: (pubkey) => {
+        const { accounts } = get();
+        if (accounts[pubkey]) {
+          set({ activePubkey: pubkey });
+        }
+      },
+
+      removeAccount: (pubkey) => {
+        const { accounts, activePubkey } = get();
+        const newAccounts = { ...accounts };
+        delete newAccounts[pubkey];
+
+        set({
+          accounts: newAccounts,
+          activePubkey:
+            activePubkey === pubkey
+              ? Object.keys(newAccounts)[0] || null
+              : activePubkey,
+        });
+      },
+
+      updateActiveAccount: (updates) => {
+        const { accounts, activePubkey } = get();
+        if (!activePubkey || !accounts[activePubkey]) return;
+
+        set({
+          accounts: {
+            ...accounts,
+            [activePubkey]: { ...accounts[activePubkey], ...updates },
+          },
+        });
+      },
+
+      getnsec: () => {
+        const { accounts, activePubkey } = get();
+        return activePubkey ? accounts[activePubkey]?.nsec : null;
+      },
+
+      getPubkey: () => get().activePubkey,
+
+      setRelays: (relays) => get().updateActiveAccount({ relays }),
+
       setNotificationsEnabled: (enabled) =>
         set({ notificationsEnabled: enabled }),
       setReminderInterval: (interval) => set({ reminderInterval: interval }),
-      setSelectedCalendarId: (id) => set({ selectedCalendarId: id }),
+
+      setSelectedCalendarId: (id) =>
+        get().updateActiveAccount({ selectedCalendarId: id }),
+
       setTheme: (theme) => set({ theme }),
       setLocalRelay: (relay) => set({ localRelay: relay }),
       setSyncEnabled: (enabled) => set({ syncEnabled: enabled }),
@@ -168,45 +249,74 @@ export const useAppStore = create<AppState>()(
       setSubscriptionNotificationEnabled: (enabled) =>
         set({ subscriptionNotificationEnabled: enabled }),
       setUseDifferentTimestamp: (use) => set({ useDifferentTimestamp: use }),
+
       setLastSyncTimestamp: (timestamp) =>
-        set({ lastSyncTimestamp: timestamp }),
+        get().updateActiveAccount({ lastSyncTimestamp: timestamp }),
+
       setLastNotificationVisit: (timestamp) =>
         set({ lastNotificationVisit: timestamp }),
       setLastNotificationCollectedAt: (timestamp) =>
         set({ lastNotificationCollectedAt: timestamp }),
-      addPendingEvent: (event: CalendarEventRequest) =>
-        set((state) => ({ pendingEvents: [...state.pendingEvents, event] })),
-      removePendingEvent: (idOrIdentifier: string) =>
-        set((state) => ({
-          pendingEvents: state.pendingEvents.filter(
+
+      addPendingEvent: (event: CalendarEventRequest) => {
+        const { accounts, activePubkey } = get();
+        if (!activePubkey) return;
+        const account = accounts[activePubkey];
+        get().updateActiveAccount({
+          pendingEvents: [...account.pendingEvents, event],
+        });
+      },
+
+      removePendingEvent: (idOrIdentifier: string) => {
+        const { accounts, activePubkey } = get();
+        if (!activePubkey) return;
+        const account = accounts[activePubkey];
+        get().updateActiveAccount({
+          pendingEvents: account.pendingEvents.filter(
             (e) =>
               e.identifier !== idOrIdentifier &&
               e.old_event_id !== idOrIdentifier &&
               e.id !== idOrIdentifier
           ),
-        })),
-      clearPendingEvents: () => set({ pendingEvents: [] }),
-      setCachedEvents: (events: ParsedEvent[]) => set({ cachedEvents: events }),
+        });
+      },
+
+      clearPendingEvents: () =>
+        get().updateActiveAccount({ pendingEvents: [] }),
+
+      setCachedEvents: (events: ParsedEvent[]) =>
+        get().updateActiveAccount({ cachedEvents: events }),
+
       setSelectedContactPubkeys: (pubkeys) =>
-        set({ selectedContactPubkeys: pubkeys }),
+        get().updateActiveAccount({ selectedContactPubkeys: pubkeys }),
+
       toggleSelectedContactPubkey: (pk) => {
-        const { selectedContactPubkeys } = get();
+        const { accounts, activePubkey } = get();
+        if (!activePubkey) return;
+        const { selectedContactPubkeys } = accounts[activePubkey];
         if (selectedContactPubkeys.includes(pk)) {
-          set({
+          get().updateActiveAccount({
             selectedContactPubkeys: selectedContactPubkeys.filter(
               (k) => k !== pk
             ),
           });
         } else {
-          set({ selectedContactPubkeys: [...selectedContactPubkeys, pk] });
+          get().updateActiveAccount({
+            selectedContactPubkeys: [...selectedContactPubkeys, pk],
+          });
         }
       },
+
       setInterestedContactPubkeys: (pubkeys) =>
-        set({ interestedContactPubkeys: pubkeys }),
+        get().updateActiveAccount({ interestedContactPubkeys: pubkeys }),
+
       toggleInterestedContactPubkey: (pk) => {
-        const { interestedContactPubkeys, selectedContactPubkeys } = get();
+        const { accounts, activePubkey } = get();
+        if (!activePubkey) return;
+        const { interestedContactPubkeys, selectedContactPubkeys } =
+          accounts[activePubkey];
         if (interestedContactPubkeys.includes(pk)) {
-          set({
+          get().updateActiveAccount({
             interestedContactPubkeys: interestedContactPubkeys.filter(
               (k) => k !== pk
             ),
@@ -215,42 +325,96 @@ export const useAppStore = create<AppState>()(
             ),
           });
         } else {
-          set({ interestedContactPubkeys: [...interestedContactPubkeys, pk] });
+          get().updateActiveAccount({
+            interestedContactPubkeys: [...interestedContactPubkeys, pk],
+          });
         }
       },
+
       setPublicContactPubkeys: (pubkeys) =>
-        set({ publicContactPubkeys: pubkeys }),
+        get().updateActiveAccount({ publicContactPubkeys: pubkeys }),
       setPrivateContactPubkeys: (pubkeys) =>
-        set({ privateContactPubkeys: pubkeys }),
-      setStatusFilters: (filters) => set({ statusFilters: filters }),
+        get().updateActiveAccount({ privateContactPubkeys: pubkeys }),
+
+      setStatusFilters: (filters) =>
+        get().updateActiveAccount({ statusFilters: filters }),
+
       setEmailSettings: (settings) =>
         set((state) => ({
           emailSettings: { ...state.emailSettings, ...settings },
         })),
+
       getAllRelays: () => {
         const state = get();
-        const allRelays = [...state.relays];
-        if (state.syncEnabled && state.localRelay) {
-          if (!allRelays.includes(state.localRelay)) {
-            allRelays.unshift(state.localRelay);
+        const { accounts, activePubkey, localRelay, syncEnabled } = state;
+        const relays = activePubkey ? accounts[activePubkey]?.relays || [] : [];
+        const allRelays = [...relays];
+        if (syncEnabled && localRelay) {
+          if (!allRelays.includes(localRelay)) {
+            allRelays.unshift(localRelay);
           }
         }
         return allRelays;
       },
-      logout: () =>
-        set({
-          nsec: null,
-          clientNsec: null,
-          pubkey: null,
-          selectedCalendarId: null,
-          selectedContactPubkeys: [],
-          interestedContactPubkeys: [],
-          publicContactPubkeys: [],
-          privateContactPubkeys: [],
-        }),
+
+      logout: () => {
+        const { activePubkey } = get();
+        if (activePubkey) {
+          get().removeAccount(activePubkey);
+        }
+      },
     }),
     {
       name: 'calendar-storage',
+      version: 2, // Increment version for migration
+      migrate: (persistedState: any, version: number) => {
+        if (version === 0 || version === 1) {
+          // Migration from single account to multi-account
+          const old = persistedState as any;
+          if (old.pubkey) {
+            const account: UserAccount = {
+              nsec: old.nsec,
+              clientNsec: old.clientNsec,
+              pubkey: old.pubkey,
+              relays: old.relays || DEFAULT_RELAYS,
+              lastSyncTimestamp: old.lastSyncTimestamp,
+              pendingEvents: old.pendingEvents || [],
+              cachedEvents: old.cachedEvents || [],
+              selectedContactPubkeys: old.selectedContactPubkeys || [],
+              interestedContactPubkeys: old.interestedContactPubkeys || [],
+              publicContactPubkeys: old.publicContactPubkeys || [],
+              privateContactPubkeys: old.privateContactPubkeys || [],
+              selectedCalendarId: old.selectedCalendarId,
+              statusFilters: old.statusFilters || {
+                accepted: true,
+                tentative: true,
+                declined: true,
+                self: true,
+              },
+            };
+            return {
+              ...old,
+              accounts: { [old.pubkey]: account },
+              activePubkey: old.pubkey,
+              // Remove old top-level fields
+              nsec: undefined,
+              clientNsec: undefined,
+              pubkey: undefined,
+              relays: undefined,
+              lastSyncTimestamp: undefined,
+              pendingEvents: undefined,
+              cachedEvents: undefined,
+              selectedContactPubkeys: undefined,
+              interestedContactPubkeys: undefined,
+              publicContactPubkeys: undefined,
+              privateContactPubkeys: undefined,
+              selectedCalendarId: undefined,
+              statusFilters: undefined,
+            };
+          }
+        }
+        return persistedState;
+      },
     }
   )
 );

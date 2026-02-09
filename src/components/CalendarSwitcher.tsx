@@ -21,15 +21,25 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
   const { calendars, createCalendar, deleteCalendar } = useCalendars();
   const queryClient = useQueryClient();
   const {
-    selectedCalendarId,
+    activePubkey,
+    accounts,
     setSelectedCalendarId,
-    statusFilters,
     setStatusFilters,
     hideDeclinedEvents,
-    selectedContactPubkeys,
     setSelectedContactPubkeys,
-    interestedContactPubkeys,
   } = useAppStore();
+
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const selectedCalendarId = activeAccount?.selectedCalendarId ?? null;
+  const statusFilters = activeAccount?.statusFilters || {
+    accepted: true,
+    tentative: true,
+    declined: true,
+    self: true,
+  };
+  const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
+  const interestedContactPubkeys =
+    activeAccount?.interestedContactPubkeys || [];
   const [isExpanded, setIsExpanded] = useState(true);
   const [isStatusExpanded, setIsStatusExpanded] = useState(true);
   const [isContactsExpanded, setIsContactsExpanded] = useState(

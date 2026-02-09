@@ -4,12 +4,15 @@ import { nostrApi } from '@/lib/api';
 
 export function useBackgroundSubscription() {
   const {
-    pubkey,
-    nsec,
+    activePubkey,
+    accounts,
     subscriptionEnabled,
     subscriptionNotificationEnabled,
     getAllRelays,
   } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const nsec = activeAccount?.nsec;
 
   useEffect(() => {
     const updateSubscriptionSettings = async () => {
