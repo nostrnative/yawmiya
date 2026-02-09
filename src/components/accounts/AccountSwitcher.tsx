@@ -1,14 +1,16 @@
 import { useAppStore } from '@/lib/store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { nostrApi } from '@/lib/api';
-import { User, LogOut, Plus, CheckCircle2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { User, LogOut, CheckCircle2 } from 'lucide-react';
 
-export default function AccountSwitcher() {
+interface AccountSwitcherProps {
+  onSelect?: () => void;
+}
+
+export default function AccountSwitcher({ onSelect }: AccountSwitcherProps) {
   const { accounts, activePubkey, switchAccount, removeAccount, getAllRelays } =
     useAppStore();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   const accountList = Object.values(accounts);
 
@@ -30,6 +32,7 @@ export default function AccountSwitcher() {
   const handleSwitch = (pubkey: string) => {
     switchAccount(pubkey);
     queryClient.clear(); // Ensure total isolation
+    onSelect?.();
   };
 
   const handleLogout = (pubkey: string, e: React.MouseEvent) => {
@@ -40,26 +43,11 @@ export default function AccountSwitcher() {
     }
   };
 
-  const handleAddAccount = () => {
-    // Navigate to settings which now defaults to "Connect Identity" if we force it
-    // Or we could have a dedicated login route.
-    // For now, let's use the logout-state logic in Settings.
-    navigate('/settings');
-  };
-
   return (
     <div className='space-y-3 p-4'>
-      <div className='mb-2 flex items-center justify-between'>
-        <h3 className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
-          Accounts
-        </h3>
-        <button
-          onClick={handleAddAccount}
-          className='rounded-lg p-1 text-zinc-500 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
-        >
-          <Plus size={18} />
-        </button>
-      </div>
+      <h3 className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
+        Accounts
+      </h3>
 
       <div className='space-y-2'>
         {accountList.map((acc) => {

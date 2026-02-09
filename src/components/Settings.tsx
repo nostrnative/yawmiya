@@ -17,6 +17,7 @@ import {
   Mail,
   Plus,
   X,
+  Users,
 } from 'lucide-react';
 
 import { SettingItem } from './settings/shared';
@@ -36,6 +37,7 @@ export default function Settings() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showAddAccount, setShowAddAccount] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: userProfile } = useQuery({
@@ -188,7 +190,7 @@ export default function Settings() {
   return (
     <div className='h-full overflow-y-auto pt-[env(safe-area-inset-top)]'>
       {showAddAccount && (
-        <div className='fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm'>
+        <div className='fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm'>
           <div className='relative w-full max-w-md'>
             <button
               onClick={() => setShowAddAccount(false)}
@@ -203,6 +205,52 @@ export default function Settings() {
           </div>
         </div>
       )}
+
+      {showAccountModal && (
+        <div
+          className='fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center'
+          onClick={() => setShowAccountModal(false)}
+        >
+          <div
+            className='flex max-h-[85vh] w-full flex-col rounded-t-3xl border border-zinc-200 bg-white p-6 pb-12 shadow-2xl sm:max-w-md sm:rounded-3xl sm:pb-6 dark:border-zinc-800 dark:bg-zinc-950'
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className='mb-6 flex items-center justify-between'>
+              <div>
+                <h3 className='text-xl font-bold text-zinc-900 dark:text-zinc-50'>
+                  Switch Account
+                </h3>
+                <p className='text-xs text-zinc-500'>
+                  Manage your connected identities
+                </p>
+              </div>
+              <button
+                onClick={() => setShowAccountModal(false)}
+                className='rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+              >
+                <X className='h-5 w-5' />
+              </button>
+            </div>
+
+            <div className='flex-1 overflow-y-auto'>
+              <AccountSwitcher onSelect={() => setShowAccountModal(false)} />
+
+              <button
+                onClick={() => {
+                  setShowAccountModal(false);
+                  setShowAddAccount(true);
+                  setInputNsec('');
+                }}
+                className='mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-zinc-100 bg-zinc-50 py-4 text-sm font-bold text-zinc-900 transition-all hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800'
+              >
+                <Plus size={18} />
+                Add New Account
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className='mx-auto max-w-3xl'>
         <div className='sticky top-0 z-10 bg-zinc-50 px-4 py-4 dark:bg-zinc-900'>
           <div className='flex items-center gap-4'>
@@ -261,47 +309,12 @@ export default function Settings() {
           </div>
 
           <div className='space-y-2 px-4'>
-            <div className='mb-4 flex items-center justify-between px-2'>
-              <h3 className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
-                Accounts
-              </h3>
-              <button
-                onClick={() => {
-                  // This is already the behavior of connect identity button
-                  // but we make it explicit here if needed.
-                }}
-                className='text-[10px] font-bold text-indigo-600 uppercase hover:text-indigo-500'
-              >
-                Manage
-              </button>
-            </div>
-
-            <div className='mb-6'>
-              <AccountSwitcher />
-              <button
-                onClick={() => {
-                  // Force show the login UI by clearing input and potentially a local state
-                  setInputNsec('');
-                  // Since nsec is now derived from activePubkey,
-                  // to show the login screen we'd need to "simulate" no nsec
-                  // but we want to stay logged in.
-                  // Actually, the Settings page already handles !nsec by showing the login form.
-                  // But here nsec is truthy. We need a way to show the "Connect another" form.
-                  setShowAddAccount(true);
-                }}
-                className='mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-200 py-3 text-sm font-bold text-zinc-500 transition-all hover:border-indigo-300 hover:bg-indigo-50/30 hover:text-indigo-600 dark:border-zinc-800 dark:hover:border-indigo-900/50 dark:hover:bg-indigo-500/5'
-              >
-                <Plus size={16} />
-                Add Another Account
-              </button>
-            </div>
-
-            <div className='mb-4 px-2'>
-              <h3 className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
-                Settings
-              </h3>
-            </div>
-
+            <SettingItem
+              label='Switch Account'
+              description={`Logged in as ${userProfile?.display_name || userProfile?.name || 'Anon'}`}
+              icon={Users}
+              onClick={() => setShowAccountModal(true)}
+            />
             <SettingItem
               label='Identity & Keys'
               description='Keep your private keys confidential and safe.'
