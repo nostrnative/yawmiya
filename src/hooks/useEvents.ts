@@ -270,7 +270,6 @@ export function useEvents(
           addPendingEvent({
             ...event,
             id: event.old_event_id || `pending-${Date.now()}-${Math.random()}`,
-            isPending: true,
           });
         }
       });
@@ -346,7 +345,7 @@ export function useEvents(
             (req.old_event_id && p.id === req.old_event_id) ||
             (req.identifier && p.identifier === req.identifier)
         );
-        if (pending) {
+        if (pending && pending.id) {
           removePendingEvent(pending.id);
         }
       });

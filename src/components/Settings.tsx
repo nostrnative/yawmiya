@@ -14,6 +14,7 @@ import {
   Bell,
   Palette,
   ChevronLeft,
+  Mail,
 } from 'lucide-react';
 
 import { SettingItem } from './settings/shared';
@@ -268,6 +269,12 @@ export default function Settings() {
             description='Control your visibility and filtering.'
             icon={Shield}
             onClick={() => navigate('/settings/privacy')}
+          />
+          <SettingItem
+            label='Email Integration'
+            description='SMTP, LLM Agents and Paid Services.'
+            icon={Mail}
+            onClick={() => navigate('/settings/email')}
           />
         </div>
 

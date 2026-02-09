@@ -125,6 +125,21 @@ export default function EditEventModal({
   // Private State
   const [isPrivate, setIsPrivate] = useState(false);
 
+  // Email Notification State
+  const { emailSettings } = useAppStore();
+  const [emailMethod, setEmailMethod] = useState<
+    'smtp' | 'llm' | 'service' | 'none'
+  >(emailSettings.method === 'service' ? 'none' : emailSettings.method);
+  const [emailServicePayment, setEmailServicePayment] = useState<
+    'ecash' | 'lightning'
+  >(emailSettings.serviceSettings.paymentMethod);
+  const [emailNotifications, setEmailNotifications] = useState<string[]>(
+    initialEvent?.emailNotifications || [
+      ...(emailSettings?.publicEmails || []),
+      ...(emailSettings?.privateEmails || []),
+    ]
+  );
+
   // UI State
   const { pubkey, getAllRelays } = useAppStore();
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -185,6 +200,17 @@ export default function EditEventModal({
         setColor(initialEvent.color || '#3b82f6');
         setReminderMinutes(initialEvent.reminderMinutes || 0);
         setSelectedInvitees(initialEvent.invitees);
+        setEmailMethod(initialEvent.emailMethod || emailSettings.method);
+        setEmailServicePayment(
+          initialEvent.emailServicePayment ||
+            emailSettings.serviceSettings.paymentMethod
+        );
+        setEmailNotifications(
+          initialEvent.emailNotifications || [
+            ...(emailSettings?.publicEmails || []),
+            ...(emailSettings?.privateEmails || []),
+          ]
+        );
         setStartTzid(initialEvent.startTzid || '');
         setEndTzid(initialEvent.endTzid || '');
         // Detect frequency and until date from series if missing on current occurrence
@@ -314,6 +340,12 @@ export default function EditEventModal({
     setRepeatFreq('none');
     setRepeatUntil('');
     setSelectedInvitees([]);
+    setEmailMethod(emailSettings.method);
+    setEmailServicePayment(emailSettings.serviceSettings.paymentMethod);
+    setEmailNotifications([
+      ...(emailSettings?.publicEmails || []),
+      ...(emailSettings?.privateEmails || []),
+    ]);
     setIsPrivate(false);
     setEventType('time');
     setStartTimeStr('');
@@ -470,6 +502,10 @@ export default function EditEventModal({
           calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
         p_tags: isPrivate ? [] : selectedInvitees,
         is_private: isPrivate,
+        email_notifications: emailNotifications,
+        email_method: emailMethod,
+        email_service_payment:
+          emailMethod === 'service' ? emailServicePayment : undefined,
       };
 
       // Add timezone information if provided
@@ -634,7 +670,7 @@ export default function EditEventModal({
                   disabled={isSubmitting}
                 >
                   <Bell className='mr-2 h-4 w-4' />
-                  Remind
+                  Notify
                 </Button>
               </div>
             )}

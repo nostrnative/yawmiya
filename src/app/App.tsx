@@ -21,6 +21,7 @@ import { SyncSettings } from '@/components/settings/SyncSettings';
 import { CalendarSettings } from '@/components/settings/CalendarSettings';
 import { ContactSettings } from '@/components/settings/ContactSettings';
 import { PrivacySettings } from '@/components/settings/PrivacySettings';
+import { EmailSettings } from '@/components/settings/EmailSettings';
 import { useCalendars } from '@/hooks/useCalendars';
 import { useCalendarContacts } from '@/hooks/useCalendarContacts';
 
@@ -142,6 +143,7 @@ function AppContent() {
           <Route path='/settings/calendars' element={<CalendarsWrapper />} />
           <Route path='/settings/contacts' element={<ContactsWrapper />} />
           <Route path='/settings/privacy' element={<PrivacyWrapper />} />
+          <Route path='/settings/email' element={<EmailWrapper />} />
           <Route path='*' element={<Navigate to='/' replace />} />
         </Routes>
       </div>
@@ -402,6 +404,14 @@ function PrivacyWrapper() {
         logout={logout}
         onBack={() => window.history.back()}
       />
+    </div>
+  );
+}
+
+function EmailWrapper() {
+  return (
+    <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
+      <EmailSettings onBack={() => window.history.back()} />
     </div>
   );
 }

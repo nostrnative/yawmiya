@@ -22,6 +22,9 @@ export interface ParsedEvent {
   until?: number;
   startTzid?: string;
   endTzid?: string;
+  emailNotifications?: string[];
+  emailMethod?: 'smtp' | 'llm' | 'service' | 'none';
+  emailServicePayment?: 'ecash' | 'lightning';
 }
 
 export interface ParsedCalendar {
@@ -55,6 +58,9 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   let until: number | undefined;
   let startTzid: string | undefined;
   let endTzid: string | undefined;
+  const emailNotifications: string[] = [];
+  let emailMethod: 'smtp' | 'llm' | 'service' | 'none' | undefined;
+  let emailServicePayment: 'ecash' | 'lightning' | undefined;
 
   for (const tag of event.tags) {
     const [tagName, value] = tag;
@@ -70,6 +76,17 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     if (tagName === 'until') until = parseInt(value);
     if (tagName === 'start_tzid') startTzid = value;
     if (tagName === 'end_tzid') endTzid = value;
+    if (tagName === 'email_notification') emailNotifications.push(value);
+    if (tagName === 'email_method') {
+      if (['smtp', 'llm', 'service', 'none'].includes(value)) {
+        emailMethod = value as 'smtp' | 'llm' | 'service' | 'none';
+      }
+    }
+    if (tagName === 'email_service_payment') {
+      if (['ecash', 'lightning'].includes(value)) {
+        emailServicePayment = value as 'ecash' | 'lightning';
+      }
+    }
     if (tagName === 'p') invitees.push(value);
     if (tagName === 'a' && value.startsWith('31924:')) {
       const parts = value.split(':');
@@ -103,6 +120,9 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     until,
     startTzid,
     endTzid,
+    emailNotifications,
+    emailMethod,
+    emailServicePayment,
   };
 }
 

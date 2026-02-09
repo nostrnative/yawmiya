@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import * as nostr from 'tauri-plugin-nostrnative';
 
 export interface CalendarEventRequest {
+  id?: string;
   title: string;
   description?: string;
   start: number;
@@ -21,6 +22,9 @@ export interface CalendarEventRequest {
   use_different_timestamp?: boolean;
   start_tzid?: string;
   end_tzid?: string;
+  email_notifications?: string[];
+  email_method?: 'smtp' | 'llm' | 'service' | 'none';
+  email_service_payment?: 'ecash' | 'lightning';
 }
 
 export interface CalendarRequest {
@@ -316,5 +320,54 @@ export const nostrApi = {
 
   getAppVersion: async (): Promise<string> => {
     return await invoke('get_app_version');
+  },
+
+  sendEmail: async (
+    config: {
+      server: string;
+      port: number;
+      username: string;
+      password: string;
+      from_email: string;
+    },
+    recipient: string,
+    subject: string,
+    body: string
+  ): Promise<void> => {
+    return await invoke('send_email', { config, recipient, subject, body });
+  },
+
+  sendEmailViaLlm: async (
+    config: {
+      instruction: string;
+    },
+    recipient: string,
+    subject: string,
+    body: string
+  ): Promise<void> => {
+    return await invoke('send_email_via_llm', {
+      config,
+      recipient,
+      subject,
+      body,
+    });
+  },
+
+  sendEmailViaService: async (
+    config: {
+      endpoint: string;
+      api_key: string;
+      payment_method: string;
+    },
+    recipient: string,
+    subject: string,
+    body: string
+  ): Promise<void> => {
+    return await invoke('send_email_via_service', {
+      config,
+      recipient,
+      subject,
+      body,
+    });
   },
 };

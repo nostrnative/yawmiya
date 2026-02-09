@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { CalendarEventRequest } from './api';
+import { ParsedEvent } from './nostr-utils';
 
 interface AppState {
   nsec: string | null;
@@ -21,8 +23,8 @@ interface AppState {
   lastSyncTimestamp: number | null;
   lastNotificationVisit: number;
   lastNotificationCollectedAt: number;
-  pendingEvents: any[];
-  cachedEvents: any[];
+  pendingEvents: CalendarEventRequest[];
+  cachedEvents: ParsedEvent[];
   selectedContactPubkeys: string[];
   interestedContactPubkeys: string[];
   publicContactPubkeys: string[];
@@ -32,6 +34,24 @@ interface AppState {
     tentative: boolean;
     declined: boolean;
     self: boolean;
+  };
+  emailSettings: {
+    method: 'smtp' | 'llm' | 'service' | 'none';
+    smtp: {
+      host: string;
+      port: number;
+      user: string;
+      pass: string;
+      from: string;
+    };
+    llmInstruction: string;
+    serviceSettings: {
+      endpoint: string;
+      apiKey: string;
+      paymentMethod: 'ecash' | 'lightning';
+    };
+    publicEmails: string[];
+    privateEmails: string[];
   };
   setCredentials: (nsec: string, pubkey: string, clientNsec?: string) => void;
   setRelays: (relays: string[]) => void;
@@ -50,16 +70,17 @@ interface AppState {
   setLastSyncTimestamp: (timestamp: number | null) => void;
   setLastNotificationVisit: (timestamp: number) => void;
   setLastNotificationCollectedAt: (timestamp: number) => void;
-  addPendingEvent: (event: any) => void;
+  addPendingEvent: (event: CalendarEventRequest) => void;
   removePendingEvent: (eventId: string) => void;
   clearPendingEvents: () => void;
-  setCachedEvents: (events: any[]) => void;
+  setCachedEvents: (events: ParsedEvent[]) => void;
   setSelectedContactPubkeys: (pubkeys: string[]) => void;
   toggleSelectedContactPubkey: (pubkey: string) => void;
   setInterestedContactPubkeys: (pubkeys: string[]) => void;
   toggleInterestedContactPubkey: (pubkey: string) => void;
   setPublicContactPubkeys: (pubkeys: string[]) => void;
   setPrivateContactPubkeys: (pubkeys: string[]) => void;
+  setEmailSettings: (settings: Partial<AppState['emailSettings']>) => void;
   setStatusFilters: (filters: {
     accepted: boolean;
     tentative: boolean;
@@ -109,6 +130,25 @@ export const useAppStore = create<AppState>()(
         declined: true,
         self: true,
       },
+      emailSettings: {
+        method: 'none',
+        smtp: {
+          host: '',
+          port: 587,
+          user: '',
+          pass: '',
+          from: '',
+        },
+        llmInstruction:
+          'Please send an email about this calendar event to the specified recipients.',
+        serviceSettings: {
+          endpoint: '',
+          apiKey: '',
+          paymentMethod: 'lightning',
+        },
+        publicEmails: [],
+        privateEmails: [],
+      },
       setCredentials: (nsec, pubkey, clientNsec) =>
         set({ nsec, pubkey, clientNsec: clientNsec || null }),
       setRelays: (relays) => set({ relays }),
@@ -134,14 +174,16 @@ export const useAppStore = create<AppState>()(
         set({ lastNotificationVisit: timestamp }),
       setLastNotificationCollectedAt: (timestamp) =>
         set({ lastNotificationCollectedAt: timestamp }),
-      addPendingEvent: (event) =>
+      addPendingEvent: (event: CalendarEventRequest) =>
         set((state) => ({ pendingEvents: [...state.pendingEvents, event] })),
-      removePendingEvent: (eventId) =>
+      removePendingEvent: (eventId: string) =>
         set((state) => ({
-          pendingEvents: state.pendingEvents.filter((e) => e.id !== eventId),
+          pendingEvents: state.pendingEvents.filter(
+            (e) => e.identifier !== eventId
+          ),
         })),
       clearPendingEvents: () => set({ pendingEvents: [] }),
-      setCachedEvents: (events) => set({ cachedEvents: events }),
+      setCachedEvents: (events: ParsedEvent[]) => set({ cachedEvents: events }),
       setSelectedContactPubkeys: (pubkeys) =>
         set({ selectedContactPubkeys: pubkeys }),
       toggleSelectedContactPubkey: (pk) => {
@@ -178,6 +220,10 @@ export const useAppStore = create<AppState>()(
       setPrivateContactPubkeys: (pubkeys) =>
         set({ privateContactPubkeys: pubkeys }),
       setStatusFilters: (filters) => set({ statusFilters: filters }),
+      setEmailSettings: (settings) =>
+        set((state) => ({
+          emailSettings: { ...state.emailSettings, ...settings },
+        })),
       getAllRelays: () => {
         const state = get();
         const allRelays = [...state.relays];

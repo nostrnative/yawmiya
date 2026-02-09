@@ -1,5 +1,6 @@
 mod reminders;
 mod subscription_service;
+mod email;
 
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;
@@ -115,6 +116,9 @@ pub fn run() {
             update_subscription_settings,
             is_subscription_running,
             get_app_version,
+            email::send_email,
+            email::send_email_via_llm,
+            email::send_email_via_service,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
