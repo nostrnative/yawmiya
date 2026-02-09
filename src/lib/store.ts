@@ -176,10 +176,13 @@ export const useAppStore = create<AppState>()(
         set({ lastNotificationCollectedAt: timestamp }),
       addPendingEvent: (event: CalendarEventRequest) =>
         set((state) => ({ pendingEvents: [...state.pendingEvents, event] })),
-      removePendingEvent: (eventId: string) =>
+      removePendingEvent: (idOrIdentifier: string) =>
         set((state) => ({
           pendingEvents: state.pendingEvents.filter(
-            (e) => e.identifier !== eventId
+            (e) =>
+              e.identifier !== idOrIdentifier &&
+              e.old_event_id !== idOrIdentifier &&
+              e.id !== idOrIdentifier
           ),
         })),
       clearPendingEvents: () => set({ pendingEvents: [] }),

@@ -245,9 +245,6 @@ export function useEvents(
         use_different_timestamp: useDifferentTimestamp,
       }));
 
-      // We do NOT catch here anymore. Let the error propagate so
-      // the mutation status is 'error', but we will handle the UI
-      // closure in Calendar.tsx
       return await nostrApi.publishBatchEvents(
         nsec,
         getAllRelays(),
@@ -256,7 +253,13 @@ export function useEvents(
       );
     },
     onMutate: async (newEvents) => {
+      // Cancel any outgoing refetches (so they don't overwrite our optimistic update)
       await queryClient.cancelQueries({ queryKey: ['events'] });
+
+      // Snapshot the previous value
+      const previousEvents = queryClient.getQueriesData({
+        queryKey: ['events'],
+      });
 
       // PERSIST to store immediately so they survive a crash/refresh
       newEvents.forEach((event) => {
@@ -274,35 +277,24 @@ export function useEvents(
         }
       });
 
-      const previousEvents = queryClient.getQueriesData({
-        queryKey: ['events'],
-      });
-
+      // Optimistically update to the cache
       queryClient.setQueriesData(
         { queryKey: ['events'] },
         (old: ParsedEvent[] | undefined) => {
-          if (!old) return undefined;
+          if (!old) return [];
 
           let updatedList = [...old];
 
           newEvents.forEach((req) => {
-            // If editing, remove old event first
-            if (req.old_event_id) {
-              updatedList = updatedList.filter(
-                (e) => e.id !== req.old_event_id
-              );
-            } else if (req.identifier) {
-              // Try to remove by identifier if checking purely for update by d-tag (optional safety)
-              // But usually old_event_id is passed for edits.
-              // If not passed, we might duplicate if we don't check identifier.
-              // Let's filter by identifier if it exists to be safe for updates/overwrites
-              updatedList = updatedList.filter(
-                (e) => e.identifier !== req.identifier || e.pubkey !== pubkey
-              );
-            }
+            // Remove old version if it exists (by ID or identifier)
+            updatedList = updatedList.filter(
+              (e) =>
+                e.id !== req.old_event_id &&
+                !(e.identifier === req.identifier && e.pubkey === pubkey)
+            );
 
             const tempEvent: ParsedEvent = {
-              id: req.old_event_id || `temp-${Date.now()}-${Math.random()}`, // Use old ID or temp
+              id: req.old_event_id || `temp-${Date.now()}-${Math.random()}`,
               title: req.title,
               description: req.description || '',
               start: req.start,
@@ -335,22 +327,18 @@ export function useEvents(
         });
       }
     },
-    onSuccess: (_data, variables) => {
-      // If successful, remove from pending if they were there
-      variables.forEach((req) => {
-        // Use a more robust check for pending events
-        const state = useAppStore.getState();
-        const pending = state.pendingEvents.find(
-          (p) =>
-            (req.old_event_id && p.id === req.old_event_id) ||
-            (req.identifier && p.identifier === req.identifier)
-        );
-        if (pending && pending.id) {
-          removePendingEvent(pending.id);
-        }
+    onSuccess: (ids, variables) => {
+      // If successful, remove from pending
+      variables.forEach((req, index) => {
+        const publishedId = ids[index];
+        // Remove from pending store
+        if (req.old_event_id) removePendingEvent(req.old_event_id);
+        if (req.identifier) removePendingEvent(req.identifier);
+        if (publishedId) removePendingEvent(publishedId);
       });
     },
     onSettled: () => {
+      // Force a refetch to ensure we have the real data from relays
       queryClient.invalidateQueries({ queryKey: ['events'] });
     },
   });
@@ -378,7 +366,7 @@ export function useEvents(
       queryClient.setQueriesData(
         { queryKey: ['events'] },
         (old: ParsedEvent[] | undefined) => {
-          if (!old) return undefined;
+          if (!old) return [];
           return old.filter((event) => !idsToDelete.includes(event.id));
         }
       );
@@ -421,6 +409,8 @@ export function useEvents(
 
     // Add relay/cached events first
     relayEvents.forEach((e) => {
+      // If there's a pending event with the same identifier, we might want to skip the relay version
+      // if the relay version is older. But usually, relayEvents is already filtered for uniqueness.
       finalEvents.push(e);
       if (e.identifier) seenIdentifiers.add(e.identifier);
       seenIds.add(e.id);
@@ -430,11 +420,12 @@ export function useEvents(
     pendingEvents.forEach((p) => {
       const isAlreadyPresent =
         (p.identifier && seenIdentifiers.has(p.identifier)) ||
-        seenIds.has(p.id);
+        (p.id && seenIds.has(p.id)) ||
+        (p.old_event_id && seenIds.has(p.old_event_id));
 
       if (!isAlreadyPresent) {
         finalEvents.push({
-          id: p.id,
+          id: p.id || `pending-${Date.now()}`,
           title: p.title,
           description: p.description || '',
           start: p.start,

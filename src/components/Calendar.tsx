@@ -225,10 +225,8 @@ export default function Calendar() {
               <button
                 onClick={async () => {
                   setIsRefreshing(true);
-                  const scrollPos = window.scrollY;
                   await refetch();
-                  window.location.reload();
-                  window.scrollTo(0, scrollPos);
+                  setIsRefreshing(false);
                 }}
                 className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 title='Refresh events'
@@ -361,10 +359,8 @@ export default function Calendar() {
               <button
                 onClick={async () => {
                   setIsRefreshing(true);
-                  const scrollPos = window.scrollY;
                   await refetch();
-                  window.location.reload();
-                  window.scrollTo(0, scrollPos);
+                  setIsRefreshing(false);
                 }}
                 className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                 title='Refresh events'
