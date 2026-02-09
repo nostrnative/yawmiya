@@ -26,13 +26,21 @@ export function useCalendarContacts() {
 
       const publicList =
         events
-          .find((e) => !e.is_private)
+          .find((e) =>
+            e.tags.some(
+              (t) => t[0] === 'd' && t[1] === 'calendar-contacts-public'
+            )
+          )
           ?.tags.filter((t) => t[0] === 'p')
           .map((t) => t[1]) || [];
 
       const privateList =
         events
-          .find((e) => e.is_private)
+          .find((e) =>
+            e.tags.some(
+              (t) => t[0] === 'd' && t[1] === 'calendar-contacts-private'
+            )
+          )
           ?.private_tags?.filter((t: string[]) => t[0] === 'p')
           .map((t: string[]) => t[1]) || [];
 
@@ -42,6 +50,9 @@ export function useCalendarContacts() {
       return events;
     },
     enabled: !!pubkey,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
   });
 
   const updateContactListMutation = useMutation({

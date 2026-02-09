@@ -23,7 +23,51 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
     emailSettings,
     setEmailSettings,
   } = useAppStore();
-  const { updateContactList } = useCalendarContacts();
+  const { updateContactList, contactLists: rawContactLists } =
+    useCalendarContacts();
+  console.log('contact: ', rawContactLists);
+
+  const contactLists = {
+    publicContacts:
+      rawContactLists
+        .find((e) =>
+          e.tags.some(
+            (t) => t[0] === 'd' && t[1] === 'calendar-contacts-public'
+          )
+        )
+        ?.tags.filter((t) => t[0] === 'p' && !t[1].includes('@'))
+        .map((t) => t[1]) || [],
+    privateContacts:
+      rawContactLists
+        .find((e) =>
+          e.tags.some(
+            (t) => t[0] === 'd' && t[1] === 'calendar-contacts-private'
+          )
+        )
+        ?.private_tags?.filter(
+          (t: string[]) => t[0] === 'p' && !t[1].includes('@')
+        )
+        .map((t: string[]) => t[1]) || [],
+    publicEmails:
+      rawContactLists
+        .find((e) =>
+          e.tags.some((t) => t[0] === 'd' && t[1] === 'calendar-emails-public')
+        )
+        ?.tags.filter(
+          (t) => t[0] === 'email' || (t[0] === 'p' && t[1].includes('@'))
+        )
+        .map((t) => t[1]) || [],
+    privateEmails:
+      rawContactLists
+        .find((e) =>
+          e.tags.some((t) => t[0] === 'd' && t[1] === 'calendar-emails-private')
+        )
+        ?.private_tags?.filter(
+          (t: string[]) =>
+            t[0] === 'email' || (t[0] === 'p' && t[1].includes('@'))
+        )
+        .map((t: string[]) => t[1]) || [],
+  };
 
   const [showAddModal, setShowAddModal] = useState<{
     type: 'public' | 'private';
@@ -293,6 +337,24 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
       <div className='space-y-8 py-6'>
         {/* Nostr Section */}
         <div className='space-y-6'>
+          <div className='relative overflow-hidden rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-900/40'>
+            <div className='relative z-10 space-y-2'>
+              <p className='text-sm leading-relaxed font-medium text-zinc-700 dark:text-zinc-300'>
+                Add Nostr contacts to your follow lists for seamless event
+                notifications.
+              </p>
+              <div className='flex items-center gap-3 text-[11px] font-bold tracking-wider uppercase'>
+                <span className='flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400'>
+                  <div className='h-1.5 w-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400' />
+                  Public: Plain Text
+                </span>
+                <span className='flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400'>
+                  <div className='h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400' />
+                  Private: Encrypted
+                </span>
+              </div>
+            </div>
+          </div>
           <div className='space-y-3'>
             <div className='flex items-center justify-between px-1'>
               <h4 className='text-xs font-black tracking-widest text-zinc-400 uppercase'>
@@ -308,7 +370,9 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
               </button>
             </div>
             <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
-              {publicContactPubkeys.map((pk) => renderContact(pk, 'public'))}
+              {contactLists.publicContacts.map((pk) =>
+                renderContact(pk, 'public')
+              )}
             </div>
           </div>
           <div className='space-y-3'>
@@ -326,13 +390,33 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
               </button>
             </div>
             <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
-              {privateContactPubkeys.map((pk) => renderContact(pk, 'private'))}
+              {contactLists.privateContacts.map((pk) =>
+                renderContact(pk, 'private')
+              )}
             </div>
           </div>
         </div>
 
         {/* Email Section */}
         <div className='space-y-6 border-t border-zinc-100 pt-8 dark:border-zinc-800'>
+          <div className='relative overflow-hidden rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-900/40'>
+            <div className='relative z-10 space-y-2'>
+              <p className='text-sm leading-relaxed font-medium text-zinc-700 dark:text-zinc-300'>
+                Add email addresses for participants who prefer email
+                notifications and invites.
+              </p>
+              <div className='flex items-center gap-3 text-[11px] font-bold tracking-wider uppercase'>
+                <span className='flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400'>
+                  <div className='h-1.5 w-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400' />
+                  Public: Plain Text
+                </span>
+                <span className='flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400'>
+                  <div className='h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400' />
+                  Private: Encrypted
+                </span>
+              </div>
+            </div>
+          </div>
           <div className='space-y-3'>
             <div className='flex items-center justify-between px-1'>
               <div className='flex items-center gap-2'>
@@ -351,9 +435,7 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
               </button>
             </div>
             <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
-              {emailSettings?.publicEmails?.map((e) =>
-                renderEmail(e, 'public')
-              )}
+              {contactLists.publicEmails.map((e) => renderEmail(e, 'public'))}
             </div>
           </div>
 
@@ -375,9 +457,7 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
               </button>
             </div>
             <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
-              {emailSettings?.privateEmails?.map((e) =>
-                renderEmail(e, 'private')
-              )}
+              {contactLists.privateEmails.map((e) => renderEmail(e, 'private'))}
             </div>
           </div>
         </div>
