@@ -5,6 +5,7 @@ interface SettingPageProps {
   description?: string;
   children: React.ReactNode;
   onBack: () => void;
+  headerActions?: React.ReactNode;
 }
 
 export function SettingPage({
@@ -12,6 +13,7 @@ export function SettingPage({
   description,
   children,
   onBack,
+  headerActions,
 }: SettingPageProps) {
   return (
     <div className='mx-auto min-h-full max-w-3xl pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'>
@@ -23,7 +25,7 @@ export function SettingPage({
           >
             <ChevronLeft className='h-6 w-6 text-zinc-600 dark:text-zinc-400' />
           </button>
-          <div>
+          <div className='flex-1'>
             <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
               {title}
             </h2>
@@ -31,6 +33,7 @@ export function SettingPage({
               <p className='text-sm text-zinc-500'>{description}</p>
             )}
           </div>
+          {headerActions && <div>{headerActions}</div>}
         </div>
       </div>
       <div className='px-4'>

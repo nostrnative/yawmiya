@@ -1,11 +1,11 @@
 import { SettingPage } from './shared';
 import { formatPubkey } from '@/lib/utils';
-import { User, Trash2, X, Search, Loader2, Mail } from 'lucide-react';
+import { User, Trash2, X, Search, Loader2, Mail, RefreshCw } from 'lucide-react';
 import { UserProfile } from '@/lib/api';
 import { nostrApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCalendarContacts } from '@/hooks/useCalendarContacts';
 
 interface ContactSettingsProps {
@@ -14,6 +14,7 @@ interface ContactSettingsProps {
 }
 
 export function ContactSettings({ onBack, description }: ContactSettingsProps) {
+  const queryClient = useQueryClient();
   const {
     publicContactPubkeys,
     privateContactPubkeys,
@@ -26,6 +27,24 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
   const { updateContactList, contactLists: rawContactLists } =
     useCalendarContacts();
   console.log('contact: ', rawContactLists);
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      // Refetch all related queries using queryClient
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['calendarContactLists', pubkey] }),
+        queryClient.invalidateQueries({ queryKey: ['contacts', pubkey] }),
+        queryClient.invalidateQueries({ queryKey: ['followProfiles'] }),
+        queryClient.invalidateQueries({ queryKey: ['allProfiles'] }),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const contactLists = {
     publicContacts:
@@ -333,7 +352,25 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
   const profiles = profilesQuery.data || {};
 
   return (
-    <SettingPage title='Follow Lists' description={description} onBack={onBack}>
+    <SettingPage
+      title='Follow Lists'
+      description={description}
+      onBack={onBack}
+      headerActions={
+        <button
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          className='rounded-full p-2 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:hover:bg-zinc-800'
+          aria-label='Refresh'
+        >
+          {isRefreshing ? (
+            <Loader2 size={20} className='animate-spin text-zinc-600 dark:text-zinc-400' />
+          ) : (
+            <RefreshCw size={20} className='text-zinc-600 dark:text-zinc-400' />
+          )}
+        </button>
+      }
+    >
       <div className='space-y-8 py-6'>
         {/* Nostr Section */}
         <div className='space-y-6'>
