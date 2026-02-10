@@ -1,7 +1,8 @@
 import { useAppStore } from '@/lib/store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { nostrApi } from '@/lib/api';
-import { User, LogOut, CheckCircle2 } from 'lucide-react';
+import { User, Trash2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
 
 interface AccountSwitcherProps {
   onSelect?: () => void;
@@ -11,6 +12,7 @@ export default function AccountSwitcher({ onSelect }: AccountSwitcherProps) {
   const { accounts, activePubkey, switchAccount, removeAccount, getAllRelays } =
     useAppStore();
   const queryClient = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const accountList = Object.values(accounts);
 
@@ -35,16 +37,47 @@ export default function AccountSwitcher({ onSelect }: AccountSwitcherProps) {
     onSelect?.();
   };
 
-  const handleLogout = (pubkey: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (confirm('Are you sure you want to remove this account?')) {
-      removeAccount(pubkey);
+  const handleConfirmDelete = () => {
+    if (confirmDelete) {
+      removeAccount(confirmDelete);
       queryClient.clear();
+      setConfirmDelete(null);
     }
   };
 
   return (
     <div className='space-y-3 p-4'>
+      {confirmDelete && (
+        <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm'>
+          <div className='w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950'>
+            <div className='mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-900/20'>
+              <AlertTriangle size={24} />
+            </div>
+            <h3 className='text-lg font-bold text-zinc-900 dark:text-zinc-50'>
+              Remove Account?
+            </h3>
+            <p className='mt-2 text-sm text-zinc-500'>
+              This will remove the identity and its local cache. You can always
+              re-add it using your private key.
+            </p>
+            <div className='mt-6 flex gap-3'>
+              <button
+                onClick={() => setConfirmDelete(null)}
+                className='flex-1 rounded-xl border border-zinc-100 bg-zinc-50 py-3 text-sm font-bold text-zinc-900 transition-all hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800'
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDelete}
+                className='flex-1 rounded-xl bg-red-600 py-3 text-sm font-bold text-white shadow-lg shadow-red-500/20 transition-all hover:bg-red-700'
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <h3 className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
         Accounts
       </h3>
@@ -93,10 +126,13 @@ export default function AccountSwitcher({ onSelect }: AccountSwitcherProps) {
               </div>
 
               <button
-                onClick={(e) => handleLogout(acc.pubkey!, e)}
-                className='rounded-xl p-2 text-zinc-400 opacity-0 transition-all group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20'
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConfirmDelete(acc.pubkey!);
+                }}
+                className='rounded-xl p-2 text-zinc-400 transition-all hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20'
               >
-                <LogOut size={16} />
+                <Trash2 size={16} />
               </button>
             </div>
           );
