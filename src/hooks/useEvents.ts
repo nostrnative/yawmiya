@@ -115,19 +115,6 @@ export function useEvents(
         clientNsec || undefined
       );
 
-      // If viewing contacts, trigger a background sync to fetch their events if not already available
-      // and refetch the query after a short delay to display them.
-      if (selectedContactPubkeys.length > 0) {
-        nostrApi
-          .triggerSync(true)
-          .then(() => {
-            setTimeout(() => {
-              queryClient.invalidateQueries({ queryKey: ['events'] });
-            }, 2000);
-          })
-          .catch(console.error);
-      }
-
       const parsed = rawEvents.map(parseNostrEvent);
 
       if (parsed.length > 0) {
@@ -416,6 +403,53 @@ export function useEvents(
     },
   });
 
+  // Background sync for contact events with polling
+  useEffect(() => {
+    if (!pubkey || selectedContactPubkeys.length === 0) return;
+
+    let retryCount = 0;
+    const MAX_RETRIES = 5;
+    let isCancelled = false;
+
+    const performSync = async () => {
+      if (isCancelled || retryCount >= MAX_RETRIES) return;
+
+      console.log(
+        `[useEvents] Triggering background sync for contacts:`,
+        selectedContactPubkeys
+      );
+      try {
+        await nostrApi.triggerSync(true);
+        // After triggering sync, we wait and then invalidate queries to refresh the view
+        setTimeout(() => {
+          if (!isCancelled) {
+            queryClient.invalidateQueries({ queryKey: ['events'] });
+          }
+        }, 3000);
+      } catch (error) {
+        console.error('[useEvents] Failed to trigger sync:', error);
+        retryCount++;
+      }
+    };
+
+    // Initial sync
+    performSync();
+
+    // Set up polling interval for background fetching
+    const interval = setInterval(() => {
+      if (retryCount < MAX_RETRIES) {
+        performSync();
+      } else {
+        clearInterval(interval);
+      }
+    }, 15000); // Poll every 15 seconds
+
+    return () => {
+      isCancelled = true;
+      clearInterval(interval);
+    };
+  }, [pubkey, selectedContactPubkeys, queryClient]);
+
   // Background sync for pending events
   useEffect(() => {
     if (pendingEvents.length > 0 && nsec) {
@@ -481,10 +515,10 @@ export function useEvents(
       // 0. Authors Filter (Enforce strictly for immediate UI feedback)
       if (selectedContactPubkeys.length > 0) {
         const allowedAuthors = [pubkey, ...selectedContactPubkeys];
-        if (
-          !allowedAuthors.includes(event.pubkey) &&
-          !event.invitees.some((i: string) => i === pubkey)
-        ) {
+        const isAllowed =
+          allowedAuthors.includes(event.pubkey) ||
+          event.invitees.some((i: string) => i === pubkey);
+        if (!isAllowed) {
           return false;
         }
       } else if (
