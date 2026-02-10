@@ -17,9 +17,9 @@ export function SettingPage({
 }: SettingPageProps) {
   return (
     <div className='h-full overflow-y-auto'>
-      <div className='sticky top-0 z-20 bg-zinc-50 pt-[env(safe-area-inset-top)] dark:bg-zinc-900'>
-        <div className='mx-auto max-w-3xl px-4 py-4'>
-          <div className='flex items-center gap-4'>
+      <div className='sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-900'>
+        <div className='mx-auto max-w-3xl px-4 pt-[env(safe-area-inset-top)]'>
+          <div className='flex items-center gap-4 py-4'>
             <button
               onClick={onBack}
               className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
