@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCalendars } from '@/hooks/useCalendars';
 import { useAppStore } from '@/lib/store';
 import ContactSelector from './ContactSelector';
+import ConfirmationModal from './shared/ConfirmationModal';
 import {
   Plus,
   Trash2,
@@ -48,6 +49,7 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newCalName, setNewCalName] = useState('');
   const [newCalDesc, setNewCalDesc] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const handleCreate = async () => {
     if (!newCalName.trim()) return;
@@ -65,14 +67,13 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
     }
   };
 
-  const handleDelete = async (identifier: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!confirm('Delete this calendar?')) return;
+  const handleDelete = async (identifier: string) => {
     try {
       await deleteCalendar(identifier);
       if (selectedCalendarId === identifier) {
         setSelectedCalendarId(null);
       }
+      setConfirmDelete(null);
     } catch (e) {
       console.error(e);
     }
@@ -96,6 +97,14 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
 
   return (
     <div className='flex flex-col gap-2 p-2'>
+      <ConfirmationModal
+        isOpen={!!confirmDelete}
+        title='Delete Calendar?'
+        description='Are you sure you want to delete this calendar? This action cannot be undone.'
+        confirmLabel='Delete'
+        onConfirm={() => confirmDelete && handleDelete(confirmDelete)}
+        onCancel={() => setConfirmDelete(null)}
+      />
       <div className='flex items-center justify-between px-2 py-1'>
         <button
           onClick={() => setIsExpanded(!isExpanded)}
@@ -168,7 +177,10 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
                   <Check className='h-4 w-4 md:hidden' />
                 )}
                 <button
-                  onClick={(e) => handleDelete(cal.identifier, e)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setConfirmDelete(cal.identifier);
+                  }}
                   className='text-red-500 transition-opacity'
                 >
                   <Trash2 className='h-3.5 w-3.5' />

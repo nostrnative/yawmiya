@@ -23,6 +23,7 @@ import { ContactSettings } from '@/components/settings/ContactSettings';
 import { PrivacySettings } from '@/components/settings/PrivacySettings';
 import { EmailSettings } from '@/components/settings/EmailSettings';
 import { useCalendars } from '@/hooks/useCalendars';
+import ConfirmationModal from '@/components/shared/ConfirmationModal';
 
 const queryClient = new QueryClient();
 
@@ -319,16 +320,28 @@ function CalendarsWrapper() {
   const { calendars, deleteCalendar, updateCalendar, createCalendar } =
     useCalendars();
   const [newCalName, setNewCalName] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   return (
     <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
+      <ConfirmationModal
+        isOpen={!!confirmDelete}
+        title='Delete Calendar?'
+        description='Are you sure you want to delete this calendar?'
+        confirmLabel='Delete'
+        onConfirm={async () => {
+          if (confirmDelete) {
+            await deleteCalendar(confirmDelete);
+            setConfirmDelete(null);
+          }
+        }}
+        onCancel={() => setConfirmDelete(null)}
+      />
       <CalendarSettings
         selectedCalendarId={selectedCalendarId}
         setSelectedCalendarId={setSelectedCalendarId}
         calendars={calendars}
-        handleDeleteCalendar={async (id) => {
-          if (confirm('Delete?')) await deleteCalendar(id);
-        }}
+        handleDeleteCalendar={(id) => setConfirmDelete(id)}
         handleUpdateCalendar={updateCalendar}
         newCalName={newCalName}
         setNewCalName={setNewCalName}

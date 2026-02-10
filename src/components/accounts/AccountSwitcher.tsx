@@ -1,8 +1,9 @@
 import { useAppStore } from '@/lib/store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { nostrApi } from '@/lib/api';
-import { User, Trash2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { User, Trash2, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
+import ConfirmationModal from '../shared/ConfirmationModal';
 
 interface AccountSwitcherProps {
   onSelect?: () => void;
@@ -47,36 +48,14 @@ export default function AccountSwitcher({ onSelect }: AccountSwitcherProps) {
 
   return (
     <div className='space-y-3 p-4'>
-      {confirmDelete && (
-        <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm'>
-          <div className='w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950'>
-            <div className='mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-900/20'>
-              <AlertTriangle size={24} />
-            </div>
-            <h3 className='text-lg font-bold text-zinc-900 dark:text-zinc-50'>
-              Remove Account?
-            </h3>
-            <p className='mt-2 text-sm text-zinc-500'>
-              This will remove the identity and its local cache. You can always
-              re-add it using your private key.
-            </p>
-            <div className='mt-6 flex gap-3'>
-              <button
-                onClick={() => setConfirmDelete(null)}
-                className='flex-1 rounded-xl border border-zinc-100 bg-zinc-50 py-3 text-sm font-bold text-zinc-900 transition-all hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800'
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className='flex-1 rounded-xl bg-red-600 py-3 text-sm font-bold text-white shadow-lg shadow-red-500/20 transition-all hover:bg-red-700'
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmationModal
+        isOpen={!!confirmDelete}
+        title='Remove Account?'
+        description='This will remove the identity and its local cache. You can always re-add it using your private key.'
+        confirmLabel='Remove'
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDelete(null)}
+      />
 
       <h3 className='text-xs font-bold tracking-widest text-zinc-400 uppercase'>
         Accounts
