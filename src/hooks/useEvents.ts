@@ -96,10 +96,14 @@ export function useEvents(
       if (selectedContactPubkeys.length > 0) {
         authors = [pubkey, ...selectedContactPubkeys];
       } else {
-        // If no specific contacts selected, only fetch for self.
-        // This fulfills the user's request to not always send the whole contact list.
         authors = [pubkey];
       }
+
+      // We need to fetch both events created by these authors AND events where the user is an invitee.
+      // The current plugin fetchCalendarEvents logic seems to use the 'authors' filter.
+      // We will trigger a sync or rely on the fact that if we are invited, we might be in the authors list or the relay returns them.
+      // However, the best way to ensure invited events are collected is via the background subscription service
+      // which already filters for events where the user is p-tagged.
 
       const rawEvents = await nostrApi.fetchEvents(
         pubkey,
@@ -477,11 +481,17 @@ export function useEvents(
       // 0. Authors Filter (Enforce strictly for immediate UI feedback)
       if (selectedContactPubkeys.length > 0) {
         const allowedAuthors = [pubkey, ...selectedContactPubkeys];
-        if (!allowedAuthors.includes(event.pubkey)) {
+        if (
+          !allowedAuthors.includes(event.pubkey) &&
+          !event.invitees.some((i: string) => i === pubkey)
+        ) {
           return false;
         }
-      } else if (event.pubkey !== pubkey) {
-        // If no contacts selected, only show self
+      } else if (
+        event.pubkey !== pubkey &&
+        !event.invitees.some((i: string) => i === pubkey)
+      ) {
+        // If no contacts selected, only show self or if I am an invitee
         return false;
       }
 
