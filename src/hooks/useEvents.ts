@@ -111,6 +111,19 @@ export function useEvents(
         clientNsec || undefined
       );
 
+      // If viewing contacts, trigger a background sync to fetch their events if not already available
+      // and refetch the query after a short delay to display them.
+      if (selectedContactPubkeys.length > 0) {
+        nostrApi
+          .triggerSync(true)
+          .then(() => {
+            setTimeout(() => {
+              queryClient.invalidateQueries({ queryKey: ['events'] });
+            }, 2000);
+          })
+          .catch(console.error);
+      }
+
       const parsed = rawEvents.map(parseNostrEvent);
 
       if (parsed.length > 0) {
@@ -461,6 +474,17 @@ export function useEvents(
     });
 
     return finalEvents.filter((event) => {
+      // 0. Authors Filter (Enforce strictly for immediate UI feedback)
+      if (selectedContactPubkeys.length > 0) {
+        const allowedAuthors = [pubkey, ...selectedContactPubkeys];
+        if (!allowedAuthors.includes(event.pubkey)) {
+          return false;
+        }
+      } else if (event.pubkey !== pubkey) {
+        // If no contacts selected, only show self
+        return false;
+      }
+
       // 1. Calendar Filter
       // Only apply calendar filter if it's not a pending event (or if pending event has the ID)
       if (
