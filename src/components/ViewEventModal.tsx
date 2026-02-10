@@ -73,14 +73,14 @@ export default function ViewEventModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-h-[90vh] w-[95vw] gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[480px] sm:rounded-2xl'>
-        <DialogHeader className='px-6 pt-6 pb-2'>
+      <DialogContent className='flex max-h-[90vh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[480px] sm:rounded-2xl'>
+        <DialogHeader className='shrink-0 px-6 pt-6 pb-2'>
           <DialogTitle className='text-xl font-semibold'>
             Event Invitation
           </DialogTitle>
         </DialogHeader>
 
-        <div className='overflow-y-auto px-6 pb-6'>
+        <div className='flex-1 overflow-y-auto px-6 pb-6'>
           <div className='grid gap-5 py-4'>
             <div className='grid gap-2'>
               <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>

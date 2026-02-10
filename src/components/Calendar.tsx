@@ -18,7 +18,6 @@ import {
   Plus,
   Settings as SettingsIcon,
   Menu,
-  X,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
@@ -34,7 +33,6 @@ import { useCalendars } from '@/hooks/useCalendars';
 import { useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
 import CalendarSwitcher from './CalendarSwitcher';
-import AccountSwitcher from './accounts/AccountSwitcher';
 import EditEventModal from './EditEventModal';
 import ViewEventModal from './ViewEventModal';
 import MonthView from './views/MonthView';
@@ -42,6 +40,13 @@ import WeekView from './views/WeekView';
 import DayView from './views/DayView';
 import YearView from './views/YearView';
 import NotificationsView from './views/NotificationsView';
+
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 export interface ViewProps {
   currentDate: Date;
@@ -541,35 +546,23 @@ export default function Calendar() {
 
         {view === 'notifications' && <NotificationsView />}
 
-        {/* Modal - Mobile First */}
-        {showCalendarSwitcher && (
-          <div
-            className='fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center'
-            onClick={() => setShowCalendarSwitcher(false)}
-          >
-            <div
-              className='flex max-h-[85vh] w-full flex-col rounded-t-xl bg-white p-4 pb-8 shadow-xl sm:max-w-md sm:rounded-xl sm:pb-4 dark:bg-zinc-900'
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className='mb-4 flex flex-shrink-0 items-center justify-between'>
-                <h3 className='text-lg font-semibold'>Context</h3>
-                <button
-                  onClick={() => setShowCalendarSwitcher(false)}
-                  className='rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                >
-                  <X className='h-5 w-5' />
-                </button>
-              </div>
-              <div className='flex-1 overflow-y-auto pr-1'>
-                <AccountSwitcher />
-                <div className='my-4 border-t border-zinc-100 dark:border-zinc-800' />
-                <CalendarSwitcher
-                  onSelect={() => setShowCalendarSwitcher(false)}
-                />
-              </div>
+        <Dialog
+          open={showCalendarSwitcher}
+          onOpenChange={(open) => !open && setShowCalendarSwitcher(false)}
+        >
+          <DialogContent className='flex max-h-[85vh] w-[95vw] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-md sm:rounded-2xl'>
+            <DialogHeader className='shrink-0 px-6 pt-6 pb-2'>
+              <DialogTitle className='text-lg font-semibold'>
+                Context
+              </DialogTitle>
+            </DialogHeader>
+            <div className='flex-1 overflow-y-auto px-2 pb-6'>
+              <CalendarSwitcher
+                onSelect={() => setShowCalendarSwitcher(false)}
+              />
             </div>
-          </div>
-        )}
+          </DialogContent>
+        </Dialog>
 
         <EditEventModal
           isOpen={showCreateModal}
