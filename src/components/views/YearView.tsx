@@ -21,6 +21,7 @@ import { ExternalLink, LayoutGrid, List, Loader2, Repeat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
+import { useAppStore } from '@/lib/store';
 
 export default function YearView({
   currentDate,
@@ -157,10 +158,15 @@ function MonthSmallGrid({
   onViewSwitch,
   events,
 }: MonthSmallGridProps) {
-  const startDate = startOfWeek(startOfMonth(monthDate));
-  const endDate = endOfWeek(endOfMonth(monthDate));
+  const { weekStartsOn } = useAppStore();
+  const startDate = startOfWeek(startOfMonth(monthDate), { weekStartsOn });
+  const endDate = endOfWeek(endOfMonth(monthDate), { weekStartsOn });
   const days = eachDayOfInterval({ start: startDate, end: endDate });
-  const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const allWeekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const weekDays = Array.from(
+    { length: 7 },
+    (_, i) => allWeekDays[(weekStartsOn + i) % 7]
+  );
 
   const monthStart = startOfMonth(monthDate);
   const monthEnd = endOfMonth(monthDate);

@@ -39,6 +39,7 @@ interface AppState {
   hideDeclinedEvents: boolean;
   subscriptionEnabled: boolean;
   subscriptionNotificationEnabled: boolean;
+  weekStartsOn: 0 | 1 | 5 | 6;
   useDifferentTimestamp: boolean;
   lastNotificationVisit: number;
   lastNotificationCollectedAt: number;
@@ -83,6 +84,7 @@ interface AppState {
   setHideDeclinedEvents: (hide: boolean) => void;
   setSubscriptionEnabled: (enabled: boolean) => void;
   setSubscriptionNotificationEnabled: (enabled: boolean) => void;
+  setWeekStartsOn: (day: 0 | 1 | 5 | 6) => void;
   setUseDifferentTimestamp: (use: boolean) => void;
   setLastSyncTimestamp: (timestamp: number | null) => void;
   setLastNotificationVisit: (timestamp: number) => void;
@@ -152,6 +154,7 @@ export const useAppStore = create<AppState>()(
       hideDeclinedEvents: false,
       subscriptionEnabled: true,
       subscriptionNotificationEnabled: true,
+      weekStartsOn: 1,
       useDifferentTimestamp: false,
       lastNotificationVisit: 0,
       lastNotificationCollectedAt: 0,
@@ -245,6 +248,7 @@ export const useAppStore = create<AppState>()(
         set({ subscriptionEnabled: enabled }),
       setSubscriptionNotificationEnabled: (enabled) =>
         set({ subscriptionNotificationEnabled: enabled }),
+      setWeekStartsOn: (day) => set({ weekStartsOn: day }),
       setUseDifferentTimestamp: (use) => set({ useDifferentTimestamp: use }),
 
       setLastSyncTimestamp: (timestamp) =>

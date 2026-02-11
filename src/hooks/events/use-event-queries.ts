@@ -35,6 +35,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     getAllRelays,
     useDifferentTimestamp,
     onlyContacts,
+    weekStartsOn,
     setCachedEvents,
   } = useAppStore();
 
@@ -111,10 +112,10 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
 
   // --- View-based fetch params ---
   const viewParams = useMemo(
-    () => getViewFetchParams(currentDate, view),
+    () => getViewFetchParams(currentDate, view, weekStartsOn),
     // keyRange encodes the exact view+date, so it's a stable memo key
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [currentDate.getTime(), view]
+    [currentDate.getTime(), view, weekStartsOn]
   );
 
   // For week/day views, keep previous data visible while fetching in the background

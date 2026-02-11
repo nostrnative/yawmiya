@@ -75,9 +75,12 @@ export function getMonthFetchParams(currentDate: Date): FetchParams {
  * Generates params for a single week fetch.
  * Used when in week view to fetch events for the visible week.
  */
-export function getWeekFetchParams(currentDate: Date): FetchParams {
-  const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(currentDate, { weekStartsOn: 1 });
+export function getWeekFetchParams(
+  currentDate: Date,
+  weekStartsOn: 0 | 1 | 5 | 6 = 0
+): FetchParams {
+  const weekStart = startOfWeek(currentDate, { weekStartsOn });
+  const weekEnd = endOfWeek(currentDate, { weekStartsOn });
   const { isoDates, dTags } = buildTagsForInterval(weekStart, weekEnd);
 
   return {
@@ -114,7 +117,8 @@ export function getDayFetchParams(currentDate: Date): FetchParams {
  */
 export function getViewFetchParams(
   currentDate: Date,
-  view: 'year' | 'month' | 'week' | 'day'
+  view: 'year' | 'month' | 'week' | 'day',
+  weekStartsOn: 0 | 1 | 5 | 6 = 0
 ): FetchParams {
   switch (view) {
     case 'year':
@@ -122,7 +126,7 @@ export function getViewFetchParams(
     case 'month':
       return getMonthFetchParams(currentDate);
     case 'week':
-      return getWeekFetchParams(currentDate);
+      return getWeekFetchParams(currentDate, weekStartsOn);
     case 'day':
       return getDayFetchParams(currentDate);
   }

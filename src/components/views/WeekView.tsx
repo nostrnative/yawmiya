@@ -115,7 +115,12 @@ export default function WeekView({
   onDateClick,
   onSelectionChange,
 }: ViewProps) {
-  const startDate = startOfWeek(currentDate);
+  const { activePubkey, accounts, weekStartsOn } = useAppStore();
+  const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const pubkey = activePubkey;
+  const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
+
+  const startDate = startOfWeek(currentDate, { weekStartsOn });
   const days = eachDayOfInterval({
     start: startDate,
     end: addDays(startDate, 6),
@@ -124,10 +129,6 @@ export default function WeekView({
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const [isCompact, setIsCompact] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { activePubkey, accounts } = useAppStore();
-  const activeAccount = activePubkey ? accounts[activePubkey] : null;
-  const pubkey = activePubkey;
-  const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
 
   const [selection, setSelection] = useState<{
     start: Date;

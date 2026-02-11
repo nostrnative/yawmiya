@@ -217,12 +217,14 @@ function IdentityWrapper() {
 }
 
 function AppearanceWrapper() {
-  const { theme, setTheme } = useAppStore();
+  const { theme, setTheme, weekStartsOn, setWeekStartsOn } = useAppStore();
   return (
     <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
       <AppearanceSettings
         theme={theme}
         setTheme={setTheme}
+        weekStartsOn={weekStartsOn}
+        setWeekStartsOn={setWeekStartsOn}
         onBack={() => window.history.back()}
       />
     </div>

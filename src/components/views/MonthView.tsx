@@ -115,17 +115,21 @@ export default function MonthView({
   onViewSwitch,
   onSelectionChange,
 }: ViewProps) {
-  const { activePubkey, accounts } = useAppStore();
+  const { activePubkey, accounts, weekStartsOn } = useAppStore();
   const activeAccount = activePubkey ? accounts[activePubkey] : null;
   const pubkey = activePubkey;
   const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(monthStart);
-  const startDate = startOfWeek(monthStart);
-  const endDate = endOfWeek(monthEnd);
+  const startDate = startOfWeek(monthStart, { weekStartsOn });
+  const endDate = endOfWeek(monthEnd, { weekStartsOn });
 
   const days = eachDayOfInterval({ start: startDate, end: endDate });
-  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const allWeekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const weekDays = Array.from(
+    { length: 7 },
+    (_, i) => allWeekDays[(weekStartsOn + i) % 7]
+  );
 
   const [selection, setSelection] = useState<{ start: Date; end: Date } | null>(
     null
