@@ -150,7 +150,7 @@ export default function ViewEventModal({
               </div>
             </div>
 
-            <div className='grid grid-cols-2 gap-4'>
+            <div className='grid gap-4'>
               <div className='grid gap-2'>
                 <Label className='flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
                   <Bell className='h-3.5 w-3.5' />

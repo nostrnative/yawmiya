@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Bell } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -200,7 +200,8 @@ export default function ReminderSelector({
 
   return (
     <div className={cn('grid gap-2', className)}>
-      <Label className='flex items-center gap-2'>
+      <Label className='flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+        <Bell className='h-3.5 w-3.5' />
         <span>Reminder</span>
         {error && (
           <div title={error}>
