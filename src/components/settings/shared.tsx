@@ -40,7 +40,7 @@ export function SettingPage({
       </div>
       <div className='mx-auto max-w-3xl'>
         <div className='relative z-0 px-4 pt-4'>
-          <div className='divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800'>
+          <div className='divide-y divide-zinc-200 dark:divide-zinc-800'>
             {children}
           </div>
         </div>
