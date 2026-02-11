@@ -17,6 +17,8 @@ import {
   endOfYear,
   addYears,
   subYears,
+  format,
+  eachDayOfInterval,
 } from 'date-fns';
 
 function getFetchParams(
@@ -31,21 +33,66 @@ function getFetchParams(
   if (view === 'year') {
     const anchor = startOfYear(currentDate);
     // Large range for year view: 10 years
-    rangeStart = Math.floor(subYears(anchor, 2).getTime() / 1000);
-    rangeEnd = Math.floor(endOfYear(addYears(anchor, 7)).getTime() / 1000);
+    const startInterval = subYears(anchor, 2);
+    const endInterval = endOfYear(addYears(anchor, 7));
+
+    rangeStart = Math.floor(startInterval.getTime() / 1000);
+    rangeEnd = Math.floor(endInterval.getTime() / 1000);
     keyRange = anchor.getFullYear().toString();
     viewGroup = 'year';
+
+    const days = eachDayOfInterval({
+      start: startInterval,
+      end: endInterval,
+    });
+
+    const isoDates = days.map((date) => format(date, 'yyyy-MM-dd'));
+    const dTags = days.map((date) =>
+      Math.floor(date.getTime() / 86400000).toString()
+    );
+
+    return {
+      rangeStart,
+      rangeEnd,
+      keyRange,
+      viewGroup,
+      isoDates,
+      dTags,
+    };
   } else {
-    // Fetch 3 months: Previous, Current, Next
+    // Fetch 5 months: 2 Previous, Current, 2 Next
     const currentMonth = startOfMonth(currentDate);
-    rangeStart = Math.floor(
-      startOfMonth(subMonths(currentMonth, 1)).getTime() / 1000
-    );
-    rangeEnd = Math.floor(
-      endOfMonth(addMonths(currentMonth, 1)).getTime() / 1000
-    );
-    keyRange = `${currentMonth.getFullYear()}-${currentMonth.getMonth()}`;
+    const startInterval = startOfMonth(subMonths(currentMonth, 2));
+    const endInterval = endOfMonth(addMonths(currentMonth, 2));
+
+    rangeStart = Math.floor(startInterval.getTime() / 1000);
+    rangeEnd = Math.floor(endInterval.getTime() / 1000);
+    // Include view in the keyRange to ensure view changes trigger new fetches
+    // Month is 0-indexed in JS, but let's make it 1-indexed for the log and key
+    keyRange = `${view}-${currentMonth.getFullYear()}-${currentMonth.getMonth() + 1}`;
     viewGroup = 'detailed';
+
+    // Generate all ISO dates in the 3-month range for Kind 31922 #start filtering
+    const days = eachDayOfInterval({
+      start: startInterval,
+      end: endInterval,
+    });
+
+    const isoDates = days.map((date) => format(date, 'yyyy-MM-dd'));
+
+    // Generate all D-tag values for the range for Kind 31923 #D filtering
+    const dTags = days.map((date) =>
+      Math.floor(date.getTime() / 86400000).toString()
+    );
+
+    return {
+      rangeStart,
+      rangeEnd,
+      keyRange,
+      viewGroup,
+      isoDates,
+      dTags,
+    };
   }
 
   return { rangeStart, rangeEnd, keyRange, viewGroup };
@@ -89,7 +136,9 @@ export function useEvents(
     async (params: ReturnType<typeof getFetchParams>) => {
       if (!pubkey) return [];
 
-      const { rangeStart, rangeEnd } = params;
+      const { rangeStart, rangeEnd, isoDates, dTags, keyRange } = params;
+
+      console.log(`[useEvents] Loading events for: ${keyRange}`);
 
       let authors: string[] | undefined;
 
@@ -99,20 +148,31 @@ export function useEvents(
         authors = [pubkey];
       }
 
-      // We need to fetch both events created by these authors AND events where the user is an invitee.
-      // The current plugin fetchCalendarEvents logic seems to use the 'authors' filter.
-      // We will trigger a sync or rely on the fact that if we are invited, we might be in the authors list or the relay returns them.
-      // However, the best way to ensure invited events are collected is via the background subscription service
-      // which already filters for events where the user is p-tagged.
+      // We filter by 'D' tag range for Kind 31923
+      // and 'start' tag values for Kind 31922.
+      const filters = [
+        {
+          kinds: [31923],
+          authors,
+          '#D': dTags || [],
+        },
+        {
+          kinds: [31922],
+          authors,
+          '#start': isoDates || [],
+        },
+      ];
+      console.log(filters);
 
       const rawEvents = await nostrApi.fetchEvents(
         pubkey,
         getAllRelays(),
         nsec || undefined,
-        useDifferentTimestamp ? rangeStart : undefined,
-        useDifferentTimestamp ? rangeEnd : undefined,
+        rangeStart,
+        rangeEnd,
         authors,
-        clientNsec || undefined
+        clientNsec || undefined,
+        filters
       );
 
       const parsed = rawEvents.map(parseNostrEvent);
@@ -169,10 +229,6 @@ export function useEvents(
     gcTime: 1000 * 60 * 60 * 24, // Keep in query cache for 24 hours
     refetchInterval: 60000,
     placeholderData: keepPreviousData,
-    initialData: () => {
-      if (cachedEvents.length > 0) return cachedEvents;
-      return undefined;
-    },
   });
 
   // Fetch my RSVPs for filtering
@@ -207,9 +263,9 @@ export function useEvents(
     if (!pubkey) return;
 
     const nextDate =
-      view === 'year' ? addYears(currentDate, 1) : addMonths(currentDate, 1);
+      view === 'year' ? addYears(currentDate, 1) : addMonths(currentDate, 5);
     const prevDate =
-      view === 'year' ? subYears(currentDate, 1) : subMonths(currentDate, 1);
+      view === 'year' ? subYears(currentDate, 1) : subMonths(currentDate, 5);
 
     const nextParams = getFetchParams(nextDate, view);
     const prevParams = getFetchParams(prevDate, view);
@@ -328,6 +384,7 @@ export function useEvents(
               pubkey: pubkey!,
               invitees: req.p_tags || [],
               isPrivate: req.is_private || false,
+              rawTags: [],
             };
             updatedList.push(tempEvent);
           });
@@ -507,6 +564,7 @@ export function useEvents(
           invitees: p.p_tags || [],
           isPrivate: p.is_private || false,
           isPending: true,
+          rawTags: [],
         });
       }
     });

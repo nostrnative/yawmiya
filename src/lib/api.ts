@@ -96,7 +96,8 @@ export const nostrApi = {
     rangeStart?: number,
     rangeEnd?: number,
     authors?: string[],
-    clientNsec?: string
+    clientNsec?: string,
+    filters?: any[]
   ): Promise<NostrEvent[]> => {
     return await nostr.fetchCalendarEvents(pubkey, relays, {
       nsec,
@@ -104,6 +105,7 @@ export const nostrApi = {
       rangeEnd,
       authors,
       clientNsec,
+      filters,
     });
   },
 

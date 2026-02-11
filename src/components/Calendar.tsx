@@ -232,6 +232,11 @@ export default function Calendar() {
             </div>
 
             <div className='flex items-center gap-2'>
+              {isFetchingEvents > 0 && (
+                <div className='flex items-center gap-1 px-2 text-indigo-600 dark:text-indigo-400'>
+                  <Loader2 className='h-4 w-4 animate-spin' />
+                </div>
+              )}
               <button
                 onClick={async () => {
                   setIsRefreshing(true);
@@ -275,11 +280,6 @@ export default function Calendar() {
               >
                 <ChevronRight className='h-5 w-5' />
               </button>
-              {isFetchingEvents > 0 && (
-                <div className='flex items-center gap-1 px-2 text-indigo-600 dark:text-indigo-400'>
-                  <Loader2 className='h-4 w-4 animate-spin' />
-                </div>
-              )}
               <button
                 onClick={() => navigate('/settings')}
                 className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'

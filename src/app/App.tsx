@@ -22,6 +22,7 @@ import { CalendarSettings } from '@/components/settings/CalendarSettings';
 import { ContactSettings } from '@/components/settings/ContactSettings';
 import { PrivacySettings } from '@/components/settings/PrivacySettings';
 import { EmailSettings } from '@/components/settings/EmailSettings';
+import { DataMigrationSettings } from '@/components/settings/DataMigrationSettings';
 import { useCalendars } from '@/hooks/useCalendars';
 import ConfirmationModal from '@/components/shared/ConfirmationModal';
 
@@ -156,11 +157,20 @@ function AppContent() {
           <Route path='/settings/contacts' element={<ContactsWrapper />} />
           <Route path='/settings/privacy' element={<PrivacyWrapper />} />
           <Route path='/settings/email' element={<EmailWrapper />} />
+          <Route path='/settings/migration' element={<MigrationWrapper />} />
           <Route path='*' element={<Navigate to='/' replace />} />
         </Routes>
       </div>
       <RealtimeNotifications />
     </main>
+  );
+}
+
+function MigrationWrapper() {
+  return (
+    <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
+      <DataMigrationSettings onBack={() => window.history.back()} />
+    </div>
   );
 }
 

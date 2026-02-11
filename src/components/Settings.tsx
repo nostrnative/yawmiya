@@ -18,6 +18,7 @@ import {
   Plus,
   X,
   Users,
+  Database,
 } from 'lucide-react';
 
 import { SettingItem } from './settings/shared';
@@ -259,6 +260,12 @@ export default function Settings() {
               description='SMTP, LLM Agents and Paid Services.'
               icon={Mail}
               onClick={() => navigate('/settings/email')}
+            />
+            <SettingItem
+              label='Data Migration'
+              description='NIP-52 Compliance (D tags)'
+              icon={Database}
+              onClick={() => navigate('/settings/migration')}
             />
           </div>
 

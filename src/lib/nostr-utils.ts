@@ -25,6 +25,7 @@ export interface ParsedEvent {
   emailNotifications?: string[];
   emailMethod?: 'smtp' | 'llm' | 'service' | 'none';
   emailServicePayment?: 'ecash' | 'lightning';
+  rawTags: string[][];
 }
 
 export interface ParsedCalendar {
@@ -123,6 +124,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     emailNotifications,
     emailMethod,
     emailServicePayment,
+    rawTags: event.tags,
   };
 }
 
