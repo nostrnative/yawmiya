@@ -1,6 +1,6 @@
 import { useAppStore } from '@/lib/store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { nostrApi } from '@/lib/api';
+import { nostrApi, UserProfile } from '@/lib/api';
 import { User, Trash2, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmationModal from '../shared/ConfirmationModal';
@@ -23,7 +23,7 @@ export default function AccountSwitcher({ onSelect }: AccountSwitcherProps) {
       const pks = Object.keys(accounts);
       if (pks.length === 0) return {};
       const fetched = await nostrApi.fetchProfiles(pks, getAllRelays());
-      const map: Record<string, any> = {};
+      const map: Record<string, UserProfile> = {};
       fetched.forEach((p) => {
         map[p.pubkey] = p;
       });

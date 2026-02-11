@@ -272,6 +272,8 @@ function SyncWrapper() {
     setSyncEnabled,
     syncIntervalMinutes,
     setSyncIntervalMinutes,
+    fetchRangeMonths,
+    setFetchRangeMonths,
     localRelay,
     setLocalRelay,
     setRelays,
@@ -302,6 +304,8 @@ function SyncWrapper() {
         setSyncEnabled={setSyncEnabled}
         syncIntervalMinutes={syncIntervalMinutes}
         setSyncIntervalMinutes={setSyncIntervalMinutes}
+        fetchRangeMonths={fetchRangeMonths}
+        setFetchRangeMonths={setFetchRangeMonths}
         inputLocalRelay={localRelay || ''}
         handleLocalRelayChange={(v) => setLocalRelay(v)}
         relays={relays}

@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { SettingPage, SettingItem } from './shared';
-import { useEvents } from '@/hooks/useEvents';
+import { useEvents } from '@/hooks/events';
 import {
   AlertTriangle,
   CheckCircle2,

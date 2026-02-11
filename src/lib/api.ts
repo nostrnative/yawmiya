@@ -97,6 +97,7 @@ export const nostrApi = {
     rangeEnd?: number,
     authors?: string[],
     clientNsec?: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     filters?: any[]
   ): Promise<NostrEvent[]> => {
     return await nostr.fetchCalendarEvents(pubkey, relays, {
@@ -106,7 +107,7 @@ export const nostrApi = {
       authors,
       clientNsec,
       filters,
-    });
+    } as Parameters<typeof nostr.fetchCalendarEvents>[2] & { filters?: unknown[] });
   },
 
   publishEvent: async (

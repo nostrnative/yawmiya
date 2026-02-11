@@ -3,6 +3,8 @@ import { listen } from '@tauri-apps/api/event';
 import { Bell, Calendar, Users, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { nostrApi } from '@/lib/api';
+import { parseNostrEvent, ParsedEvent } from '@/lib/nostr-utils';
+import { useAppStore } from '@/lib/store';
 
 interface EventData {
   id: string;
@@ -29,12 +31,81 @@ interface ToastNotification {
   timestamp: number;
 }
 
+const EVENT_QUERY_KEYS = ['events-year', 'events-month'] as const;
+
+function invalidateAllEvents(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const key of EVENT_QUERY_KEYS) {
+    queryClient.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+/**
+ * Injects a parsed event directly into the query caches for instant display.
+ * This avoids waiting for the next refetch cycle.
+ */
+function injectEventIntoCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  event: ParsedEvent
+) {
+  for (const key of EVENT_QUERY_KEYS) {
+    queryClient.setQueriesData(
+      { queryKey: [key] },
+      (old: ParsedEvent[] | undefined) => {
+        if (!old) return [event];
+
+        // Replace existing event with same identifier, or append
+        const filtered = old.filter(
+          (e) => e.identifier !== event.identifier || e.pubkey !== event.pubkey
+        );
+        return [...filtered, event];
+      }
+    );
+  }
+}
+
+/**
+ * Removes an event from all query caches by ID or coordinate.
+ */
+function removeEventFromCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  eventId: string
+) {
+  for (const key of EVENT_QUERY_KEYS) {
+    queryClient.setQueriesData(
+      { queryKey: [key] },
+      (old: ParsedEvent[] | undefined) => {
+        if (!old) return [];
+        return old.filter(
+          (e) =>
+            e.id !== eventId &&
+            `${e.kind}:${e.pubkey}:${e.identifier}` !== eventId
+        );
+      }
+    );
+  }
+}
+
+/**
+ * Converts a subscription EventData into a NostrEvent-like shape
+ * that parseNostrEvent can consume.
+ */
+function toNostrEvent(data: EventData) {
+  return {
+    id: data.id,
+    pubkey: data.pubkey,
+    created_at: data.created_at,
+    kind: data.kind,
+    tags: data.tags,
+    content: data.content,
+    is_private: false,
+  };
+}
+
 export default function RealtimeNotifications() {
   const [notifications, setNotifications] = useState<ToastNotification[]>([]);
-  const [processedNotifications, setProcessedNotifications] = useState<
-    Set<string>
-  >(new Set());
+  const [processedIds, setProcessedIds] = useState<Set<string>>(new Set());
   const queryClient = useQueryClient();
+  const { setCachedEvents, removeCachedEvents } = useAppStore();
 
   useEffect(() => {
     const setupListener = async () => {
@@ -42,13 +113,8 @@ export default function RealtimeNotifications() {
         'calendar-event-notification',
         (event) => {
           const notification = event.payload;
-          console.log(
-            '📱 Frontend received calendar notification:',
-            notification.type,
-            notification
-          );
 
-          // Create a unique ID for this notification to prevent duplicates
+          // Deduplicate
           const notificationId = `${notification.type}-${
             notification.event?.id ||
             notification.rsvp?.id ||
@@ -56,129 +122,28 @@ export default function RealtimeNotifications() {
             'unknown'
           }-${notification.rsvp?.created_at || notification.event?.created_at || Date.now()}`;
 
-          // Check if we've already processed this notification
-          if (processedNotifications.has(notificationId)) {
-            console.log(
-              '🔄 Toast notification already shown, skipping:',
-              notificationId
-            );
-            return;
-          }
+          if (processedIds.has(notificationId)) return;
 
-          // Add to processed notifications
-          setProcessedNotifications((prev) => {
-            const newSet = new Set(prev);
-            newSet.add(notificationId);
-
-            // Limit memory usage by keeping only recent notifications
-            if (newSet.size > 100) {
-              const recentItems = Array.from(newSet).slice(-50);
-              return new Set(recentItems);
+          setProcessedIds((prev) => {
+            const next = new Set(prev);
+            next.add(notificationId);
+            if (next.size > 100) {
+              return new Set(Array.from(next).slice(-50));
             }
-
-            return newSet;
+            return next;
           });
 
-          let toast: ToastNotification | null = null;
+          // --- Inject event directly into cache for instant display ---
+          handleCacheUpdate(notification);
 
-          switch (notification.type) {
-            case 'NewEvent':
-              if (notification.is_invitation) {
-                // Extract event title from tags
-                const title =
-                  notification.event?.tags?.find(
-                    (tag) => tag[0] === 'title'
-                  )?.[1] || 'Untitled Event';
-                toast = {
-                  id: crypto.randomUUID(),
-                  type: 'invitation',
-                  title: 'New Event Invitation',
-                  message: `You've been invited to "${title}"`,
-                  timestamp: Date.now(),
-                };
-              }
-              break;
-
-            case 'NewRSVP': {
-              // Find the status from the RSVP tags
-              const status =
-                notification.rsvp?.tags?.find(
-                  (tag) => tag[0] === 'status'
-                )?.[1] || 'responded';
-              toast = {
-                id: crypto.randomUUID(),
-                type: 'rsvp',
-                title: 'New RSVP',
-                message: `Someone ${status} to your event`,
-                timestamp: Date.now(),
-              };
-              break;
-            }
-
-            case 'UpdatedEvent': {
-              const eventTitle =
-                notification.event?.tags?.find(
-                  (tag) => tag[0] === 'title'
-                )?.[1] || 'Event';
-              toast = {
-                id: crypto.randomUUID(),
-                type: 'update',
-                title: 'Event Updated',
-                message: `"${eventTitle}" has been updated`,
-                timestamp: Date.now(),
-              };
-              break;
-            }
-
-            case 'DeletedEvent':
-              toast = {
-                id: crypto.randomUUID(),
-                type: 'delete',
-                title: 'Event Deleted',
-                message: 'An event has been deleted',
-                timestamp: Date.now(),
-              };
-              break;
-          }
-
-          // Handle different notification types
-          switch (notification.type) {
-            case 'NewEvent':
-              if (notification.is_invitation) {
-                console.log(
-                  '📅 New event invitation received - triggering sync and invalidating events query'
-                );
-                nostrApi.triggerSync().catch(console.error);
-                queryClient.invalidateQueries({ queryKey: ['events'] });
-              }
-              break;
-
-            case 'NewRSVP':
-              console.log(
-                '🎯 New RSVP received - invalidating notifications and RSVP queries'
-              );
-              queryClient.invalidateQueries({ queryKey: ['notifications'] });
-              queryClient.invalidateQueries({ queryKey: ['rsvps'] });
-              break;
-
-            case 'UpdatedEvent':
-              console.log('📝 Event updated - invalidating events query');
-              queryClient.invalidateQueries({ queryKey: ['events'] });
-              break;
-
-            case 'DeletedEvent':
-              console.log('🗑️ Event deleted - invalidating events query');
-              queryClient.invalidateQueries({ queryKey: ['events'] });
-              break;
-          }
-
+          // --- Show toast ---
+          const toast = buildToast(notification);
           if (toast) {
-            console.log('🎉 Showing new toast notification:', toast.title);
             setNotifications((prev) => [...prev, toast]);
-
-            // Auto-dismiss after 5 seconds
             setTimeout(() => {
-              setNotifications((prev) => prev.filter((n) => n.id !== toast.id));
+              setNotifications((prev) =>
+                prev.filter((n) => n.id !== toast.id)
+              );
             }, 5000);
           }
         }
@@ -188,61 +153,67 @@ export default function RealtimeNotifications() {
     };
 
     setupListener();
-  }, [queryClient, processedNotifications]);
+  }, [queryClient, processedIds]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleCacheUpdate = (notification: CalendarEventNotification) => {
+    switch (notification.type) {
+      case 'NewEvent':
+      case 'UpdatedEvent':
+        if (notification.event) {
+          const parsed = parseNostrEvent(toNostrEvent(notification.event));
+          // Inject into React Query cache (instant display)
+          injectEventIntoCache(queryClient, parsed);
+          // Also add to Zustand's additive cache (survives year switches)
+          setCachedEvents([parsed]);
+        }
+        if (notification.is_invitation) {
+          nostrApi.triggerSync().catch(() => {});
+        }
+        invalidateAllEvents(queryClient);
+        break;
+
+      case 'NewRSVP':
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        queryClient.invalidateQueries({ queryKey: ['rsvps'] });
+        queryClient.invalidateQueries({ queryKey: ['userRSVPs'] });
+        break;
+
+      case 'DeletedEvent':
+        if (notification.event_id) {
+          removeEventFromCache(queryClient, notification.event_id);
+          // Also remove from Zustand's additive cache
+          removeCachedEvents([notification.event_id]);
+        }
+        invalidateAllEvents(queryClient);
+        break;
+    }
+  };
 
   const dismissNotification = (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
-  const getIcon = (type: ToastNotification['type']) => {
-    switch (type) {
-      case 'invitation':
-        return <Calendar className='h-5 w-5 text-blue-500' />;
-      case 'rsvp':
-        return <Users className='h-5 w-5 text-green-500' />;
-      case 'update':
-        return <Bell className='h-5 w-5 text-orange-500' />;
-      case 'delete':
-        return <X className='h-5 w-5 text-red-500' />;
-    }
-  };
-
-  const getBackgroundColor = (type: ToastNotification['type']) => {
-    switch (type) {
-      case 'invitation':
-        return 'bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800';
-      case 'rsvp':
-        return 'bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800';
-      case 'update':
-        return 'bg-orange-50 dark:bg-orange-950 border-orange-200 dark:border-orange-800';
-      case 'delete':
-        return 'bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800';
-    }
-  };
-
-  if (notifications.length === 0) {
-    return null;
-  }
+  if (notifications.length === 0) return null;
 
   return (
     <div className='fixed top-4 right-4 z-50 max-w-sm space-y-2'>
-      {notifications.map((notification) => (
+      {notifications.map((n) => (
         <div
-          key={notification.id}
-          className={`rounded-lg border p-4 shadow-lg ${getBackgroundColor(notification.type)} animate-in slide-in-from-right-2 duration-300`}
+          key={n.id}
+          className={`rounded-lg border p-4 shadow-lg ${getBackgroundColor(n.type)} animate-in slide-in-from-right-2 duration-300`}
         >
           <div className='flex items-start gap-3'>
-            {getIcon(notification.type)}
+            {getIcon(n.type)}
             <div className='min-w-0 flex-1'>
               <h3 className='text-sm font-medium text-gray-900 dark:text-gray-100'>
-                {notification.title}
+                {n.title}
               </h3>
               <p className='mt-1 text-sm text-gray-600 dark:text-gray-400'>
-                {notification.message}
+                {n.message}
               </p>
             </div>
             <button
-              onClick={() => dismissNotification(notification.id)}
+              onClick={() => dismissNotification(n.id)}
               className='text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-200'
             >
               <X className='h-4 w-4' />
@@ -252,4 +223,85 @@ export default function RealtimeNotifications() {
       ))}
     </div>
   );
+}
+
+function buildToast(
+  notification: CalendarEventNotification
+): ToastNotification | null {
+  switch (notification.type) {
+    case 'NewEvent':
+      if (!notification.is_invitation) return null;
+      return {
+        id: crypto.randomUUID(),
+        type: 'invitation',
+        title: 'New Event Invitation',
+        message: `You've been invited to "${
+          notification.event?.tags?.find((t) => t[0] === 'title')?.[1] ||
+          'Untitled Event'
+        }"`,
+        timestamp: Date.now(),
+      };
+
+    case 'NewRSVP':
+      return {
+        id: crypto.randomUUID(),
+        type: 'rsvp',
+        title: 'New RSVP',
+        message: `Someone ${
+          notification.rsvp?.tags?.find((t) => t[0] === 'status')?.[1] ||
+          'responded'
+        } to your event`,
+        timestamp: Date.now(),
+      };
+
+    case 'UpdatedEvent':
+      return {
+        id: crypto.randomUUID(),
+        type: 'update',
+        title: 'Event Updated',
+        message: `"${
+          notification.event?.tags?.find((t) => t[0] === 'title')?.[1] ||
+          'Event'
+        }" has been updated`,
+        timestamp: Date.now(),
+      };
+
+    case 'DeletedEvent':
+      return {
+        id: crypto.randomUUID(),
+        type: 'delete',
+        title: 'Event Deleted',
+        message: 'An event has been deleted',
+        timestamp: Date.now(),
+      };
+
+    default:
+      return null;
+  }
+}
+
+function getIcon(type: ToastNotification['type']) {
+  switch (type) {
+    case 'invitation':
+      return <Calendar className='h-5 w-5 text-blue-500' />;
+    case 'rsvp':
+      return <Users className='h-5 w-5 text-green-500' />;
+    case 'update':
+      return <Bell className='h-5 w-5 text-orange-500' />;
+    case 'delete':
+      return <X className='h-5 w-5 text-red-500' />;
+  }
+}
+
+function getBackgroundColor(type: ToastNotification['type']) {
+  switch (type) {
+    case 'invitation':
+      return 'bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800';
+    case 'rsvp':
+      return 'bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800';
+    case 'update':
+      return 'bg-orange-50 dark:bg-orange-950 border-orange-200 dark:border-orange-800';
+    case 'delete':
+      return 'bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800';
+  }
 }

@@ -509,7 +509,7 @@ export default function DayView({
                             {event.parent && (
                               <Repeat className='h-3 w-3 flex-shrink-0' />
                             )}
-                            {(event as any).isPending && (
+                            {event.isPending && (
                               <Clock className='h-3 w-3 flex-shrink-0 animate-pulse' />
                             )}
                             {event.invitees.length > 0 && (

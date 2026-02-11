@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
-import { useEvents } from '@/hooks/useEvents';
+import { useEvents } from '@/hooks/events';
 import { CalendarEventRequest } from '@/lib/api';
 import { useCalendars } from '@/hooks/useCalendars';
 import { useNotifications } from '@/hooks/useNotifications';

@@ -26,6 +26,7 @@ export interface ParsedEvent {
   emailMethod?: 'smtp' | 'llm' | 'service' | 'none';
   emailServicePayment?: 'ecash' | 'lightning';
   rawTags: string[][];
+  isPending?: boolean;
 }
 
 export interface ParsedCalendar {

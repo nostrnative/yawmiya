@@ -37,6 +37,7 @@ interface AppState {
   syncIntervalMinutes: number;
   onlyContacts: boolean;
   hideDeclinedEvents: boolean;
+  fetchRangeMonths: number;
   subscriptionEnabled: boolean;
   subscriptionNotificationEnabled: boolean;
   useDifferentTimestamp: boolean;
@@ -81,6 +82,7 @@ interface AppState {
   setSyncIntervalMinutes: (interval: number) => void;
   setOnlyContacts: (only: boolean) => void;
   setHideDeclinedEvents: (hide: boolean) => void;
+  setFetchRangeMonths: (months: number) => void;
   setSubscriptionEnabled: (enabled: boolean) => void;
   setSubscriptionNotificationEnabled: (enabled: boolean) => void;
   setUseDifferentTimestamp: (use: boolean) => void;
@@ -91,6 +93,7 @@ interface AppState {
   removePendingEvent: (eventId: string) => void;
   clearPendingEvents: () => void;
   setCachedEvents: (events: ParsedEvent[]) => void;
+  removeCachedEvents: (identifiers: string[]) => void;
   setSelectedContactPubkeys: (pubkeys: string[]) => void;
   toggleSelectedContactPubkey: (pubkey: string) => void;
   setInterestedContactPubkeys: (pubkeys: string[]) => void;
@@ -98,11 +101,7 @@ interface AppState {
   setPublicContactPubkeys: (pubkeys: string[]) => void;
   setPrivateContactPubkeys: (pubkeys: string[]) => void;
   setEmailSettings: (settings: Partial<AppState['emailSettings']>) => void;
-  setStatusFilters: (
-    filters: AppState['emailSettings'] extends any
-      ? UserAccount['statusFilters']
-      : any
-  ) => void;
+  setStatusFilters: (filters: UserAccount['statusFilters']) => void;
   getAllRelays: () => string[];
   logout: () => void;
 }
@@ -153,6 +152,7 @@ export const useAppStore = create<AppState>()(
       syncIntervalMinutes: 5,
       onlyContacts: true,
       hideDeclinedEvents: false,
+      fetchRangeMonths: 3,
       subscriptionEnabled: true,
       subscriptionNotificationEnabled: true,
       useDifferentTimestamp: false,
@@ -244,6 +244,8 @@ export const useAppStore = create<AppState>()(
         set({ syncIntervalMinutes: interval }),
       setOnlyContacts: (only) => set({ onlyContacts: only }),
       setHideDeclinedEvents: (hide) => set({ hideDeclinedEvents: hide }),
+      setFetchRangeMonths: (months) =>
+        set({ fetchRangeMonths: Math.max(1, Math.min(6, months)) }),
       setSubscriptionEnabled: (enabled) =>
         set({ subscriptionEnabled: enabled }),
       setSubscriptionNotificationEnabled: (enabled) =>
@@ -284,8 +286,36 @@ export const useAppStore = create<AppState>()(
       clearPendingEvents: () =>
         get().updateActiveAccount({ pendingEvents: [] }),
 
-      setCachedEvents: (events: ParsedEvent[]) =>
-        get().updateActiveAccount({ cachedEvents: events }),
+      setCachedEvents: (events: ParsedEvent[]) => {
+        const { accounts, activePubkey } = get();
+        if (!activePubkey) return;
+        const existing = accounts[activePubkey]?.cachedEvents || [];
+
+        // Merge: keep newest version of each event by identifier
+        const map = new Map<string, ParsedEvent>();
+        for (const e of existing) {
+          map.set(e.identifier, e);
+        }
+        for (const e of events) {
+          const prev = map.get(e.identifier);
+          if (!prev || e.createdAt >= prev.createdAt) {
+            map.set(e.identifier, e);
+          }
+        }
+        get().updateActiveAccount({
+          cachedEvents: Array.from(map.values()),
+        });
+      },
+
+      removeCachedEvents: (identifiers: string[]) => {
+        const { accounts, activePubkey } = get();
+        if (!activePubkey) return;
+        const existing = accounts[activePubkey]?.cachedEvents || [];
+        const idSet = new Set(identifiers);
+        get().updateActiveAccount({
+          cachedEvents: existing.filter((e) => !idSet.has(e.identifier)),
+        });
+      },
 
       setSelectedContactPubkeys: (pubkeys) =>
         get().updateActiveAccount({ selectedContactPubkeys: pubkeys }),
@@ -367,9 +397,10 @@ export const useAppStore = create<AppState>()(
     {
       name: 'calendar-storage',
       version: 2, // Increment version for migration
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy migration handles arbitrary persisted shapes
       migrate: (persistedState: any, version: number) => {
         if (version === 0 || version === 1) {
-          // Migration from single account to multi-account
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accessing legacy shape
           const old = persistedState as any;
           if (old.pubkey) {
             const account: UserAccount = {

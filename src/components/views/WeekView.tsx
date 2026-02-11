@@ -605,7 +605,7 @@ export default function WeekView({
                               {event.parent && (
                                 <Repeat className='h-3 w-3 flex-shrink-0' />
                               )}
-                              {(event as any).isPending && (
+                              {event.isPending && (
                                 <Clock className='h-3 w-3 flex-shrink-0 animate-pulse' />
                               )}
                               {width >= 25 && (
