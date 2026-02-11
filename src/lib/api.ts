@@ -107,7 +107,7 @@ export const nostrApi = {
       authors,
       clientNsec,
       filters,
-    } as Parameters<typeof nostr.fetchCalendarEvents>[2] & { filters?: unknown[] });
+    });
   },
 
   publishEvent: async (

@@ -34,8 +34,7 @@ export function useEventSync(
         await nostrApi.triggerSync(true);
         setTimeout(() => {
           if (!cancelled) {
-            queryClient.invalidateQueries({ queryKey: ['events-year'] });
-            queryClient.invalidateQueries({ queryKey: ['events-month'] });
+            queryClient.invalidateQueries({ queryKey: ['events-view'] });
           }
         }, 3000);
       } catch {

@@ -3,6 +3,10 @@ import {
   endOfMonth,
   startOfYear,
   endOfYear,
+  startOfWeek,
+  endOfWeek,
+  startOfDay,
+  endOfDay,
   format,
   eachDayOfInterval,
 } from 'date-fns';
@@ -65,4 +69,61 @@ export function getMonthFetchParams(currentDate: Date): FetchParams {
     isoDates,
     dTags,
   };
+}
+
+/**
+ * Generates params for a single week fetch.
+ * Used when in week view to fetch events for the visible week.
+ */
+export function getWeekFetchParams(currentDate: Date): FetchParams {
+  const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
+  const weekEnd = endOfWeek(currentDate, { weekStartsOn: 1 });
+  const { isoDates, dTags } = buildTagsForInterval(weekStart, weekEnd);
+
+  return {
+    rangeStart: Math.floor(weekStart.getTime() / 1000),
+    rangeEnd: Math.floor(weekEnd.getTime() / 1000),
+    keyRange: `week-${format(weekStart, 'yyyy-MM-dd')}`,
+    viewGroup: 'week',
+    isoDates,
+    dTags,
+  };
+}
+
+/**
+ * Generates params for a single day fetch.
+ * Used when in day view to fetch events for the visible day.
+ */
+export function getDayFetchParams(currentDate: Date): FetchParams {
+  const dayStart = startOfDay(currentDate);
+  const dayEnd = endOfDay(currentDate);
+  const { isoDates, dTags } = buildTagsForInterval(dayStart, dayEnd);
+
+  return {
+    rangeStart: Math.floor(dayStart.getTime() / 1000),
+    rangeEnd: Math.floor(dayEnd.getTime() / 1000),
+    keyRange: `day-${format(dayStart, 'yyyy-MM-dd')}`,
+    viewGroup: 'day',
+    isoDates,
+    dTags,
+  };
+}
+
+/**
+ * Returns the appropriate fetch params based on the current view.
+ */
+export function getViewFetchParams(
+  currentDate: Date,
+  view: 'year' | 'month' | 'week' | 'day'
+): FetchParams {
+  switch (view) {
+    case 'year':
+      return getYearBaseFetchParams(currentDate);
+    case 'month':
+      return getMonthFetchParams(currentDate);
+    case 'week':
+      return getWeekFetchParams(currentDate);
+    case 'day':
+      return getDayFetchParams(currentDate);
+  }
 }

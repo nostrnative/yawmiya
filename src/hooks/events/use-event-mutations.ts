@@ -3,7 +3,7 @@ import { nostrApi, CalendarEventRequest } from '@/lib/api';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 
-const EVENT_QUERY_KEYS = ['events-year', 'events-month'];
+const EVENT_QUERY_KEYS = ['events-view'];
 
 function invalidateAllEvents(queryClient: ReturnType<typeof useQueryClient>) {
   for (const key of EVENT_QUERY_KEYS) {

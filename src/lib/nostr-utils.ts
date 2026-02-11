@@ -64,7 +64,15 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   let emailMethod: 'smtp' | 'llm' | 'service' | 'none' | undefined;
   let emailServicePayment: 'ecash' | 'lightning' | undefined;
 
-  for (const tag of event.tags) {
+  // Collect all tag sources: public tags first, then private tags override
+  const allTags = [...event.tags];
+  if (event.is_private && event.private_tags) {
+    allTags.push(...event.private_tags);
+  }
+
+  let description = '';
+
+  for (const tag of allTags) {
     const [tagName, value] = tag;
     if (tagName === 'title') title = value;
     if (tagName === 'color') color = value;
@@ -89,6 +97,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
         emailServicePayment = value as 'ecash' | 'lightning';
       }
     }
+    if (tagName === 'description') description = value;
     if (tagName === 'p') invitees.push(value);
     if (tagName === 'a' && value.startsWith('31924:')) {
       const parts = value.split(':');
@@ -98,10 +107,16 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     }
   }
 
+  // For non-private events, use content as description (standard Nostr behavior).
+  // For private events, content is NIP-04 encrypted — use the description tag instead.
+  if (!event.is_private && !description) {
+    description = event.content;
+  }
+
   return {
     id: event.id,
     title,
-    description: event.content,
+    description,
     start,
     end,
     location,

@@ -14,14 +14,9 @@ import { useEventSync } from './use-event-sync';
  */
 export function useEvents(
   currentDate: Date,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _view?: 'year' | 'month' | 'week' | 'day'
+  view: 'year' | 'month' | 'week' | 'day' = 'month'
 ) {
-  const {
-    activePubkey: pubkey,
-    accounts,
-    hideDeclinedEvents,
-  } = useAppStore();
+  const { activePubkey: pubkey, accounts, hideDeclinedEvents } = useAppStore();
 
   const activeAccount = pubkey ? accounts[pubkey] : null;
   const nsec = activeAccount?.nsec || null;
@@ -36,8 +31,9 @@ export function useEvents(
   const pendingEvents = activeAccount?.pendingEvents || [];
   const cachedEvents = activeAccount?.cachedEvents || [];
 
-  // Fetch events & RSVPs (year + month queries, both feed into Zustand cache)
-  const { eventsQuery, userRSVPMap } = useEventQueries(currentDate);
+  // Fetch events & RSVPs for the current view's date range
+  const { eventsQuery, userRSVPMap } = useEventQueries(currentDate, view);
+  console.log(eventsQuery);
 
   // Mutations
   const { publishEventMutation, deleteEventMutation } = useEventMutations();

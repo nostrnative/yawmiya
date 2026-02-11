@@ -31,7 +31,7 @@ interface ToastNotification {
   timestamp: number;
 }
 
-const EVENT_QUERY_KEYS = ['events-year', 'events-month'] as const;
+const EVENT_QUERY_KEYS = ['events-view'] as const;
 
 function invalidateAllEvents(queryClient: ReturnType<typeof useQueryClient>) {
   for (const key of EVENT_QUERY_KEYS) {
