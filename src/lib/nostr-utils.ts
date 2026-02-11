@@ -98,7 +98,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
       }
     }
     if (tagName === 'description') description = value;
-    if (tagName === 'p') invitees.push(value);
+    if (tagName === 'p' && value) invitees.push(value);
     if (tagName === 'a' && value.startsWith('31924:')) {
       const parts = value.split(':');
       if (parts.length >= 3) {

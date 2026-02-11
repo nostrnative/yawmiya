@@ -66,17 +66,23 @@ export default function ContactSelector({
         );
 
         // Map them to Contact objects using profiles from the store/cache
-        const initialContacts: Contact[] = followedPubkeys.map((pk) => {
-          const profile = followListProfiles[pk];
-          return {
-            pubkey: pk,
-            npub: profile?.npub,
-            alias: profile?.display_name || profile?.name || null,
-          };
-        });
+        // Normalize pubkeys to hex (store may contain npubs)
+        const initialContacts: Contact[] = await Promise.all(
+          followedPubkeys.map(async (pk) => {
+            const hex = pk.startsWith('npub')
+              ? await nostrApi.parsePubkey(pk)
+              : pk;
+            const profile = followListProfiles[pk] || followListProfiles[hex];
+            return {
+              pubkey: hex,
+              npub: pk.startsWith('npub') ? pk : profile?.npub,
+              alias: profile?.display_name || profile?.name || null,
+            };
+          })
+        );
 
         // Ensure all selected pubkeys are in the list for display
-        const contactPubkeysSet = new Set(followedPubkeys);
+        const contactPubkeysSet = new Set(initialContacts.map((c) => c.pubkey));
         const additionalContacts: Contact[] = [];
 
         const pksToFetchExtra: string[] = [];

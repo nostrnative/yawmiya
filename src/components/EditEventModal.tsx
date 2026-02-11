@@ -145,7 +145,9 @@ export default function EditEventModal({
   const { activePubkey, getAllRelays } = useAppStore();
   const pubkey = activePubkey;
   const [showReminderModal, setShowReminderModal] = useState(false);
-  const [selectedInvitees, setSelectedInvitees] = useState<string[]>([]);
+  const [selectedInvitees, setSelectedInvitees] = useState<
+    { hex: string; npub: string }[]
+  >([]);
   const [inviteeProfiles, setInviteeProfiles] = useState<
     Record<string, UserProfile>
   >({});
@@ -173,16 +175,25 @@ export default function EditEventModal({
     if (isOpen && selectedInvitees.length > 0) {
       const fetchInvitees = async () => {
         const relays = getAllRelays();
+        const hexKeys = selectedInvitees.map((i) => i.hex);
         // Only fetch profiles we don't have yet
-        const missingPubkeys = selectedInvitees.filter(
-          (pk) => !inviteeProfiles[pk]
-        );
+        const missingPubkeys = hexKeys.filter((pk) => !inviteeProfiles[pk]);
         if (missingPubkeys.length === 0) return;
 
         const fetched = await nostrApi.fetchProfiles(missingPubkeys, relays);
         const map: Record<string, UserProfile> = {};
         fetched.forEach((p) => (map[p.pubkey] = p));
         setInviteeProfiles((prev) => ({ ...prev, ...map }));
+
+        // Backfill npub from fetched profiles
+        setSelectedInvitees((prev) =>
+          prev.map((inv) => {
+            if (!inv.npub && map[inv.hex]?.npub) {
+              return { ...inv, npub: map[inv.hex].npub! };
+            }
+            return inv;
+          })
+        );
       };
       fetchInvitees();
     }
@@ -201,7 +212,18 @@ export default function EditEventModal({
         );
         setColor(initialEvent.color || '#3b82f6');
         setReminderMinutes(initialEvent.reminderMinutes || 0);
-        setSelectedInvitees(initialEvent.invitees);
+        // Convert invitees: npub→hex, hex stays hex
+        Promise.all(
+          initialEvent.invitees
+            .filter((pk) => !!pk)
+            .map(async (pk) => {
+              if (pk.startsWith('npub')) {
+                const hex = await nostrApi.npubToHex(pk);
+                return { hex, npub: pk };
+              }
+              return { hex: pk, npub: '' };
+            })
+        ).then(setSelectedInvitees);
         setEmailMethod(initialEvent.emailMethod || emailSettings.method);
         setEmailServicePayment(
           initialEvent.emailServicePayment ||
@@ -338,7 +360,7 @@ export default function EditEventModal({
         }
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, selectedDate, initialEndDate, initialEvent, defaultCalendarId]);
 
   const resetForm = () => {
@@ -409,6 +431,9 @@ export default function EditEventModal({
   const executeSubmit = async (shouldUpdateSeries: boolean) => {
     if (!title || !startDateStr) return;
     setIsSubmitting(true);
+
+    console.log(selectedInvitees);
+    const hexInvitees = selectedInvitees.map((i) => i.hex);
 
     const isAllDay = eventType === 'date';
     let currentStart: Date;
@@ -512,7 +537,7 @@ export default function EditEventModal({
           initialEvent && iterations === 0 ? initialEvent.id : undefined,
         calendar_id:
           calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
-        p_tags: isPrivate ? [] : selectedInvitees,
+        p_tags: isPrivate ? [] : hexInvitees,
         is_private: isPrivate,
         email_notifications: emailNotifications,
         email_method: emailMethod,
@@ -574,6 +599,7 @@ export default function EditEventModal({
       // However, the user's request is to "repost", so we skip deletion here.
     }
 
+    console.log(eventsToPublish);
     await onEventPublished(eventsToPublish);
     setIsSubmitting(false);
     onClose();
@@ -1044,8 +1070,18 @@ export default function EditEventModal({
                   </Label>
                   <ContactSelector
                     multiple
-                    selectedPubkeys={selectedInvitees}
-                    onSelect={setSelectedInvitees}
+                    selectedPubkeys={selectedInvitees.map((i) => i.hex)}
+                    onSelect={(hexKeys) =>
+                      setSelectedInvitees(
+                        hexKeys.map((hex) => ({
+                          hex,
+                          npub:
+                            selectedInvitees.find((i) => i.hex === hex)?.npub ||
+                            inviteeProfiles[hex]?.npub ||
+                            '',
+                        }))
+                      )
+                    }
                     disabled={isSubmitting}
                   />
                 </div>
@@ -1084,7 +1120,7 @@ export default function EditEventModal({
                     </div>
 
                     <InviteeList
-                      invitees={selectedInvitees}
+                      invitees={selectedInvitees.map((i) => i.hex)}
                       rsvps={rsvps}
                       inviteeProfiles={inviteeProfiles}
                     />
