@@ -169,8 +169,6 @@ export function CalendarSettings({
             </div>
           </div>
         ))}
-      </div>
-      <div className='py-6'>
         <div className='flex gap-2 rounded-2xl border border-zinc-100 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900/30'>
           <input
             value={newCalName}
