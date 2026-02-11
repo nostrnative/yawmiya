@@ -23,6 +23,7 @@ import { ContactSettings } from '@/components/settings/ContactSettings';
 import { PrivacySettings } from '@/components/settings/PrivacySettings';
 import { EmailSettings } from '@/components/settings/EmailSettings';
 import { DataMigrationSettings } from '@/components/settings/DataMigrationSettings';
+import { AccountSettings } from '@/components/settings/AccountSettings';
 import { useCalendars } from '@/hooks/useCalendars';
 import ConfirmationModal from '@/components/shared/ConfirmationModal';
 
@@ -146,6 +147,7 @@ function AppContent() {
         <Routes>
           <Route path='/' element={<Calendar />} />
           <Route path='/settings' element={<Settings />} />
+          <Route path='/settings/accounts' element={<AccountsWrapper />} />
           <Route path='/settings/identity' element={<IdentityWrapper />} />
           <Route path='/settings/appearance' element={<AppearanceWrapper />} />
           <Route
@@ -163,6 +165,14 @@ function AppContent() {
       </div>
       <RealtimeNotifications />
     </main>
+  );
+}
+
+function AccountsWrapper() {
+  return (
+    <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
+      <AccountSettings onBack={() => window.history.back()} />
+    </div>
   );
 }
 

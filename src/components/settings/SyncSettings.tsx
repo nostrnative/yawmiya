@@ -1,12 +1,5 @@
 import { SettingPage, SettingItem } from './shared';
-import {
-  RefreshCw,
-  Clock,
-  Link,
-  Globe,
-  Database,
-  Trash2,
-} from 'lucide-react';
+import { RefreshCw, Clock, Link, Globe, Database, Trash2 } from 'lucide-react';
 
 interface SyncSettingsProps {
   syncEnabled: boolean;

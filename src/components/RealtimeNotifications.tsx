@@ -141,9 +141,7 @@ export default function RealtimeNotifications() {
           if (toast) {
             setNotifications((prev) => [...prev, toast]);
             setTimeout(() => {
-              setNotifications((prev) =>
-                prev.filter((n) => n.id !== toast.id)
-              );
+              setNotifications((prev) => prev.filter((n) => n.id !== toast.id));
             }, 5000);
           }
         }

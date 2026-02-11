@@ -15,14 +15,11 @@ import {
   Palette,
   ChevronLeft,
   Mail,
-  Plus,
-  X,
   Users,
   Database,
 } from 'lucide-react';
 
 import { SettingItem } from './settings/shared';
-import AccountSwitcher from './accounts/AccountSwitcher';
 import LoginForm from './accounts/LoginForm';
 
 export default function Settings() {
@@ -30,8 +27,6 @@ export default function Settings() {
   const nsec = pubkey ? accounts[pubkey]?.nsec : null;
 
   const navigate = useNavigate();
-  const [showAddAccount, setShowAddAccount] = useState(false);
-  const [showAccountModal, setShowAccountModal] = useState(false);
 
   const { data: userProfile } = useQuery({
     queryKey: ['userProfile', pubkey],
@@ -85,68 +80,6 @@ export default function Settings() {
 
   return (
     <div className='h-full overflow-y-auto'>
-      {showAddAccount && (
-        <div className='fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm'>
-          <div className='relative w-full max-w-md'>
-            <button
-              onClick={() => setShowAddAccount(false)}
-              className='absolute right-0 rounded-full p-2 transition-colors'
-            >
-              <X size={24} />
-            </button>
-            <LoginForm
-              title='Add Account'
-              description='Connect a different Nostr identity.'
-              onSuccess={() => setShowAddAccount(false)}
-            />
-          </div>
-        </div>
-      )}
-
-      {showAccountModal && (
-        <div
-          className='fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center'
-          onClick={() => setShowAccountModal(false)}
-        >
-          <div
-            className='flex max-h-[85vh] w-full flex-col rounded-t-3xl border border-zinc-200 bg-white p-6 pb-12 shadow-2xl sm:max-w-md sm:rounded-3xl sm:pb-6 dark:border-zinc-800 dark:bg-zinc-950'
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className='mb-6 flex items-center justify-between'>
-              <div>
-                <h3 className='text-xl font-bold text-zinc-900 dark:text-zinc-50'>
-                  Switch Account
-                </h3>
-                <p className='text-xs text-zinc-500'>
-                  Manage your connected identities
-                </p>
-              </div>
-              <button
-                onClick={() => setShowAccountModal(false)}
-                className='rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-              >
-                <X className='h-5 w-5' />
-              </button>
-            </div>
-
-            <div className='flex-1 overflow-y-auto'>
-              <AccountSwitcher onSelect={() => setShowAccountModal(false)} />
-
-              <button
-                onClick={() => {
-                  setShowAccountModal(false);
-                  setShowAddAccount(true);
-                }}
-                className='mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-zinc-100 bg-zinc-50 py-4 text-sm font-bold text-zinc-900 transition-all hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800'
-              >
-                <Plus size={18} />
-                Add New Account
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className='sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-900'>
         <div className='mx-auto max-w-3xl px-4'>
           <div className='flex items-center gap-4 py-4'>
@@ -211,7 +144,7 @@ export default function Settings() {
               label='Switch Account'
               description={`Logged in as ${userProfile?.display_name || userProfile?.name || 'Anon'}`}
               icon={Users}
-              onClick={() => setShowAccountModal(true)}
+              onClick={() => navigate('/settings/accounts')}
             />
             <SettingItem
               label='Identity & Keys'
