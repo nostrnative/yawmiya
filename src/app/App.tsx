@@ -29,6 +29,8 @@ import ConfirmationModal from '@/components/shared/ConfirmationModal';
 
 const queryClient = new QueryClient();
 
+import NotificationsView from '@/components/views/NotificationsView';
+
 function AppContent() {
   const {
     activePubkey: pubkey,
@@ -154,6 +156,7 @@ function AppContent() {
             path='/settings/notifications'
             element={<NotificationsWrapper />}
           />
+          <Route path='/notifications' element={<NotificationsView />} />
           <Route path='/settings/sync' element={<SyncWrapper />} />
           <Route path='/settings/calendars' element={<CalendarsWrapper />} />
           <Route path='/settings/contacts' element={<ContactsWrapper />} />

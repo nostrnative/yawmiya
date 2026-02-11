@@ -162,7 +162,7 @@ export default function Settings() {
               label='Notifications'
               description='Control reminders and live updates.'
               icon={Bell}
-              onClick={() => navigate('/settings/notifications')}
+              onClick={() => navigate('/notifications')}
             />
             <SettingItem
               label='Sync & Data'

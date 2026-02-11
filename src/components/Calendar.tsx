@@ -39,7 +39,6 @@ import MonthView from './views/MonthView';
 import WeekView from './views/WeekView';
 import DayView from './views/DayView';
 import YearView from './views/YearView';
-import NotificationsView from './views/NotificationsView';
 
 import {
   Dialog,
@@ -66,12 +65,10 @@ export default function Calendar() {
 
   const hasSelectedContacts = selectedContactPubkeys.length > 0;
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [view, setView] = useState<
-    'year' | 'month' | 'week' | 'day' | 'notifications'
-  >('month');
+  const [view, setView] = useState<'year' | 'month' | 'week' | 'day'>('month');
   const { events, isLoading, publishEvents, deleteEvent, refetch } = useEvents(
     currentDate,
-    view === 'notifications' ? 'month' : view // fallback view for events hook
+    view
   );
   const isFetchingEvents = useIsFetching({ queryKey: ['events-view'] });
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -255,15 +252,10 @@ export default function Calendar() {
                 />
               </button>
               <button
-                onClick={() => setView('notifications')}
+                onClick={() => navigate('/notifications')}
                 className='relative touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               >
-                <Bell
-                  className={cn(
-                    'h-5 w-5',
-                    view === 'notifications' && 'fill-current text-indigo-600'
-                  )}
-                />
+                <Bell className='h-5 w-5' />
                 {hasUnread && (
                   <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
                 )}
@@ -461,16 +453,11 @@ export default function Calendar() {
                 </div>
               )}
               <button
-                onClick={() => setView('notifications')}
+                onClick={() => navigate('/notifications')}
                 className='relative rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                 title='Notifications'
               >
-                <Bell
-                  className={cn(
-                    'h-5 w-5',
-                    view === 'notifications' && 'fill-current text-indigo-600'
-                  )}
-                />
+                <Bell className='h-5 w-5' />
                 {hasUnread && (
                   <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
                 )}
@@ -543,8 +530,6 @@ export default function Calendar() {
             onSelectionChange={setCurrentSelection}
           />
         )}
-
-        {view === 'notifications' && <NotificationsView />}
 
         <Dialog
           open={showCalendarSwitcher}
