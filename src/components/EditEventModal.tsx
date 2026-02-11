@@ -116,6 +116,7 @@ export default function EditEventModal({
   const [endTimeStr, setEndTimeStr] = useState('');
   const [startTzid, setStartTzid] = useState('');
   const [endTzid, setEndTzid] = useState('');
+  const [useSeparateEndTzid, setUseSeparateEndTzid] = useState(false);
 
   // Recurrance & Reminder
   const [reminderMinutes, setReminderMinutes] = useState(0);
@@ -224,6 +225,10 @@ export default function EditEventModal({
         );
         setStartTzid(initialEvent.startTzid || '');
         setEndTzid(initialEvent.endTzid || '');
+        setUseSeparateEndTzid(
+          !!initialEvent.endTzid &&
+            initialEvent.endTzid !== initialEvent.startTzid
+        );
         // Detect frequency and until date from series if missing on current occurrence
         const freq =
           initialEvent.freq ||
@@ -363,6 +368,7 @@ export default function EditEventModal({
     setEndTimeStr('');
     setStartTzid('');
     setEndTzid('');
+    setUseSeparateEndTzid(false);
   };
 
   // Validation logic for repeat frequency
@@ -430,8 +436,9 @@ export default function EditEventModal({
       if (isAllDay) {
         currentEnd = new Date(`${endDateStr}T00:00:00`);
       } else {
-        // Fallback hierarchy for end timezone: endTzid -> startTzid -> UTC
-        const tz = endTzid || startTzid || 'UTC';
+        // Fallback hierarchy for end timezone: endTzid (if separate) -> startTzid -> UTC
+        const tz =
+          (useSeparateEndTzid ? endTzid : startTzid) || startTzid || 'UTC';
         const dateTimeStr = endTimeStr
           ? `${endDateStr}T${endTimeStr}`
           : startTimeStr
@@ -523,7 +530,7 @@ export default function EditEventModal({
       if (startTzid && eventType === 'time') {
         eventData.start_tzid = startTzid;
       }
-      if (endTzid && eventType === 'time') {
+      if (useSeparateEndTzid && endTzid && eventType === 'time') {
         eventData.end_tzid = endTzid;
       } else if (startTzid && eventType === 'time') {
         // Per NIP-52: If end_tzid is omitted and start_tzid is provided, end_tzid defaults to start_tzid
@@ -826,11 +833,28 @@ export default function EditEventModal({
             </div>
 
             {eventType === 'time' && (
-              <div className='grid grid-cols-2 gap-4'>
+              <div className='grid gap-4'>
                 <div className='grid gap-2'>
-                  <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
-                    Start Timezone
-                  </Label>
+                  <div className='flex items-center justify-between'>
+                    <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                      Timezone
+                    </Label>
+                    <div className='flex items-center gap-2'>
+                      <Label
+                        htmlFor='separate-tz'
+                        className='text-[10px] font-medium tracking-tight text-zinc-500 uppercase'
+                      >
+                        Separate End TZ
+                      </Label>
+                      <Switch
+                        id='separate-tz'
+                        checked={useSeparateEndTzid}
+                        onCheckedChange={setUseSeparateEndTzid}
+                        disabled={isSubmitting}
+                        className='scale-75'
+                      />
+                    </div>
+                  </div>
                   <TimezoneSelector
                     value={
                       startTzid === ''
@@ -847,24 +871,27 @@ export default function EditEventModal({
                     disabled={isSubmitting}
                   />
                 </div>
-                <div className='grid gap-2'>
-                  <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
-                    End Timezone
-                  </Label>
-                  <TimezoneSelector
-                    value={
-                      endTzid === '' ? 'utc-placeholder-internal-id' : endTzid
-                    }
-                    onChange={(val) =>
-                      setEndTzid(
-                        val === 'utc-placeholder-internal-id' ? '' : val
-                      )
-                    }
-                    placeholder={startTzid || 'UTC (default)'}
-                    className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
-                    disabled={isSubmitting}
-                  />
-                </div>
+
+                {useSeparateEndTzid && (
+                  <div className='grid gap-2'>
+                    <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                      End Timezone
+                    </Label>
+                    <TimezoneSelector
+                      value={
+                        endTzid === '' ? 'utc-placeholder-internal-id' : endTzid
+                      }
+                      onChange={(val) =>
+                        setEndTzid(
+                          val === 'utc-placeholder-internal-id' ? '' : val
+                        )
+                      }
+                      placeholder={startTzid || 'UTC (default)'}
+                      className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                )}
               </div>
             )}
 
