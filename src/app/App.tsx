@@ -207,12 +207,6 @@ function IdentityWrapper() {
       <IdentitySettings
         userNpub={userNpub || ''}
         nsec={nsec || ''}
-        showNsec={false}
-        setShowNsec={() => {}}
-        copiedNpub={false}
-        copied={false}
-        handleCopyNpub={() => {}}
-        handleCopyNsec={() => {}}
         onBack={() => window.history.back()}
       />
     </div>
