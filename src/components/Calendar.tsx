@@ -229,7 +229,7 @@ export default function Calendar() {
             </div>
 
             <div className='flex items-center gap-2'>
-              {isFetchingEvents > 0 && (
+              {isFetchingEvents > 0 && !isLoading && !isRefreshing && (
                 <div className='flex items-center gap-1 px-2 text-indigo-600 dark:text-indigo-400'>
                   <Loader2 className='h-4 w-4 animate-spin' />
                 </div>
@@ -446,7 +446,7 @@ export default function Calendar() {
             </div>
 
             <div className='flex items-center gap-3'>
-              {isFetchingEvents > 0 && (
+              {isFetchingEvents > 0 && !isLoading && !isRefreshing && (
                 <div className='flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'>
                   <Loader2 className='h-3 w-3 animate-spin' />
                   <span>Syncing Events...</span>
