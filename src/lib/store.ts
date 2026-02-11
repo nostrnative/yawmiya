@@ -37,7 +37,6 @@ interface AppState {
   syncIntervalMinutes: number;
   onlyContacts: boolean;
   hideDeclinedEvents: boolean;
-  fetchRangeMonths: number;
   subscriptionEnabled: boolean;
   subscriptionNotificationEnabled: boolean;
   useDifferentTimestamp: boolean;
@@ -82,7 +81,6 @@ interface AppState {
   setSyncIntervalMinutes: (interval: number) => void;
   setOnlyContacts: (only: boolean) => void;
   setHideDeclinedEvents: (hide: boolean) => void;
-  setFetchRangeMonths: (months: number) => void;
   setSubscriptionEnabled: (enabled: boolean) => void;
   setSubscriptionNotificationEnabled: (enabled: boolean) => void;
   setUseDifferentTimestamp: (use: boolean) => void;
@@ -152,7 +150,6 @@ export const useAppStore = create<AppState>()(
       syncIntervalMinutes: 5,
       onlyContacts: true,
       hideDeclinedEvents: false,
-      fetchRangeMonths: 3,
       subscriptionEnabled: true,
       subscriptionNotificationEnabled: true,
       useDifferentTimestamp: false,
@@ -244,8 +241,6 @@ export const useAppStore = create<AppState>()(
         set({ syncIntervalMinutes: interval }),
       setOnlyContacts: (only) => set({ onlyContacts: only }),
       setHideDeclinedEvents: (hide) => set({ hideDeclinedEvents: hide }),
-      setFetchRangeMonths: (months) =>
-        set({ fetchRangeMonths: Math.max(1, Math.min(6, months)) }),
       setSubscriptionEnabled: (enabled) =>
         set({ subscriptionEnabled: enabled }),
       setSubscriptionNotificationEnabled: (enabled) =>

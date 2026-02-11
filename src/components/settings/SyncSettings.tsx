@@ -6,7 +6,6 @@ import {
   Globe,
   Database,
   Trash2,
-  CalendarRange,
 } from 'lucide-react';
 
 interface SyncSettingsProps {
@@ -14,8 +13,6 @@ interface SyncSettingsProps {
   setSyncEnabled: (enabled: boolean) => void;
   syncIntervalMinutes: number;
   setSyncIntervalMinutes: (interval: number) => void;
-  fetchRangeMonths: number;
-  setFetchRangeMonths: (months: number) => void;
   inputLocalRelay: string;
   handleLocalRelayChange: (value: string) => void;
   relays: string[];
@@ -34,8 +31,6 @@ export function SyncSettings({
   setSyncEnabled,
   syncIntervalMinutes,
   setSyncIntervalMinutes,
-  fetchRangeMonths,
-  setFetchRangeMonths,
   inputLocalRelay,
   handleLocalRelayChange,
   relays,
@@ -80,27 +75,6 @@ export function SyncSettings({
           />
           <span className='text-[10px] font-black text-zinc-400 uppercase'>
             Min
-          </span>
-        </div>
-      </SettingItem>
-      <SettingItem
-        label='Fetch Range'
-        description='Months before and after current view to fetch.'
-        icon={CalendarRange}
-      >
-        <div className='flex items-center gap-2'>
-          <input
-            type='number'
-            min={1}
-            max={6}
-            value={fetchRangeMonths}
-            onChange={(e) =>
-              setFetchRangeMonths(parseInt(e.target.value) || 3)
-            }
-            className='w-16 rounded-lg bg-zinc-100 px-2 py-1 text-center text-sm font-bold dark:bg-zinc-800'
-          />
-          <span className='text-[10px] font-black text-zinc-400 uppercase'>
-            Months
           </span>
         </div>
       </SettingItem>
