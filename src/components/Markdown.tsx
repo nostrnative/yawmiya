@@ -1,6 +1,6 @@
 import { useAppStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
-import MDEditor, { MDEditorProps } from '@uiw/react-md-editor';
+import MDEditor, { MDEditorProps, commands } from '@uiw/react-md-editor';
 import MarkdownPreview, {
   MarkdownPreviewProps,
 } from '@uiw/react-markdown-preview';
@@ -15,10 +15,23 @@ export function MarkdownEditor({
   value,
   onChange,
   disabled,
+  fullMode = false,
   ...props
-}: MDEditorProps & { disabled?: boolean }) {
+}: MDEditorProps & { disabled?: boolean; fullMode?: boolean }) {
   const { theme } = useAppStore();
   const colorMode = theme === 'system' ? 'auto' : theme;
+
+  const compactCommands = [
+    commands.bold,
+    commands.italic,
+    commands.divider,
+    commands.link,
+    commands.quote,
+    commands.code,
+    commands.divider,
+    commands.unorderedListCommand,
+    commands.orderedListCommand,
+  ];
 
   return (
     <div
@@ -29,6 +42,7 @@ export function MarkdownEditor({
         value={value}
         onChange={onChange}
         preview='preview'
+        commands={fullMode ? undefined : compactCommands}
         previewOptions={{
           remarkPlugins: [remarkGfm],
           rehypePlugins: [rehypeRaw],
