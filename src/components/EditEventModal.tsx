@@ -338,14 +338,8 @@ export default function EditEventModal({
         }
       }
     }
-  }, [
-    isOpen,
-    selectedDate,
-    initialEndDate,
-    initialEvent,
-    defaultCalendarId,
-    events,
-  ]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, selectedDate, initialEndDate, initialEvent, defaultCalendarId]);
 
   const resetForm = () => {
     setTitle('');
