@@ -11,7 +11,6 @@ import {
   Shield,
   Copy,
   Check,
-  Bell,
   Palette,
   ChevronLeft,
   Mail,
@@ -157,12 +156,6 @@ export default function Settings() {
               description='Customize your visual experience.'
               icon={Palette}
               onClick={() => navigate('/settings/appearance')}
-            />
-            <SettingItem
-              label='Notifications'
-              description='Control reminders and live updates.'
-              icon={Bell}
-              onClick={() => navigate('/notifications')}
             />
             <SettingItem
               label='Sync & Data'

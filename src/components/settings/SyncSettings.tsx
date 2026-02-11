@@ -71,11 +71,7 @@ export function SyncSettings({
           </span>
         </div>
       </SettingItem>
-      <SettingItem
-        label='Local Relay'
-        description='wss://localhost:8080'
-        icon={Link}
-      >
+      <SettingItem label='Local Relay' description='' icon={Link}>
         <input
           type='text'
           value={inputLocalRelay}
