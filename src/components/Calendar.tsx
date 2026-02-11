@@ -73,7 +73,7 @@ export default function Calendar() {
     currentDate,
     view === 'notifications' ? 'month' : view // fallback view for events hook
   );
-  const isFetchingEvents = useIsFetching({ queryKey: ['events'] });
+  const isFetchingEvents = useIsFetching({ queryKey: ['events-view'] });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const { calendars } = useCalendars();
   const { hasUnread } = useNotifications();

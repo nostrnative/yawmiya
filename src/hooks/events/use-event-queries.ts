@@ -1,5 +1,9 @@
 import { useMemo, useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  keepPreviousData,
+} from '@tanstack/react-query';
 import { nostrApi } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
@@ -113,6 +117,10 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     [currentDate.getTime(), view]
   );
 
+  // For week/day views, keep previous data visible while fetching in the background
+  const useBackgroundFetch =
+    view === 'week' || view === 'day' || view === 'month';
+
   const viewQuery = useQuery({
     queryKey: [
       'events-view',
@@ -129,6 +137,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     staleTime: 60_000,
     gcTime: 1000 * 60 * 60 * 24,
     refetchInterval: 60_000,
+    ...(useBackgroundFetch && { placeholderData: keepPreviousData }),
   });
 
   // --- User RSVPs for filtering ---
@@ -161,7 +170,11 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
 
   const eventsQuery = {
     data: viewQuery.data || [],
-    isLoading: viewQuery.isLoading,
+    // Only show loading on initial fetch (no data yet),
+    // not on background refetches when navigating between dates
+    isLoading: useBackgroundFetch
+      ? viewQuery.isPending && !viewQuery.isPlaceholderData
+      : viewQuery.isLoading,
     refetch: async () => {
       await queryClient.invalidateQueries({ queryKey: ['events-view'] });
       await viewQuery.refetch();
