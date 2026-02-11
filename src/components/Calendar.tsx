@@ -486,6 +486,15 @@ export default function Calendar() {
           </div>
         </div>
 
+        {isLoading && (
+          <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
+            <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
+            <p className='text-sm text-zinc-500 dark:text-zinc-400'>
+              Loading events...
+            </p>
+          </div>
+        )}
+
         {view === 'year' && (
           <YearView
             currentDate={currentDate}

@@ -16,7 +16,6 @@ import {
 import {
   Lock,
   PersonStanding,
-  Loader2,
   Users,
   ZoomIn,
   ZoomOut,
@@ -110,7 +109,6 @@ function packEvents(events: DayEventLayout[]) {
 export default function WeekView({
   currentDate,
   events,
-  isLoading,
   onEventClick,
   onDateClick,
   onSelectionChange,
@@ -315,14 +313,6 @@ export default function WeekView({
             minHeight: '100%',
           }}
         >
-          {isLoading && (
-            <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
-              <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
-              <p className='text-sm text-zinc-500 dark:text-zinc-400'>
-                Loading events...
-              </p>
-            </div>
-          )}
           <div className='flex w-8 flex-shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/30 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30'>
             {hours.map((hour) => (
               <div

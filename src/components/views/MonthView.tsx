@@ -17,7 +17,6 @@ import {
   Bell,
   LucidePersonStanding,
   LucideUsers,
-  Loader2,
   Lock,
   Repeat,
   Clock,
@@ -109,7 +108,6 @@ function calculateEventLayout(events: ParsedEvent[], days: Date[]) {
 export default function MonthView({
   currentDate,
   events,
-  isLoading,
   onDateClick,
   onEventClick,
   onViewSwitch,
@@ -279,14 +277,6 @@ export default function MonthView({
           gridTemplateRows: `repeat(${days.length / 7}, minmax(max(100px, 14vh), 1fr))`,
         }}
       >
-        {isLoading && (
-          <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
-            <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
-            <p className='text-sm text-zinc-500 dark:text-zinc-400'>
-              Loading events...
-            </p>
-          </div>
-        )}
         {days.map((day, idx) => {
           const normalizeSel = renderSelection;
           const isSelected =
