@@ -30,6 +30,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     onlyContacts,
     weekStartsOn,
     setCachedEvents,
+    removeCachedEvents,
   } = useAppStore();
 
   const activeAccount = pubkey ? accounts[pubkey] : null;
@@ -72,11 +73,6 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       const rawEvents = [...timedEvents, ...allDayEvents, ...participantEvents];
       const parsed = rawEvents.map(parseNostrEvent);
 
-      // Additive merge into Zustand cache
-      if (parsed.length > 0) {
-        setCachedEvents(parsed);
-      }
-
       // Deduplicate by identifier, keeping the most recent version
       const uniqueMap = new Map<string, ParsedEvent>();
       for (const event of parsed) {
@@ -84,6 +80,23 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
         if (!existing || event.createdAt > existing.createdAt) {
           uniqueMap.set(event.identifier, event);
         }
+      }
+
+      // Merge into Zustand cache and prune deleted events:
+      // Any cached event whose start falls within this fetch range
+      // but wasn't returned by the relay has been deleted.
+      setCachedEvents(parsed);
+      const freshIdentifiers = new Set(uniqueMap.keys());
+      const { accounts } = useAppStore.getState();
+      const cached = accounts[pubkey]?.cachedEvents || [];
+      const stale = cached.filter(
+        (e) =>
+          e.start >= rangeStart &&
+          e.start <= rangeEnd &&
+          !freshIdentifiers.has(e.identifier)
+      );
+      if (stale.length > 0) {
+        removeCachedEvents(stale.map((e) => e.identifier));
       }
 
       return Array.from(uniqueMap.values());
@@ -95,6 +108,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       clientNsec,
       selectedContactPubkeys,
       setCachedEvents,
+      removeCachedEvents,
     ]
   );
 
