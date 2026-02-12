@@ -43,6 +43,8 @@ interface AppState {
   useDifferentTimestamp: boolean;
   lastNotificationVisit: number;
   lastNotificationCollectedAt: number;
+  currentDateISO: string;
+  calendarView: 'year' | 'month' | 'week' | 'day';
   emailSettings: {
     method: 'smtp' | 'llm' | 'service' | 'none';
     smtp: {
@@ -89,6 +91,8 @@ interface AppState {
   setLastSyncTimestamp: (timestamp: number | null) => void;
   setLastNotificationVisit: (timestamp: number) => void;
   setLastNotificationCollectedAt: (timestamp: number) => void;
+  setCurrentDateISO: (iso: string) => void;
+  setCalendarView: (view: 'year' | 'month' | 'week' | 'day') => void;
   addPendingEvent: (event: CalendarEventRequest) => void;
   removePendingEvent: (eventId: string) => void;
   clearPendingEvents: () => void;
@@ -159,6 +163,8 @@ export const useAppStore = create<AppState>()(
       useDifferentTimestamp: false,
       lastNotificationVisit: 0,
       lastNotificationCollectedAt: 0,
+      currentDateISO: new Date().toISOString(),
+      calendarView: 'month',
       emailSettings: {
         method: 'none',
         smtp: {
@@ -259,6 +265,8 @@ export const useAppStore = create<AppState>()(
         set({ lastNotificationVisit: timestamp }),
       setLastNotificationCollectedAt: (timestamp) =>
         set({ lastNotificationCollectedAt: timestamp }),
+      setCurrentDateISO: (iso) => set({ currentDateISO: iso }),
+      setCalendarView: (view) => set({ calendarView: view }),
 
       addPendingEvent: (event: CalendarEventRequest) => {
         const { accounts, activePubkey } = get();

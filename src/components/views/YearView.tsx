@@ -84,8 +84,7 @@ export default function YearView({
         ref={scrollContainerRef}
       >
         <div className='mx-auto max-w-7xl'>
-          {!isLoading &&
-            years.map((yearDate) => (
+          {years.map((yearDate) => (
               <div key={yearDate.getFullYear()} className='mb-16 last:mb-0'>
                 <div className='sticky top-[-30px] z-30 mb-8 flex items-center justify-between border-b border-zinc-100 bg-white/80 py-3 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/80'>
                   <h2 className='text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100'>

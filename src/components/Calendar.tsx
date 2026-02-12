@@ -24,6 +24,7 @@ import {
   FilterIcon,
   Bell,
   Loader2,
+  CalendarDays,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -64,8 +65,14 @@ export default function Calendar() {
   const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
 
   const hasSelectedContacts = selectedContactPubkeys.length > 0;
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [view, setView] = useState<'year' | 'month' | 'week' | 'day'>('month');
+  const {
+    currentDateISO,
+    setCurrentDateISO,
+    calendarView: view,
+    setCalendarView: setView,
+  } = useAppStore();
+  const currentDate = new Date(currentDateISO);
+  const setCurrentDate = (d: Date) => setCurrentDateISO(d.toISOString());
   const { events, isLoading, publishEvents, deleteEvent, refetch } = useEvents(
     currentDate,
     view
@@ -229,11 +236,6 @@ export default function Calendar() {
             </div>
 
             <div className='flex items-center gap-2'>
-              {isFetchingEvents > 0 && !isLoading && !isRefreshing && (
-                <div className='flex items-center gap-1 px-2 text-indigo-600 dark:text-indigo-400'>
-                  <Loader2 className='h-4 w-4 animate-spin' />
-                </div>
-              )}
               <button
                 onClick={async () => {
                   setIsRefreshing(true);
@@ -247,7 +249,8 @@ export default function Calendar() {
                 <RefreshCw
                   className={cn(
                     'h-5 w-5',
-                    (isLoading || isRefreshing) && 'animate-spin'
+                    (isLoading || isRefreshing || isFetchingEvents > 0) &&
+                      'animate-spin'
                   )}
                 />
               </button>
@@ -259,6 +262,13 @@ export default function Calendar() {
                 {hasUnread && (
                   <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
                 )}
+              </button>
+              <button
+                onClick={() => setCurrentDate(new Date())}
+                className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                title='Go to today'
+              >
+                <CalendarDays className='h-5 w-5' />
               </button>
               <button
                 onClick={() => handleNavigate('prev')}
@@ -486,14 +496,6 @@ export default function Calendar() {
           </div>
         </div>
 
-        {isLoading && (
-          <div className='absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-white/80 dark:bg-zinc-950/80'>
-            <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
-            <p className='text-sm text-zinc-500 dark:text-zinc-400'>
-              Loading events...
-            </p>
-          </div>
-        )}
 
         {view === 'year' && (
           <YearView
