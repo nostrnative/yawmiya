@@ -76,8 +76,23 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     const [tagName, value] = tag;
     if (tagName === 'title') title = value;
     if (tagName === 'color') color = value;
-    if (tagName === 'start') start = parseInt(value);
-    if (tagName === 'end') end = parseInt(value);
+    if (tagName === 'start') {
+      // NIP-52: kind 31922 uses YYYY-MM-DD strings, kind 31923 uses unix timestamps
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        // Date string → convert to unix timestamp at midnight UTC
+        start = Math.floor(new Date(value + 'T00:00:00Z').getTime() / 1000);
+      } else {
+        start = parseInt(value);
+      }
+    }
+    if (tagName === 'end') {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        // Date string → convert to unix timestamp at midnight UTC
+        end = Math.floor(new Date(value + 'T00:00:00Z').getTime() / 1000);
+      } else {
+        end = parseInt(value);
+      }
+    }
     if (tagName === 'location') location = value;
     if (tagName === 'd') identifier = value;
     if (tagName === 'reminder') reminderMinutes = parseInt(value);

@@ -22,6 +22,8 @@ export interface CalendarEventRequest {
   use_different_timestamp?: boolean;
   start_tzid?: string;
   end_tzid?: string;
+  start_date?: string;
+  end_date?: string;
   email_notifications?: string[];
   email_method?: 'smtp' | 'llm' | 'service' | 'none';
   email_service_payment?: 'ecash' | 'lightning';

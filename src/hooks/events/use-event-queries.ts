@@ -9,13 +9,6 @@ import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 import { getViewFetchParams, FetchParams } from './fetch-params';
 
-interface NostrFilter {
-  kinds: number[];
-  authors: string[];
-  '#D'?: string[];
-  '#start'?: string[];
-}
-
 type ViewType = 'year' | 'month' | 'week' | 'day';
 
 /**
@@ -66,22 +59,17 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
           ? [pubkey, ...selectedContactPubkeys]
           : [pubkey];
 
-      const filters: NostrFilter[] = [
-        { kinds: [31923], authors, '#D': dTags },
-        { kinds: [31922], authors, '#start': isoDates },
-      ];
+      const relays = getAllRelays();
+      const commonArgs = [pubkey, relays, nsec || undefined, rangeStart, rangeEnd, authors, clientNsec || undefined] as const;
 
-      const rawEvents = await nostrApi.fetchEvents(
-        pubkey,
-        getAllRelays(),
-        nsec || undefined,
-        rangeStart,
-        rangeEnd,
-        authors,
-        clientNsec || undefined,
-        filters
-      );
+      // Fetch each kind separately for better relay compatibility
+      const [timedEvents, allDayEvents, participantEvents] = await Promise.all([
+        nostrApi.fetchEvents(...commonArgs, [{ kinds: [31923], authors, '#D': dTags }]),
+        nostrApi.fetchEvents(...commonArgs, [{ kinds: [31922], authors, '#start': isoDates }]),
+        nostrApi.fetchEvents(...commonArgs, [{ kinds: [31922, 31923], '#p': [pubkey] }]),
+      ]);
 
+      const rawEvents = [...timedEvents, ...allDayEvents, ...participantEvents];
       const parsed = rawEvents.map(parseNostrEvent);
 
       // Additive merge into Zustand cache

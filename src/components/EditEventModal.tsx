@@ -395,10 +395,16 @@ export default function EditEventModal({
     const hexInvitees = selectedInvitees.map((i) => i.hex);
 
     const isAllDay = eventType === 'date';
+
+    // For date-based events (kind 31922), track YYYY-MM-DD strings per NIP-52
+    let currentStartDate = startDateStr; // YYYY-MM-DD
+    let currentEndDate = endDateStr; // YYYY-MM-DD (inclusive in UI, will be made exclusive for NIP-52)
+
     let currentStart: Date;
 
     if (isAllDay) {
-      currentStart = new Date(`${startDateStr}T00:00:00`);
+      // Use UTC midnight for internal date math (recurrence, limits)
+      currentStart = new Date(`${startDateStr}T00:00:00Z`);
     } else {
       // Use the selected timezone (assume UTC if not provided)
       // This ensures we do NOT use the browser's local timezone for calculation
@@ -412,7 +418,7 @@ export default function EditEventModal({
     let currentEnd: Date | undefined;
     if (endDateStr) {
       if (isAllDay) {
-        currentEnd = new Date(`${endDateStr}T00:00:00`);
+        currentEnd = new Date(`${endDateStr}T00:00:00Z`);
       } else {
         // Fallback hierarchy for end timezone: endTzid (if separate) -> startTzid -> UTC
         const tz =
@@ -480,6 +486,14 @@ export default function EditEventModal({
     }
 
     while (iterations < MAX_ITERATIONS) {
+      // For date-based events (kind 31922), always set end_date
+      // Single-day: end_date = start_date
+      // Multi-day: end_date = UI end date
+      let nip52EndDate: string | undefined;
+      if (isAllDay) {
+        nip52EndDate = currentEndDate || currentStartDate;
+      }
+
       const eventData: CalendarEventRequest = {
         title,
         description,
@@ -498,6 +512,9 @@ export default function EditEventModal({
           calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
         p_tags: isPrivate ? [] : hexInvitees,
         is_private: isPrivate,
+        // NIP-52 date strings for kind 31922
+        start_date: isAllDay ? currentStartDate : undefined,
+        end_date: isAllDay ? nip52EndDate : undefined,
       };
 
       // Add timezone information — default to UTC when not explicitly set
@@ -540,6 +557,14 @@ export default function EditEventModal({
         currentEnd = new Date(currentStart.getTime() + durationMs);
       }
 
+      // Update date strings for all-day recurrence
+      if (isAllDay) {
+        currentStartDate = format(currentStart, 'yyyy-MM-dd');
+        if (currentEnd) {
+          currentEndDate = format(currentEnd, 'yyyy-MM-dd');
+        }
+      }
+
       if (isAfter(currentStart, endDateLimit)) break;
       iterations++;
     }
@@ -554,7 +579,10 @@ export default function EditEventModal({
       // However, the user's request is to "repost", so we skip deletion here.
     }
 
-    console.log(eventsToPublish);
+    console.log(
+      '[EditEventModal] Publishing events:',
+      JSON.stringify(eventsToPublish, null, 2)
+    );
     await onEventPublished(eventsToPublish);
     setIsSubmitting(false);
     onClose();
