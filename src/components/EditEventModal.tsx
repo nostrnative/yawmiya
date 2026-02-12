@@ -24,6 +24,7 @@ import {
   HelpCircle,
   Lock,
   Loader2,
+  Copy,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -141,6 +142,7 @@ export default function EditEventModal({
   const [deleteFuture, setDeleteFuture] = useState(false);
   const [showUpdateConfirm, setShowUpdateConfirm] = useState(false);
   const [updateFuture, setUpdateFuture] = useState(false);
+  const [showRawEvent, setShowRawEvent] = useState(false);
   const isEdit = !initialEvent;
 
   // RSVP Logic
@@ -1147,26 +1149,39 @@ export default function EditEventModal({
               </div>
             )}
 
-            <div className='mt-4 flex w-full items-center justify-end gap-3 border-t border-zinc-100 pt-6 dark:border-zinc-800'>
-              <Button variant='ghost' onClick={onClose} className='rounded-lg'>
-                Cancel
-              </Button>
+          </div>
 
+          <div className='flex shrink-0 items-center justify-between gap-3 border-t border-zinc-100 px-6 py-4 dark:border-zinc-800'>
+            {initialEvent ? (
               <Button
-                onClick={handleSubmit}
-                className='h-10 rounded-lg px-6 font-semibold shadow-lg shadow-indigo-500/20'
-                disabled={!title || isSubmitting}
+                variant='ghost'
+                size='sm'
+                onClick={() => setShowRawEvent(true)}
+                className='text-xs text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
               >
-                {isSubmitting ? (
-                  'Saving...'
-                ) : (
-                  <>
-                    <Send className='mr-2 h-4 w-4' />
-                    {initialEvent ? 'Update' : 'Create'}
-                  </>
-                )}
+                {'{ }'} Raw
               </Button>
-            </div>
+            ) : (
+              <div />
+            )}
+            <Button variant='ghost' onClick={onClose} className='rounded-lg'>
+              Cancel
+            </Button>
+
+            <Button
+              onClick={handleSubmit}
+              className='h-10 rounded-lg px-6 font-semibold shadow-lg shadow-indigo-500/20'
+              disabled={!title || isSubmitting}
+            >
+              {isSubmitting ? (
+                'Saving...'
+              ) : (
+                <>
+                  <Send className='mr-2 h-4 w-4' />
+                  {initialEvent ? 'Update' : 'Create'}
+                </>
+              )}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -1274,6 +1289,58 @@ export default function EditEventModal({
               {isSubmitting ? 'Saving...' : 'Save'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={showRawEvent}
+        onOpenChange={(open) => !open && setShowRawEvent(false)}
+      >
+        <DialogContent className='flex max-h-[85vh] flex-col sm:max-w-[600px]'>
+          <DialogHeader>
+            <DialogTitle className='flex items-center justify-between'>
+              Raw Event
+              {initialEvent && (
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  className='h-8 gap-2 text-xs text-zinc-500'
+                  onClick={() => {
+                    const raw = {
+                      id: initialEvent.id,
+                      pubkey: initialEvent.pubkey,
+                      created_at: initialEvent.createdAt,
+                      kind: initialEvent.kind,
+                      tags: initialEvent.rawTags,
+                      content: initialEvent.description,
+                      is_private: initialEvent.isPrivate,
+                    };
+                    navigator.clipboard.writeText(JSON.stringify(raw, null, 2));
+                  }}
+                >
+                  <Copy className='h-3.5 w-3.5' />
+                  Copy
+                </Button>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          {initialEvent && (
+            <pre className='flex-1 overflow-auto rounded-xl bg-zinc-50 p-4 text-[11px] leading-relaxed text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400'>
+              {JSON.stringify(
+                {
+                  id: initialEvent.id,
+                  pubkey: initialEvent.pubkey,
+                  created_at: initialEvent.createdAt,
+                  kind: initialEvent.kind,
+                  tags: initialEvent.rawTags,
+                  content: initialEvent.description,
+                  is_private: initialEvent.isPrivate,
+                },
+                null,
+                2
+              )}
+            </pre>
+          )}
         </DialogContent>
       </Dialog>
     </>
