@@ -112,9 +112,9 @@ export default function EditEventModal({
   // Date/Time State
   const [eventType, setEventType] = useState<'time' | 'date'>('date');
   const [startDateStr, setStartDateStr] = useState('');
-  const [startTimeStr, setStartTimeStr] = useState('');
+  const [startTimeStr, setStartTimeStr] = useState('09:00');
   const [endDateStr, setEndDateStr] = useState('');
-  const [endTimeStr, setEndTimeStr] = useState('');
+  const [endTimeStr, setEndTimeStr] = useState('10:00');
   const [startTzid, setStartTzid] = useState('');
   const [endTzid, setEndTzid] = useState('');
   const [useSeparateEndTzid, setUseSeparateEndTzid] = useState(false);
@@ -277,52 +277,31 @@ export default function EditEventModal({
         // Create Mode
         resetForm();
         setStartDateStr(format(selectedDate, 'yyyy-MM-dd'));
+        setEndDateStr(format(selectedDate, 'yyyy-MM-dd'));
         setCalendarId(defaultCalendarId || 'personal-placeholder-internal-id');
 
-        if (initialEndDate) {
-          // If endDate is provided, logic to determine view range
-          if (isSameDay(selectedDate, initialEndDate)) {
-            // Same day -> probably time range
-            setEventType('time');
-            setStartTimeStr(format(selectedDate, 'HH:mm'));
-            setEndTimeStr(format(initialEndDate, 'HH:mm'));
-            setEndDateStr(format(selectedDate, 'yyyy-MM-dd'));
-          } else {
-            // Diff days
-            setEndDateStr(format(initialEndDate, 'yyyy-MM-dd'));
-            if (
-              getHours(selectedDate) !== 0 ||
-              getMinutes(selectedDate) !== 0
-            ) {
-              setEventType('time');
-              setStartTimeStr(format(selectedDate, 'HH:mm'));
-              setEndTimeStr(format(initialEndDate, 'HH:mm'));
-            } else {
-              setEventType('date');
-              setStartTimeStr('');
-              setEndTimeStr('');
-            }
-          }
-        } else {
-          // Default single click logic
-          setEndDateStr(format(selectedDate, 'yyyy-MM-dd'));
+        const hasSpecificTime =
+          getHours(selectedDate) !== 0 || getMinutes(selectedDate) !== 0;
 
-          // Smart time defaults based on view context (approximated by checking hours)
-          if (getHours(selectedDate) !== 0 || getMinutes(selectedDate) !== 0) {
-            // It's a specific time slot click
-            setEventType('time');
-            setStartTimeStr(format(selectedDate, 'HH:mm'));
-            // Default to 1 hour duration
-            const endDate = new Date(selectedDate.getTime() + 60 * 60 * 1000);
-            setEndDateStr(format(endDate, 'yyyy-MM-dd'));
-            setEndTimeStr(format(endDate, 'HH:mm'));
-          } else {
-            // It's likely a day view click or month view click (midnight)
-            // Default to all day
-            setEventType('date');
-            setStartTimeStr('');
-            setEndTimeStr('');
-          }
+        if (hasSpecificTime) {
+          // Clicked a specific time slot — use that time
+          setEventType('time');
+          setStartTimeStr(format(selectedDate, 'HH:mm'));
+          const endDate = new Date(selectedDate.getTime() + 60 * 60 * 1000);
+          setEndDateStr(format(endDate, 'yyyy-MM-dd'));
+          setEndTimeStr(format(endDate, 'HH:mm'));
+        } else if (
+          initialEndDate &&
+          !isSameDay(selectedDate, initialEndDate)
+        ) {
+          // Multi-day drag selection — all day event
+          setEventType('date');
+          setEndDateStr(format(initialEndDate, 'yyyy-MM-dd'));
+        } else {
+          // Default: timed event 09:00–10:00
+          setEventType('time');
+          setStartTimeStr('09:00');
+          setEndTimeStr('10:00');
         }
       }
     }
@@ -340,8 +319,8 @@ export default function EditEventModal({
     setSelectedInvitees([]);
     setIsPrivate(false);
     setEventType('time');
-    setStartTimeStr('');
-    setEndTimeStr('');
+    setStartTimeStr('09:00');
+    setEndTimeStr('10:00');
     setStartTzid('');
     setEndTzid('');
     setUseSeparateEndTzid(false);
@@ -409,10 +388,8 @@ export default function EditEventModal({
       // Use the selected timezone (assume UTC if not provided)
       // This ensures we do NOT use the browser's local timezone for calculation
       const tz = startTzid || 'UTC';
-      const dateTimeStr = startTimeStr
-        ? `${startDateStr}T${startTimeStr}`
-        : `${startDateStr}T00:00:00`;
-      currentStart = fromZonedTime(dateTimeStr, tz);
+      const effectiveStartTime = startTimeStr || '09:00';
+      currentStart = fromZonedTime(`${startDateStr}T${effectiveStartTime}`, tz);
     }
 
     let currentEnd: Date | undefined;
@@ -423,12 +400,8 @@ export default function EditEventModal({
         // Fallback hierarchy for end timezone: endTzid (if separate) -> startTzid -> UTC
         const tz =
           (useSeparateEndTzid ? endTzid : startTzid) || startTzid || 'UTC';
-        const dateTimeStr = endTimeStr
-          ? `${endDateStr}T${endTimeStr}`
-          : startTimeStr
-            ? `${endDateStr}T23:59:59`
-            : `${endDateStr}T00:00:00`;
-        currentEnd = fromZonedTime(dateTimeStr, tz);
+        const effectiveEndTime = endTimeStr || '10:00';
+        currentEnd = fromZonedTime(`${endDateStr}T${effectiveEndTime}`, tz);
       }
     }
 
@@ -775,7 +748,11 @@ export default function EditEventModal({
                   <button
                     type='button'
                     disabled={isSubmitting}
-                    onClick={() => setEventType('time')}
+                    onClick={() => {
+                      setEventType('time');
+                      if (!startTimeStr) setStartTimeStr('09:00');
+                      if (!endTimeStr) setEndTimeStr('10:00');
+                    }}
                     className={cn(
                       'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
                       eventType === 'time'
@@ -1176,7 +1153,6 @@ export default function EditEventModal({
                 )}
               </div>
             )}
-
           </div>
 
           <div className='flex shrink-0 items-center justify-between gap-3 border-t border-zinc-100 px-6 py-4 dark:border-zinc-800'>
