@@ -498,15 +498,15 @@ export default function EditEventModal({
         is_private: isPrivate,
       };
 
-      // Add timezone information if provided
-      if (startTzid && eventType === 'time') {
-        eventData.start_tzid = startTzid;
-      }
-      if (useSeparateEndTzid && endTzid && eventType === 'time') {
-        eventData.end_tzid = endTzid;
-      } else if (startTzid && eventType === 'time') {
-        // Per NIP-52: If end_tzid is omitted and start_tzid is provided, end_tzid defaults to start_tzid
-        eventData.end_tzid = startTzid;
+      // Add timezone information — default to UTC when not explicitly set
+      if (eventType === 'time') {
+        eventData.start_tzid = startTzid || 'UTC';
+        if (useSeparateEndTzid && endTzid) {
+          eventData.end_tzid = endTzid;
+        } else {
+          // Per NIP-52: If end_tzid is omitted and start_tzid is provided, end_tzid defaults to start_tzid
+          eventData.end_tzid = startTzid || 'UTC';
+        }
       }
 
       if (effectiveRepeatFreq !== 'none') {
