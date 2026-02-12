@@ -33,7 +33,6 @@ export function useEvents(
 
   // Fetch events & RSVPs for the current view's date range
   const { eventsQuery, userRSVPMap } = useEventQueries(currentDate, view);
-  console.log(eventsQuery);
 
   // Mutations
   const { publishEventMutation, deleteEventMutation } = useEventMutations();

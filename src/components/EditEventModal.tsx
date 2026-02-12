@@ -130,7 +130,7 @@ export default function EditEventModal({
   const { emailSettings } = useAppStore();
   const [emailMethod, setEmailMethod] = useState<
     'smtp' | 'llm' | 'service' | 'none'
-  >(emailSettings.method === 'service' ? 'none' : emailSettings.method);
+  >(emailSettings.method);
   const [emailServicePayment, setEmailServicePayment] = useState<
     'ecash' | 'lightning'
   >(emailSettings.serviceSettings.paymentMethod);
@@ -231,16 +231,6 @@ export default function EditEventModal({
         );
         setEmailNotifications(
           initialEvent.emailNotifications || [
-            ...(emailSettings?.publicEmails || []),
-            ...(emailSettings?.privateEmails || []),
-          ]
-        );
-        setEmailServicePayment(
-          (initialEvent as any).emailServicePayment ||
-            emailSettings.serviceSettings.paymentMethod
-        );
-        setEmailNotifications(
-          (initialEvent as any).emailNotifications || [
             ...(emailSettings?.publicEmails || []),
             ...(emailSettings?.privateEmails || []),
           ]
@@ -432,7 +422,6 @@ export default function EditEventModal({
     if (!title || !startDateStr) return;
     setIsSubmitting(true);
 
-    console.log(selectedInvitees);
     const hexInvitees = selectedInvitees.map((i) => i.hex);
 
     const isAllDay = eventType === 'date';

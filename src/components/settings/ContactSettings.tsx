@@ -37,7 +37,6 @@ export function ContactSettings({ onBack, description }: ContactSettingsProps) {
   const privateContactPubkeys = activeAccount?.privateContactPubkeys || [];
   const { updateContactList, contactLists: rawContactLists } =
     useCalendarContacts();
-  console.log('contact: ', rawContactLists);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
 
