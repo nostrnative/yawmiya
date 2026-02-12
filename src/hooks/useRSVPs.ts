@@ -40,7 +40,40 @@ export function useRSVPs(eventCoordinate?: string, eventAuthor?: string) {
         clientNsec || undefined
       );
     },
-    onSuccess: () => {
+    onMutate: async (status: 'accepted' | 'declined' | 'tentative') => {
+      // Optimistic update: immediately reflect the new status in the UI
+      await queryClient.cancelQueries({ queryKey: ['rsvps', eventCoordinate] });
+      const previous = queryClient.getQueryData<ParsedRSVP[]>([
+        'rsvps',
+        eventCoordinate,
+      ]);
+
+      if (pubkey) {
+        queryClient.setQueryData<ParsedRSVP[]>(
+          ['rsvps', eventCoordinate],
+          (old) => {
+            const existing = (old || []).filter((r) => r.pubkey !== pubkey);
+            const updated: ParsedRSVP = {
+              id: myRSVP?.id || 'optimistic',
+              pubkey,
+              status,
+              eventId: eventCoordinate || '',
+              createdAt: Math.floor(Date.now() / 1000),
+            };
+            return [...existing, updated];
+          }
+        );
+      }
+
+      return { previous };
+    },
+    onError: (_err, _status, context) => {
+      // Roll back on error
+      if (context?.previous) {
+        queryClient.setQueryData(['rsvps', eventCoordinate], context.previous);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['rsvps', eventCoordinate] });
     },
   });

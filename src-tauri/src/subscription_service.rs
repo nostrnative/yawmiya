@@ -1,6 +1,6 @@
 use nostr_sdk::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -65,7 +65,7 @@ pub struct SubscriptionService {
     settings: Arc<RwLock<SubscriptionSettings>>,
     client: Arc<RwLock<Option<Client>>>,
     is_running: Arc<RwLock<bool>>,
-    processed_events: Arc<RwLock<HashSet<String>>>, // Track processed event IDs
+    processed_events: Arc<RwLock<HashMap<String, i64>>>, // Track processed event IDs/addresses -> created_at
 }
 
 impl SubscriptionService {
@@ -74,7 +74,7 @@ impl SubscriptionService {
             settings: Arc::new(RwLock::new(SubscriptionSettings::default())),
             client: Arc::new(RwLock::new(None)),
             is_running: Arc::new(RwLock::new(false)),
-            processed_events: Arc::new(RwLock::new(HashSet::new())),
+            processed_events: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
@@ -273,18 +273,58 @@ impl SubscriptionService {
                         match notification {
                             RelayPoolNotification::Event { event, .. } => {
                                 let event_id = event.id.to_hex();
+                                let created_at = event.created_at.as_secs() as i64;
 
-                                // Check if we've already processed this event
+                                // Build the replaceable event address (kind:pubkey:d-tag)
+                                // for NIP-52 replaceable events so we only notify for the latest version
+                                let address_key = {
+                                    let d_tag = event.tags.iter().find_map(|tag| {
+                                        let vec = tag.as_slice();
+                                        if vec.first() == Some(&"d".to_string()) {
+                                            vec.get(1).cloned()
+                                        } else {
+                                            None
+                                        }
+                                    });
+                                    d_tag.map(|d| {
+                                        format!("{}:{}:{}", event.kind.as_u16(), event.pubkey.to_hex(), d)
+                                    })
+                                };
+
+                                // Check if we've already processed this event or a newer version
                                 {
                                     let mut processed = processed_events.write().await;
-                                    if processed.contains(&event_id) {
+
+                                    // Skip if we already saw this exact event ID
+                                    if processed.contains_key(&event_id) {
                                         continue;
                                     }
-                                    processed.insert(event_id.clone());
 
-                                    // Limit memory usage by keeping only recent events
-                                    if processed.len() > 1000 {
-                                        processed.clear();
+                                    // For replaceable events, skip if we already notified
+                                    // for a newer version of the same event address
+                                    if let Some(ref addr) = address_key {
+                                        if let Some(&prev_ts) = processed.get(addr) {
+                                            if created_at <= prev_ts {
+                                                // Older or same version, skip
+                                                processed.insert(event_id.clone(), created_at);
+                                                continue;
+                                            }
+                                        }
+                                        processed.insert(addr.clone(), created_at);
+                                    }
+
+                                    processed.insert(event_id.clone(), created_at);
+
+                                    // Evict oldest entries when map grows too large
+                                    if processed.len() > 2000 {
+                                        let mut entries: Vec<_> = processed.iter()
+                                            .map(|(k, &v)| (k.clone(), v))
+                                            .collect();
+                                        entries.sort_by_key(|(_, ts)| *ts);
+                                        // Remove the oldest half
+                                        for (key, _) in entries.iter().take(1000) {
+                                            processed.remove(key);
+                                        }
                                     }
                                 }
 
@@ -364,91 +404,9 @@ impl SubscriptionService {
                                     }
                                 }
                             }
-                            RelayPoolNotification::Message { message, .. } => {
-                                if let RelayMessage::Event { event, .. } = message {
-                                    let event_id = event.id.to_hex();
-
-                                    // Check if we've already processed this event
-                                    {
-                                        let mut processed = processed_events.write().await;
-                                        if processed.contains(&event_id) {
-                                            continue;
-                                        }
-                                        processed.insert(event_id.clone());
-
-                                        // Limit memory usage by keeping only recent events
-                                        if processed.len() > 1000 {
-                                            processed.clear();
-                                        }
-                                    }
-
-                                    if let Some(calendar_notification) =
-                                        Self::process_event(&event, &user_pubkey).await
-                                    {
-                                        // Filter by last notification collected date
-                                        let mut should_notify = true;
-                                        {
-                                            let settings = settings_state.read().await;
-                                            if let Some(last_collected) =
-                                                settings.last_notification_collected_at
-                                            {
-                                                if event.created_at.as_secs() <= last_collected {
-                                                    should_notify = false;
-                                                }
-                                            }
-                                        }
-
-                                        if should_notify {
-                                            // Emit to frontend
-                                            let _ = app.emit(
-                                                "calendar-event-notification",
-                                                &calendar_notification,
-                                            );
-
-                                            // Show system notification if enabled (only for important events)
-                                            if notification_enabled {
-                                                match &calendar_notification {
-                                                    CalendarEventNotification::NewEvent {
-                                                        is_invitation,
-                                                        ..
-                                                    } => {
-                                                        if *is_invitation {
-                                                            Self::show_system_notification(
-                                                                &app,
-                                                                &calendar_notification,
-                                                            )
-                                                            .await;
-                                                        }
-                                                    }
-                                                    CalendarEventNotification::NewRSVP {
-                                                        ..
-                                                    } => {
-                                                        // Don't show system notification for RSVPs, frontend will handle
-                                                    }
-                                                    _ => {
-                                                        Self::show_system_notification(
-                                                            &app,
-                                                            &calendar_notification,
-                                                        )
-                                                        .await;
-                                                    }
-                                                }
-                                            }
-
-                                            // Update last notification collected timestamp
-                                            {
-                                                let mut settings = settings_state.write().await;
-                                                let current_last = settings
-                                                    .last_notification_collected_at
-                                                    .unwrap_or(0);
-                                                if event.created_at.as_secs() > current_last {
-                                                    settings.last_notification_collected_at =
-                                                        Some(event.created_at.as_secs());
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                            RelayPoolNotification::Message { .. } => {
+                                // Events are already handled by RelayPoolNotification::Event above,
+                                // so we skip Message to avoid duplicate notifications.
                             }
                             RelayPoolNotification::Shutdown => {
                                 break;
