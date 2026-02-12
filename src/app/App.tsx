@@ -286,6 +286,7 @@ function SyncWrapper() {
     setRelays,
     activePubkey,
     accounts,
+    clearCachedEvents,
   } = useAppStore();
 
   const relays = activePubkey ? accounts[activePubkey]?.relays || [] : [];
@@ -324,6 +325,10 @@ function SyncWrapper() {
           setRelays(relays.filter((x: string) => x !== r))
         }
         handleManualSync={handleManualSync}
+        handleClearCache={() => {
+          clearCachedEvents();
+          queryClient.clear();
+        }}
         syncing={syncing}
         onBack={() => window.history.back()}
       />

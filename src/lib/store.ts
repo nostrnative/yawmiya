@@ -94,6 +94,7 @@ interface AppState {
   clearPendingEvents: () => void;
   setCachedEvents: (events: ParsedEvent[]) => void;
   removeCachedEvents: (identifiers: string[]) => void;
+  clearCachedEvents: () => void;
   setSelectedContactPubkeys: (pubkeys: string[]) => void;
   toggleSelectedContactPubkey: (pubkey: string) => void;
   setInterestedContactPubkeys: (pubkeys: string[]) => void;
@@ -313,6 +314,14 @@ export const useAppStore = create<AppState>()(
         const idSet = new Set(identifiers);
         get().updateActiveAccount({
           cachedEvents: existing.filter((e) => !idSet.has(e.identifier)),
+        });
+      },
+
+      clearCachedEvents: () => {
+        get().updateActiveAccount({
+          cachedEvents: [],
+          pendingEvents: [],
+          lastSyncTimestamp: null,
         });
       },
 

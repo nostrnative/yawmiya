@@ -14,6 +14,7 @@ interface SyncSettingsProps {
   addRelay: () => void;
   removeRelay: (relay: string) => void;
   handleManualSync: (forceAll: boolean) => void;
+  handleClearCache: () => void;
   syncing: boolean;
   onBack: () => void;
   description?: string;
@@ -32,6 +33,7 @@ export function SyncSettings({
   addRelay,
   removeRelay,
   handleManualSync,
+  handleClearCache,
   syncing,
   onBack,
   description,
@@ -134,6 +136,15 @@ export function SyncSettings({
           className='flex flex-1 items-center justify-center gap-2 rounded-2xl bg-zinc-100 py-3 font-bold text-zinc-900 transition-colors hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700'
         >
           <Database size={16} /> Full Sync
+        </button>
+      </div>
+      <div className='py-2'>
+        <button
+          onClick={handleClearCache}
+          disabled={syncing}
+          className='flex w-full items-center justify-center gap-2 rounded-2xl border border-red-200 py-3 font-bold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 dark:border-red-900/30 dark:text-red-500 dark:hover:bg-red-900/20'
+        >
+          <Trash2 size={16} /> Clear All Cached Events
         </button>
       </div>
     </SettingPage>
