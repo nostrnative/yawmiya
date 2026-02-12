@@ -126,21 +126,6 @@ export default function EditEventModal({
   // Private State
   const [isPrivate, setIsPrivate] = useState(false);
 
-  // Email Notification State
-  const { emailSettings } = useAppStore();
-  const [emailMethod, setEmailMethod] = useState<
-    'smtp' | 'llm' | 'service' | 'none'
-  >(emailSettings.method);
-  const [emailServicePayment, setEmailServicePayment] = useState<
-    'ecash' | 'lightning'
-  >(emailSettings.serviceSettings.paymentMethod);
-  const [emailNotifications, setEmailNotifications] = useState<string[]>(
-    initialEvent?.emailNotifications || [
-      ...(emailSettings?.publicEmails || []),
-      ...(emailSettings?.privateEmails || []),
-    ]
-  );
-
   // UI State
   const { activePubkey, getAllRelays } = useAppStore();
   const pubkey = activePubkey;
@@ -224,17 +209,6 @@ export default function EditEventModal({
               return { hex: pk, npub: '' };
             })
         ).then(setSelectedInvitees);
-        setEmailMethod(initialEvent.emailMethod || emailSettings.method);
-        setEmailServicePayment(
-          initialEvent.emailServicePayment ||
-            emailSettings.serviceSettings.paymentMethod
-        );
-        setEmailNotifications(
-          initialEvent.emailNotifications || [
-            ...(emailSettings?.publicEmails || []),
-            ...(emailSettings?.privateEmails || []),
-          ]
-        );
         setStartTzid(initialEvent.startTzid || '');
         setEndTzid(initialEvent.endTzid || '');
         setUseSeparateEndTzid(
@@ -362,12 +336,6 @@ export default function EditEventModal({
     setRepeatFreq('none');
     setRepeatUntil('');
     setSelectedInvitees([]);
-    setEmailMethod(emailSettings.method);
-    setEmailServicePayment(emailSettings.serviceSettings.paymentMethod);
-    setEmailNotifications([
-      ...(emailSettings?.publicEmails || []),
-      ...(emailSettings?.privateEmails || []),
-    ]);
     setIsPrivate(false);
     setEventType('time');
     setStartTimeStr('');
@@ -528,10 +496,6 @@ export default function EditEventModal({
           calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
         p_tags: isPrivate ? [] : hexInvitees,
         is_private: isPrivate,
-        email_notifications: emailNotifications,
-        email_method: emailMethod,
-        email_service_payment:
-          emailMethod === 'service' ? emailServicePayment : undefined,
       };
 
       // Add timezone information if provided
