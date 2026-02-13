@@ -290,10 +290,7 @@ export default function EditEventModal({
           const endDate = new Date(selectedDate.getTime() + 60 * 60 * 1000);
           setEndDateStr(format(endDate, 'yyyy-MM-dd'));
           setEndTimeStr(format(endDate, 'HH:mm'));
-        } else if (
-          initialEndDate &&
-          !isSameDay(selectedDate, initialEndDate)
-        ) {
+        } else if (initialEndDate && !isSameDay(selectedDate, initialEndDate)) {
           // Multi-day drag selection — all day event
           setEventType('date');
           setEndDateStr(format(initialEndDate, 'yyyy-MM-dd'));

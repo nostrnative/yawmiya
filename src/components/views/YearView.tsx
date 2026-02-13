@@ -85,53 +85,53 @@ export default function YearView({
       >
         <div className='mx-auto max-w-7xl'>
           {years.map((yearDate) => (
-              <div key={yearDate.getFullYear()} className='mb-16 last:mb-0'>
-                <div className='sticky top-[-30px] z-30 mb-8 flex items-center justify-between border-b border-zinc-100 bg-white/80 py-3 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/80'>
-                  <h2 className='text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100'>
-                    {yearDate.getFullYear()}
-                  </h2>
-                  {viewToggle}
-                </div>
-
-                <div
-                  className={cn(
-                    displayMode === 'grid'
-                      ? 'grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4'
-                      : 'space-y-12'
-                  )}
-                >
-                  {eachMonthOfInterval({
-                    start: startOfYear(yearDate),
-                    end: endOfYear(yearDate),
-                  }).map((monthDate) => {
-                    const isTargetMonth =
-                      isSameMonth(monthDate, currentDate) &&
-                      isSameYear(monthDate, currentDate);
-
-                    return (
-                      <div
-                        key={monthDate.toString()}
-                        ref={isTargetMonth ? currentMonthRef : null}
-                      >
-                        {displayMode === 'grid' ? (
-                          <MonthSmallGrid
-                            monthDate={monthDate}
-                            onViewSwitch={onViewSwitch}
-                            events={events}
-                          />
-                        ) : (
-                          <MonthListView
-                            monthDate={monthDate}
-                            onViewSwitch={onViewSwitch}
-                            events={events}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+            <div key={yearDate.getFullYear()} className='mb-16 last:mb-0'>
+              <div className='sticky top-[-30px] z-30 mb-8 flex items-center justify-between border-b border-zinc-100 bg-white/80 py-3 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/80'>
+                <h2 className='text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100'>
+                  {yearDate.getFullYear()}
+                </h2>
+                {viewToggle}
               </div>
-            ))}
+
+              <div
+                className={cn(
+                  displayMode === 'grid'
+                    ? 'grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4'
+                    : 'space-y-12'
+                )}
+              >
+                {eachMonthOfInterval({
+                  start: startOfYear(yearDate),
+                  end: endOfYear(yearDate),
+                }).map((monthDate) => {
+                  const isTargetMonth =
+                    isSameMonth(monthDate, currentDate) &&
+                    isSameYear(monthDate, currentDate);
+
+                  return (
+                    <div
+                      key={monthDate.toString()}
+                      ref={isTargetMonth ? currentMonthRef : null}
+                    >
+                      {displayMode === 'grid' ? (
+                        <MonthSmallGrid
+                          monthDate={monthDate}
+                          onViewSwitch={onViewSwitch}
+                          events={events}
+                        />
+                      ) : (
+                        <MonthListView
+                          monthDate={monthDate}
+                          onViewSwitch={onViewSwitch}
+                          events={events}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

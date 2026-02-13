@@ -496,7 +496,6 @@ export default function Calendar() {
           </div>
         </div>
 
-
         {view === 'year' && (
           <YearView
             currentDate={currentDate}

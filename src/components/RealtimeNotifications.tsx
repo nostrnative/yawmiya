@@ -90,9 +90,8 @@ function removeEventFromCache(
  * that parseNostrEvent can consume.
  */
 function toNostrEvent(data: EventData) {
-  const isPrivate = data.tags?.some(
-    (t) => t[0] === 'private' && t[1] === 'true'
-  ) ?? false;
+  const isPrivate =
+    data.tags?.some((t) => t[0] === 'private' && t[1] === 'true') ?? false;
 
   // For private events, the subscription doesn't carry decrypted content.
   // Add a placeholder title tag so parseNostrEvent has something to display,

@@ -61,13 +61,27 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
           : [pubkey];
 
       const relays = getAllRelays();
-      const commonArgs = [pubkey, relays, nsec || undefined, rangeStart, rangeEnd, authors, clientNsec || undefined] as const;
+      const commonArgs = [
+        pubkey,
+        relays,
+        nsec || undefined,
+        rangeStart,
+        rangeEnd,
+        authors,
+        clientNsec || undefined,
+      ] as const;
 
       // Fetch each kind separately for better relay compatibility
       const [timedEvents, allDayEvents, participantEvents] = await Promise.all([
-        nostrApi.fetchEvents(...commonArgs, [{ kinds: [31923], authors, '#D': dTags }]),
-        nostrApi.fetchEvents(...commonArgs, [{ kinds: [31922], authors, '#start': isoDates }]),
-        nostrApi.fetchEvents(...commonArgs, [{ kinds: [31922, 31923], '#p': [pubkey] }]),
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31923], authors, '#D': dTags },
+        ]),
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31922], authors, '#start': isoDates },
+        ]),
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31922, 31923], '#p': [pubkey] },
+        ]),
       ]);
 
       const rawEvents = [...timedEvents, ...allDayEvents, ...participantEvents];
