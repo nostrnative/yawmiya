@@ -23,7 +23,6 @@ import {
   RefreshCw,
   FilterIcon,
   Bell,
-  Loader2,
   CalendarDays,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
@@ -218,283 +217,219 @@ export default function Calendar() {
       )}
 
       <div className='flex flex-1 flex-col overflow-hidden'>
-        {/* Header - Mobile First */}
-        <div className='sticky top-0 z-40 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950'>
-          {/* Mobile Header */}
-          <div className='flex items-center justify-between px-4 py-3 lg:hidden'>
-            <div className='flex items-center gap-3'>
-              <img
-                src='/icon.png'
-                alt='Logo'
-                className='h-8 w-8 rounded-xl shadow-sm'
-              />
-              <h1 className='text-lg font-semibold text-zinc-800 dark:text-zinc-100'>
-                {view === 'year'
-                  ? format(currentDate, 'yyyy')
-                  : format(currentDate, 'MMM yyyy')}
-              </h1>
-            </div>
-
-            <div className='flex items-center gap-2'>
-              <button
-                onClick={async () => {
-                  setIsRefreshing(true);
-                  await refetch();
-                  setIsRefreshing(false);
-                }}
-                className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                title='Refresh events'
-                disabled={isLoading || isRefreshing}
-              >
-                <RefreshCw
-                  className={cn(
-                    'h-5 w-5',
-                    (isLoading || isRefreshing || isFetchingEvents > 0) &&
-                      'animate-spin'
-                  )}
-                />
-              </button>
-              <button
-                onClick={() => navigate('/notifications')}
-                className='relative touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-              >
-                <Bell className='h-5 w-5' />
-                {hasUnread && (
-                  <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
-                )}
-              </button>
-              <button
-                onClick={() => setCurrentDate(new Date())}
-                className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                title='Go to today'
-              >
-                <CalendarDays className='h-5 w-5' />
-              </button>
-              <button
-                onClick={() => handleNavigate('prev')}
-                className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-              >
-                <ChevronLeft className='h-5 w-5' />
-              </button>
-              <button
-                onClick={() => handleNavigate('next')}
-                className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-              >
-                <ChevronRight className='h-5 w-5' />
-              </button>
-              <button
-                onClick={() => navigate('/settings')}
-                className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-              >
-                <Menu className='h-5 w-5' />
-              </button>
-            </div>
-          </div>
-
-          {/* Mobile Sub-header */}
-          <div className='flex items-center justify-between px-2 pb-3 lg:hidden'>
-            <button
-              onClick={() => setShowCalendarSwitcher(true)}
-              className='relative flex touch-manipulation items-center gap-1 text-sm font-medium text-indigo-600 outline-none dark:text-indigo-400'
-            >
-              <span className='max-w-[80px] truncate'>
-                {selectedCalendarId
-                  ? calendars.find((c) => c.identifier === selectedCalendarId)
-                      ?.name
-                  : 'All Events'}
-              </span>
-              <FilterIcon className='h-3 w-3' />
-              {hasSelectedContacts && (
-                <span className='absolute -top-1 -right-2 h-2 w-2 rounded-full bg-indigo-500' />
-              )}
-            </button>
-            {/* Mobile View Switcher */}
-            <div className='flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900'>
-              {(['year', 'month', 'week', 'day'] as const).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setView(v)}
-                  className={cn(
-                    'rounded-md px-2 py-1 text-xs font-medium capitalize',
-                    view === v
-                      ? 'bg-white text-black shadow-sm dark:bg-zinc-800 dark:text-white'
-                      : 'text-zinc-500'
-                  )}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-
-            <button
-              onClick={() =>
-                currentSelection
-                  ? handleOpenCreateModal(
-                      currentSelection.start,
-                      currentSelection.end
-                    )
-                  : handleOpenCreateModal(new Date())
-              }
-              className='flex touch-manipulation items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm'
-            >
-              <Plus className='h-4 w-4' />
-            </button>
-          </div>
-
-          {/* Desktop Header */}
-          <div className='hidden items-center justify-between px-6 py-4 lg:flex'>
-            <div className='flex items-center gap-4'>
-              <button
-                onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-                className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
-                title={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
-              >
-                {isSidebarCollapsed ? (
-                  <PanelLeftOpen className='h-5 w-5' />
-                ) : (
-                  <PanelLeftClose className='h-5 w-5' />
-                )}
-              </button>
+        {/* Unified Responsive Header */}
+        <header className='sticky top-0 z-40 border-b border-zinc-200 bg-white px-4 py-3 lg:px-6 lg:py-4 dark:border-zinc-800 dark:bg-zinc-950'>
+          <div className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
+            {/* Top Row: Brand & Primary Actions */}
+            <div className='flex items-center justify-between lg:justify-start lg:gap-6'>
               <div className='flex items-center gap-3'>
+                <button
+                  onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                  className='hidden rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 lg:block dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                  title={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+                >
+                  {isSidebarCollapsed ? (
+                    <PanelLeftOpen className='h-5 w-5' />
+                  ) : (
+                    <PanelLeftClose className='h-5 w-5' />
+                  )}
+                </button>
                 <img
                   src='/icon.png'
                   alt='Logo'
-                  className='h-10 w-10 rounded-xl shadow-sm'
+                  className='h-8 w-8 rounded-xl shadow-sm lg:h-10 lg:w-10'
                 />
-                <h1 className='text-2xl font-semibold text-zinc-800 dark:text-zinc-100'>
+                <h1 className='text-lg font-semibold text-zinc-800 lg:text-2xl dark:text-zinc-100'>
                   {view === 'year'
                     ? format(currentDate, 'yyyy')
                     : format(currentDate, 'MMM yyyy')}
                 </h1>
               </div>
 
-              <button
-                onClick={async () => {
-                  setIsRefreshing(true);
-                  await refetch();
-                  setIsRefreshing(false);
-                }}
-                className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
-                title='Refresh events'
-                disabled={isLoading || isRefreshing}
-              >
-                <RefreshCw
-                  className={cn(
-                    'h-4 w-4',
-                    (isLoading || isRefreshing) && 'animate-spin'
+              {/* Mobile primary actions (refresh, notifications, navigation, menu) */}
+              <div className='flex items-center gap-1 lg:hidden'>
+                <button
+                  onClick={async () => {
+                    setIsRefreshing(true);
+                    await refetch();
+                    setIsRefreshing(false);
+                  }}
+                  className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  disabled={isLoading || isRefreshing}
+                >
+                  <RefreshCw
+                    className={cn(
+                      'h-5 w-5',
+                      (isLoading || isRefreshing || isFetchingEvents > 0) &&
+                        'animate-spin'
+                    )}
+                  />
+                </button>
+                <button
+                  onClick={async () => {
+                    handleNavigate('prev');
+                    setIsRefreshing(true);
+                    await refetch();
+                    setIsRefreshing(false);
+                  }}
+                  className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                >
+                  <ChevronLeft className='h-5 w-5' />
+                </button>
+                <button
+                  onClick={async () => {
+                    handleNavigate('next');
+                    setIsRefreshing(true);
+                    await refetch();
+                    setIsRefreshing(false);
+                  }}
+                  className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                >
+                  <ChevronRight className='h-5 w-5' />
+                </button>
+                <button
+                  onClick={() => navigate('/notifications')}
+                  className='relative touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                >
+                  <Bell className='h-5 w-5' />
+                  {hasUnread && (
+                    <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
                   )}
-                />
-              </button>
-
-              <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
-                <button
-                  onClick={() => handleNavigate('prev')}
-                  className='rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                >
-                  <ChevronLeft className='h-4 w-4' />
                 </button>
                 <button
-                  onClick={() => setCurrentDate(new Date())}
-                  className='rounded-md px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  onClick={() => navigate('/settings')}
+                  className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 >
-                  Today
-                </button>
-                <button
-                  onClick={() => handleNavigate('next')}
-                  className='rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                >
-                  <ChevronRight className='h-4 w-4' />
+                  <Menu className='h-5 w-5' />
                 </button>
               </div>
 
-              <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
+              {/* Desktop Navigation Controls */}
+              <div className='hidden items-center gap-4 lg:flex'>
                 <button
-                  onClick={() => setView('year')}
-                  className={cn(
-                    'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                    view === 'year'
-                      ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  )}
+                  onClick={async () => {
+                    setIsRefreshing(true);
+                    await refetch();
+                    setIsRefreshing(false);
+                  }}
+                  className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                  title='Refresh events'
+                  disabled={isLoading || isRefreshing}
                 >
-                  Year
+                  <RefreshCw
+                    className={cn(
+                      'h-4 w-4',
+                      (isLoading || isRefreshing) && 'animate-spin'
+                    )}
+                  />
                 </button>
-                <button
-                  onClick={() => setView('month')}
-                  className={cn(
-                    'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                    view === 'month'
-                      ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  )}
-                >
-                  Month
-                </button>
-                <button
-                  onClick={() => setView('week')}
-                  className={cn(
-                    'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                    view === 'week'
-                      ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  )}
-                >
-                  Week
-                </button>
-                <button
-                  onClick={() => setView('day')}
-                  className={cn(
-                    'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                    view === 'day'
-                      ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  )}
-                >
-                  Day
-                </button>
+
+                <div className='flex items-center rounded-md border border-zinc-200 p-1 dark:border-zinc-700'>
+                  <button
+                    onClick={() => handleNavigate('prev')}
+                    className='rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  >
+                    <ChevronLeft className='h-4 w-4' />
+                  </button>
+                  <button
+                    onClick={() => setCurrentDate(new Date())}
+                    className='rounded-md px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  >
+                    Today
+                  </button>
+                  <button
+                    onClick={() => handleNavigate('next')}
+                    className='rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  >
+                    <ChevronRight className='h-4 w-4' />
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className='flex items-center gap-3'>
-              {isFetchingEvents > 0 && !isLoading && !isRefreshing && (
-                <div className='flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'>
-                  <Loader2 className='h-3 w-3 animate-spin' />
-                  <span>Syncing Events...</span>
-                </div>
-              )}
+            {/* Bottom Row: View Switcher & Context Controls */}
+            <div className='flex items-center justify-between gap-2 lg:justify-end lg:gap-4'>
+              {/* Context Selector (Mobile/Desktop consistent) */}
               <button
-                onClick={() => navigate('/notifications')}
-                className='relative rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
-                title='Notifications'
+                onClick={() => setShowCalendarSwitcher(true)}
+                className='relative flex touch-manipulation items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors outline-none hover:bg-zinc-200 lg:rounded-md lg:bg-transparent lg:text-indigo-600 lg:hover:bg-indigo-50 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 lg:dark:text-indigo-400 lg:dark:hover:bg-indigo-950/30'
               >
-                <Bell className='h-5 w-5' />
-                {hasUnread && (
-                  <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
+                <FilterIcon className='h-3.5 w-3.5' />
+                <span className='max-w-[100px] truncate lg:max-w-[150px]'>
+                  {selectedCalendarId
+                    ? calendars.find((c) => c.identifier === selectedCalendarId)
+                        ?.name
+                    : 'All Events'}
+                </span>
+                {hasSelectedContacts && (
+                  <span className='absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-indigo-500' />
                 )}
               </button>
-              <button
-                onClick={() => navigate('/settings')}
-                className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
-              >
-                <SettingsIcon className='h-5 w-5' />
-              </button>
-              <button
-                onClick={() =>
-                  currentSelection
-                    ? handleOpenCreateModal(
-                        currentSelection.start,
-                        currentSelection.end
-                      )
-                    : handleOpenCreateModal(new Date())
-                }
-                className='flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 font-medium text-white shadow-sm transition hover:bg-indigo-700'
-              >
-                <Plus className='h-4 w-4' />
-                <span>Create Event</span>
-              </button>
+
+              {/* Unified View Switcher */}
+              <div className='flex items-center rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900'>
+                {(['year', 'month', 'week', 'day'] as const).map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => setView(v)}
+                    className={cn(
+                      'rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-all lg:px-4 lg:py-1.5 lg:text-sm',
+                      view === v
+                        ? 'bg-white text-black shadow-sm dark:bg-zinc-800 dark:text-white'
+                        : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                    )}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+
+              {/* Desktop Only: Notifications & Settings */}
+              <div className='hidden items-center gap-2 lg:flex'>
+                <button
+                  onClick={() => navigate('/notifications')}
+                  className='relative rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                >
+                  <Bell className='h-5 w-5' />
+                  {hasUnread && (
+                    <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
+                  )}
+                </button>
+                <button
+                  onClick={() => navigate('/settings')}
+                  className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                >
+                  <SettingsIcon className='h-5 w-5' />
+                </button>
+              </div>
+
+              {/* Action Buttons (Mobile: Today + Create | Desktop: Full Create) */}
+              <div className='flex items-center gap-1 lg:gap-2'>
+                <button
+                  onClick={() => setCurrentDate(new Date())}
+                  className='touch-manipulation rounded-full p-2 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:hover:bg-zinc-800'
+                  title='Go to today'
+                >
+                  <CalendarDays className='h-5 w-5' />
+                </button>
+                <button
+                  onClick={() =>
+                    currentSelection
+                      ? handleOpenCreateModal(
+                          currentSelection.start,
+                          currentSelection.end
+                        )
+                      : handleOpenCreateModal(new Date())
+                  }
+                  className='flex items-center justify-center rounded-full bg-indigo-600 p-2 text-white shadow-sm transition hover:bg-indigo-700 lg:h-auto lg:w-auto lg:rounded-md lg:px-4 lg:py-2 lg:font-medium'
+                >
+                  <Plus className='h-3 w-3 lg:mr-2 lg:h-4 lg:w-4' />
+                  <span className='hidden lg:inline'>Create</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </header>
 
         {view === 'year' && (
           <YearView
