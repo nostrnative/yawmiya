@@ -20,12 +20,15 @@ import {
   Lock,
   Repeat,
   Clock,
+  Copy,
+  Move,
 } from 'lucide-react';
 
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { cn, getEventColor } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { useAppStore } from '@/lib/store';
+// import { useEvents } from '@/hooks/useEvents';
 
 // Event layout calculation for consistent multi-day positioning
 function calculateEventLayout(events: ParsedEvent[], days: Date[]) {
@@ -136,6 +139,53 @@ export default function MonthView({
     'start' | 'end' | 'creating' | null
   >(null);
 
+  const [draggedEvent, setDraggedEvent] = useState<{
+    event: ParsedEvent;
+    originalDate: Date;
+    currentDate: Date;
+    pointerCoords: { x: number; y: number };
+  } | null>(null);
+  const [dropTarget, setDropTarget] = useState<Date | null>(null);
+  const [dragAction, setDragAction] = useState<{
+    event: ParsedEvent;
+    newDate: Date;
+    showOptions: boolean;
+  } | null>(null);
+
+  // const { publishEvents } = useEvents(currentDate, 'month');
+  // publishEvents is used in sub-components or future refactors, but for now we rely on onEventClick
+  // to open the edit view and handle the actual publishing.
+
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+  const handleDragConfirm = async (action: 'move' | 'copy') => {
+    if (!dragAction) return;
+    const { event, newDate } = dragAction;
+
+    const diffMs =
+      startOfDay(newDate).getTime() -
+      startOfDay(dragAction.event.start * 1000).getTime();
+    const newStart = event.start + diffMs / 1000;
+    const newEnd = event.end ? event.end + diffMs / 1000 : undefined;
+
+    const isOwnEvent = event.pubkey === pubkey;
+
+    const updatedEvent = {
+      ...event,
+      start: newStart,
+      end: newEnd,
+      // If moving own event, track old ID to replace it.
+      // If copying (own or others), we want a new event.
+      oldEventId: action === 'move' && isOwnEvent ? event.id : undefined,
+      // If copying someone else's event, clear ID and pubkey to prefill as a new event for current user
+      id: isOwnEvent ? event.id : '',
+      pubkey: isOwnEvent ? event.pubkey : pubkey || '',
+    };
+
+    onEventClick(updatedEvent);
+    setDragAction(null);
+  };
+
   // Sync selection to parent
   useEffect(() => {
     if (onSelectionChange) {
@@ -174,6 +224,22 @@ export default function MonthView({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    setMousePos({ x: e.clientX, y: e.clientY });
+    if (draggedEvent) {
+      setDraggedEvent((prev) =>
+        prev ? { ...prev, pointerCoords: { x: e.clientX, y: e.clientY } } : null
+      );
+      const elements = document.elementsFromPoint(e.clientX, e.clientY);
+      const dayElement = elements.find((el) => el.hasAttribute('data-date'));
+      const dateStr = dayElement?.getAttribute('data-date');
+      if (dateStr) {
+        setDropTarget(new Date(dateStr));
+      } else {
+        setDropTarget(null);
+      }
+      return;
+    }
+
     if (!resizeState || !selection) return;
 
     const elements = document.elementsFromPoint(e.clientX, e.clientY);
@@ -203,6 +269,20 @@ export default function MonthView({
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
+    if (draggedEvent) {
+      if (dropTarget && !isSameDay(dropTarget, draggedEvent.originalDate)) {
+        setDragAction({
+          event: draggedEvent.event,
+          newDate: dropTarget,
+          showOptions: true,
+        });
+      }
+      setDraggedEvent(null);
+      setDropTarget(null);
+      e.currentTarget.releasePointerCapture(e.pointerId);
+      return;
+    }
+
     e.preventDefault();
     e.stopPropagation();
     setResizeState(null);
@@ -252,7 +332,7 @@ export default function MonthView({
 
   return (
     <div
-      className='flex flex-1 flex-col overflow-y-auto'
+      className='flex flex-1 flex-col overflow-y-auto select-none'
       onMouseLeave={() => {
         // Optional cleanup
       }}
@@ -277,6 +357,58 @@ export default function MonthView({
           gridTemplateRows: `repeat(${days.length / 7}, minmax(max(100px, 14vh), 1fr))`,
         }}
       >
+        {draggedEvent && (
+          <div
+            className='pointer-events-none fixed z-[100] flex h-[22px] min-w-[120px] items-center rounded bg-indigo-600/90 px-2 text-xs font-medium text-white shadow-lg backdrop-blur-sm'
+            style={{
+              left: mousePos.x + 10,
+              top: mousePos.y + 10,
+              backgroundColor: draggedEvent.event.color || undefined,
+            }}
+          >
+            {draggedEvent.event.title}
+          </div>
+        )}
+        {dragAction && (
+          <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/20 backdrop-blur-sm'>
+            <div className='w-full max-w-xs overflow-hidden rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-black/5 dark:bg-zinc-900'>
+              <h3 className='mb-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100'>
+                {dragAction.event.pubkey === pubkey
+                  ? 'Move or Copy Event?'
+                  : 'Copy Event?'}
+              </h3>
+              <p className='mb-6 text-sm text-zinc-500 dark:text-zinc-400'>
+                {dragAction.event.pubkey === pubkey
+                  ? `Do you want to move "${dragAction.event.title}" to ${format(dragAction.newDate, 'MMMM d')} or create a copy?`
+                  : `Do you want to copy "${dragAction.event.title}" to ${format(dragAction.newDate, 'MMMM d')}?`}
+              </p>
+              <div className='flex flex-col gap-2'>
+                {dragAction.event.pubkey === pubkey && (
+                  <button
+                    onClick={() => handleDragConfirm('move')}
+                    className='flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-indigo-500 active:scale-[0.98]'
+                  >
+                    <Move className='h-4 w-4' />
+                    Move Event
+                  </button>
+                )}
+                <button
+                  onClick={() => handleDragConfirm('copy')}
+                  className='flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 ring-1 ring-zinc-300 transition-all ring-inset hover:bg-zinc-50 active:scale-[0.98] dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700 dark:hover:bg-zinc-700'
+                >
+                  <Copy className='h-4 w-4' />
+                  Copy Event
+                </button>
+                <button
+                  onClick={() => setDragAction(null)}
+                  className='mt-2 text-sm font-medium text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200'
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {days.map((day, idx) => {
           const normalizeSel = renderSelection;
           const isSelected =
@@ -288,6 +420,8 @@ export default function MonthView({
 
           const isStart = normalizeSel && isSameDay(day, normalizeSel.start);
           const isEnd = normalizeSel && isSameDay(day, normalizeSel.end);
+
+          const isDropTarget = dropTarget && isSameDay(day, dropTarget);
 
           const dayEvents = events.filter((e) => {
             const eventStart = startOfDay(new Date(e.start * 1000));
@@ -307,15 +441,15 @@ export default function MonthView({
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               className={cn(
-                'relative min-h-0 cursor-pointer touch-manipulation border-r border-b border-zinc-200 transition-colors dark:border-zinc-800',
-                resizeState && 'touch-none',
+                'relative min-h-0 cursor-pointer touch-none border-r border-b border-zinc-200 transition-colors dark:border-zinc-800',
                 isSelected
                   ? 'bg-indigo-50 dark:bg-indigo-900/20'
                   : 'hover:bg-zinc-50 dark:hover:bg-zinc-900',
                 !isSameMonth(day, monthStart) &&
                   !isSelected &&
                   'bg-zinc-50/30 text-zinc-400 dark:bg-zinc-900/30',
-                idx % 7 === 0 && 'border-l'
+                idx % 7 === 0 && 'border-l',
+                isDropTarget && 'z-10 ring-2 ring-indigo-500 ring-inset'
               )}
             >
               <div className='mb-1 flex items-start justify-between p-1 sm:p-2'>
@@ -408,10 +542,30 @@ export default function MonthView({
                       selectedContactPubkeys.includes(event.pubkey) &&
                       event.pubkey !== pubkey;
 
+                    const isDragged =
+                      draggedEvent?.event.id === event.id &&
+                      isSameDay(day, draggedEvent.originalDate);
+
                     return (
                       <div
                         key={event.id}
-                        onPointerDown={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => {
+                          if (e.button !== 0) return;
+                          e.stopPropagation();
+                          // Crucial for mobile: prevents scrolling while dragging
+                          (
+                            e.currentTarget as HTMLElement
+                          ).releasePointerCapture(e.pointerId);
+                          setDraggedEvent({
+                            event,
+                            originalDate: day,
+                            currentDate: day,
+                            pointerCoords: { x: e.clientX, y: e.clientY },
+                          });
+                          (e.currentTarget as HTMLElement).setPointerCapture(
+                            e.pointerId
+                          );
+                        }}
                         onClick={(e) => {
                           e.stopPropagation();
                           onEventClick(event);
@@ -421,9 +575,10 @@ export default function MonthView({
                           top: `${level * 24}px`,
                           left: 0,
                           right: 0,
-                          zIndex: 10 - level,
+                          zIndex: isDragged ? 50 : 10 - level,
                           backgroundColor: event.color,
                           borderColor: event.color,
+                          opacity: isDragged ? 0.5 : 1,
                         }}
                         className={cn(
                           'group relative h-[22px] touch-manipulation border border-transparent',
