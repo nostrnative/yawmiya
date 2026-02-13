@@ -6417,7 +6417,7 @@ dependencies = [
 
 [[package]]
 name = "yawmiya"
-version = "0.1.10-beta"
+version = "0.1.11-beta"
 dependencies = [
  "anyhow",
  "lettre",
