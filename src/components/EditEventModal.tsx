@@ -145,6 +145,105 @@ export default function EditEventModal({
   const [showRawEvent, setShowRawEvent] = useState(false);
   const isEdit = !initialEvent;
 
+  // Track if any field has changed from the initial event
+  const [hasChanges, setHasChanges] = useState(false);
+
+  useEffect(() => {
+    if (!initialEvent) {
+      setHasChanges(true); // Always allow "Save" for new events
+      return;
+    }
+
+    const checkChanges = () => {
+      const changed =
+        title !== initialEvent.title ||
+        description !== initialEvent.description ||
+        location !== initialEvent.location ||
+        calendarId !==
+          (initialEvent.calendarIds[0] || 'personal-placeholder-internal-id') ||
+        color !== (initialEvent.color || '#3b82f6') ||
+        reminderMinutes !== (initialEvent.reminderMinutes || 0) ||
+        repeatFreq !== (initialEvent.freq || 'none') ||
+        isPrivate !== (initialEvent.isPrivate || false) ||
+        eventType !== (initialEvent.isAllDay ? 'date' : 'time') ||
+        startDateStr !== (startDateStr_initial || '') ||
+        endDateStr !== (endDateStr_initial || '') ||
+        (eventType === 'time' &&
+          (startTimeStr !== (startTimeStr_initial || '') ||
+            endTimeStr !== (endTimeStr_initial || ''))) ||
+        startTzid !== (initialEvent.startTzid || '') ||
+        endTzid !== (initialEvent.endTzid || '') ||
+        selectedInvitees.length !== initialEvent.invitees.length ||
+        !selectedInvitees.every(
+          (inv) =>
+            initialEvent.invitees.includes(inv.hex) ||
+            initialEvent.invitees.includes(inv.npub)
+        );
+
+      setHasChanges(changed);
+    };
+
+    // We need the initial formatted strings to compare against
+    const displayTimeZone = initialEvent.startTzid || 'UTC';
+    const start = new Date(initialEvent.start * 1000);
+    const startDateStr_initial = formatInTimeZone(
+      start,
+      displayTimeZone,
+      'yyyy-MM-dd'
+    );
+    let endDateStr_initial = '';
+    let startTimeStr_initial = '';
+    let endTimeStr_initial = '';
+
+    if (initialEvent.isAllDay) {
+      if (initialEvent.end) {
+        const endDisplayTimeZone = initialEvent.endTzid || displayTimeZone;
+        endDateStr_initial = formatInTimeZone(
+          new Date(initialEvent.end * 1000),
+          endDisplayTimeZone,
+          'yyyy-MM-dd'
+        );
+      } else {
+        endDateStr_initial = startDateStr_initial;
+      }
+    } else {
+      startTimeStr_initial = formatInTimeZone(start, displayTimeZone, 'HH:mm');
+      if (initialEvent.end) {
+        const endDisplayTimeZone = initialEvent.endTzid || displayTimeZone;
+        const end = new Date(initialEvent.end * 1000);
+        endDateStr_initial = formatInTimeZone(
+          end,
+          endDisplayTimeZone,
+          'yyyy-MM-dd'
+        );
+        endTimeStr_initial = formatInTimeZone(end, endDisplayTimeZone, 'HH:mm');
+      } else {
+        endDateStr_initial = startDateStr_initial;
+      }
+    }
+
+    checkChanges();
+  }, [
+    title,
+    description,
+    location,
+    calendarId,
+    color,
+    reminderMinutes,
+    repeatFreq,
+    repeatUntil,
+    isPrivate,
+    eventType,
+    startDateStr,
+    startTimeStr,
+    endDateStr,
+    endTimeStr,
+    startTzid,
+    endTzid,
+    selectedInvitees,
+    initialEvent,
+  ]);
+
   // RSVP Logic
   const eventCoordinate =
     initialEvent && (initialEvent.kind === 31922 || initialEvent.kind === 31923)
@@ -1098,7 +1197,9 @@ export default function EditEventModal({
                             myRSVP?.status === 'accepted' &&
                               'bg-green-600 text-white hover:bg-green-700'
                           )}
-                          onClick={async () => await publishRSVP({ status: 'accepted' })}
+                          onClick={async () =>
+                            await publishRSVP({ status: 'accepted' })
+                          }
                         >
                           {isPublishing && myRSVP?.status !== 'accepted'
                             ? '...'
@@ -1118,7 +1219,9 @@ export default function EditEventModal({
                             myRSVP?.status === 'declined' &&
                               'bg-red-600 text-white hover:bg-red-700'
                           )}
-                          onClick={async () => await publishRSVP({ status: 'declined' })}
+                          onClick={async () =>
+                            await publishRSVP({ status: 'declined' })
+                          }
                         >
                           {isPublishing && myRSVP?.status !== 'declined'
                             ? '...'
@@ -1138,7 +1241,9 @@ export default function EditEventModal({
                             myRSVP?.status === 'tentative' &&
                               'bg-yellow-600 text-white hover:bg-yellow-700'
                           )}
-                          onClick={async () => await publishRSVP({ status: 'tentative' })}
+                          onClick={async () =>
+                            await publishRSVP({ status: 'tentative' })
+                          }
                         >
                           {isPublishing && myRSVP?.status !== 'tentative'
                             ? '...'
@@ -1172,7 +1277,7 @@ export default function EditEventModal({
             <Button
               onClick={handleSubmit}
               className='h-10 rounded-lg px-6 font-semibold shadow-lg shadow-indigo-500/20'
-              disabled={!title || isSubmitting}
+              disabled={!title || isSubmitting || !hasChanges}
             >
               {isSubmitting ? (
                 'Saving...'
