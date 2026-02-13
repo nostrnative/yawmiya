@@ -29,18 +29,28 @@ export function useRSVPs(eventCoordinate?: string, eventAuthor?: string) {
   });
 
   const publishRSVPMutation = useMutation({
-    mutationFn: async (status: 'accepted' | 'declined' | 'tentative') => {
+    mutationFn: async (params: {
+      status: 'accepted' | 'declined' | 'tentative';
+      fb?: 'free' | 'busy';
+      content?: string;
+    }) => {
       if (!nsec || !eventCoordinate) throw new Error('Missing nsec or event');
       return nostrApi.publishRSVP(
         nsec,
         getAllRelays(),
         eventCoordinate,
-        status,
+        params.status,
         eventAuthor,
-        clientNsec || undefined
+        clientNsec || undefined,
+        params.status === 'declined' ? undefined : params.fb,
+        params.content
       );
     },
-    onMutate: async (status: 'accepted' | 'declined' | 'tentative') => {
+    onMutate: async (params: {
+      status: 'accepted' | 'declined' | 'tentative';
+      fb?: 'free' | 'busy';
+      content?: string;
+    }) => {
       // Optimistic update: immediately reflect the new status in the UI
       await queryClient.cancelQueries({ queryKey: ['rsvps', eventCoordinate] });
       const previous = queryClient.getQueryData<ParsedRSVP[]>([
@@ -56,9 +66,11 @@ export function useRSVPs(eventCoordinate?: string, eventAuthor?: string) {
             const updated: ParsedRSVP = {
               id: myRSVP?.id || 'optimistic',
               pubkey,
-              status,
+              status: params.status,
               eventId: eventCoordinate || '',
               createdAt: Math.floor(Date.now() / 1000),
+              fb: params.status === 'declined' ? undefined : params.fb,
+              content: params.content,
             };
             return [...existing, updated];
           }

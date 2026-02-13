@@ -292,7 +292,9 @@ export const nostrApi = {
     eventCoordinate: string,
     status: 'accepted' | 'declined' | 'tentative',
     eventAuthor?: string,
-    clientNsec?: string
+    clientNsec?: string,
+    fb?: 'free' | 'busy',
+    content?: string
   ): Promise<string> => {
     return await nostr.publishRsvp(
       nsec,
@@ -300,7 +302,9 @@ export const nostrApi = {
       eventCoordinate,
       status,
       eventAuthor,
-      clientNsec
+      clientNsec,
+      fb,
+      content
     );
   },
 

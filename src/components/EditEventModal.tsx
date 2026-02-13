@@ -1098,7 +1098,7 @@ export default function EditEventModal({
                             myRSVP?.status === 'accepted' &&
                               'bg-green-600 text-white hover:bg-green-700'
                           )}
-                          onClick={async () => await publishRSVP('accepted')}
+                          onClick={async () => await publishRSVP({ status: 'accepted' })}
                         >
                           {isPublishing && myRSVP?.status !== 'accepted'
                             ? '...'
@@ -1118,7 +1118,7 @@ export default function EditEventModal({
                             myRSVP?.status === 'declined' &&
                               'bg-red-600 text-white hover:bg-red-700'
                           )}
-                          onClick={async () => await publishRSVP('declined')}
+                          onClick={async () => await publishRSVP({ status: 'declined' })}
                         >
                           {isPublishing && myRSVP?.status !== 'declined'
                             ? '...'
@@ -1138,7 +1138,7 @@ export default function EditEventModal({
                             myRSVP?.status === 'tentative' &&
                               'bg-yellow-600 text-white hover:bg-yellow-700'
                           )}
-                          onClick={async () => await publishRSVP('tentative')}
+                          onClick={async () => await publishRSVP({ status: 'tentative' })}
                         >
                           {isPublishing && myRSVP?.status !== 'tentative'
                             ? '...'

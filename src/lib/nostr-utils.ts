@@ -43,6 +43,8 @@ export interface ParsedRSVP {
   status: 'accepted' | 'declined' | 'tentative';
   eventId: string;
   createdAt: number;
+  fb?: 'free' | 'busy';
+  content?: string;
 }
 
 export function parseNostrEvent(event: NostrEvent): ParsedEvent {
@@ -192,6 +194,7 @@ export function parseRSVP(event: NostrEvent): ParsedRSVP | null {
 
   let status: 'accepted' | 'declined' | 'tentative' | null = null;
   let eventId = '';
+  let fb: 'free' | 'busy' | undefined;
 
   for (const tag of event.tags) {
     const [tagName, value] = tag;
@@ -202,6 +205,9 @@ export function parseRSVP(event: NostrEvent): ParsedRSVP | null {
     }
     if (tagName === 'a') eventId = value;
     if (tagName === 'e' && !eventId) eventId = value;
+    if (tagName === 'fb' && (value === 'free' || value === 'busy')) {
+      fb = value;
+    }
   }
 
   if (!status || !eventId) return null;
@@ -212,5 +218,7 @@ export function parseRSVP(event: NostrEvent): ParsedRSVP | null {
     status,
     eventId,
     createdAt: event.created_at,
+    fb,
+    content: event.content || undefined,
   };
 }

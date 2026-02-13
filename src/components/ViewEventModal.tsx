@@ -1,5 +1,6 @@
 import { format } from 'date-fns';
-import { MapPin, Bell, Repeat } from 'lucide-react';
+import { MapPin, Bell, Repeat, Send, Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { Label } from '@/components/ui/label';
 import { useState, useEffect } from 'react';
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { useRSVPs } from '@/hooks/useRSVPs';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 interface ViewEventModalProps {
   isOpen: boolean;
@@ -36,6 +38,9 @@ export default function ViewEventModal({
   >({});
 
   const isInvitee = event.invitees?.includes(pubkey || '');
+  const [rsvpStatus, setRsvpStatus] = useState<'accepted' | 'declined' | 'tentative'>('accepted');
+  const [rsvpFb, setRsvpFb] = useState<'free' | 'busy' | undefined>(undefined);
+  const [rsvpContent, setRsvpContent] = useState('');
 
   const eventCoordinate =
     event.kind === 31922 || event.kind === 31923
@@ -46,6 +51,15 @@ export default function ViewEventModal({
     eventCoordinate,
     event.pubkey
   );
+
+  // Initialize RSVP form from existing RSVP
+  useEffect(() => {
+    if (myRSVP) {
+      setRsvpStatus(myRSVP.status);
+      setRsvpFb(myRSVP.fb);
+      setRsvpContent(myRSVP.content || '');
+    }
+  }, [myRSVP]);
 
   // Fetch profiles for invitees
   useEffect(() => {
@@ -193,66 +207,140 @@ export default function ViewEventModal({
             )}
 
             {!isCreator && isInvitee && (
-              <div className='mt-2 grid gap-3 border-t border-zinc-100 pt-6 dark:border-zinc-800'>
-                <Label className='text-center text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
-                  Your Response
-                </Label>
-                <div className='flex flex-wrap justify-center gap-2'>
-                  <Button
-                    size='sm'
-                    type='button'
-                    variant={
-                      myRSVP?.status === 'accepted' ? 'default' : 'outline'
-                    }
-                    disabled={isPublishing}
-                    className={
-                      myRSVP?.status === 'accepted'
-                        ? 'bg-green-600 text-white hover:bg-green-700'
-                        : ''
-                    }
-                    onClick={async () => await publishRSVP('accepted')}
-                  >
-                    {isPublishing && myRSVP?.status !== 'accepted'
-                      ? 'Loading...'
-                      : 'Accept'}
-                  </Button>
-                  <Button
-                    size='sm'
-                    type='button'
-                    variant={
-                      myRSVP?.status === 'declined' ? 'default' : 'outline'
-                    }
-                    disabled={isPublishing}
-                    className={
-                      myRSVP?.status === 'declined'
-                        ? 'bg-red-600 text-white hover:bg-red-700'
-                        : ''
-                    }
-                    onClick={async () => await publishRSVP('declined')}
-                  >
-                    {isPublishing && myRSVP?.status !== 'declined'
-                      ? 'Loading...'
-                      : 'Decline'}
-                  </Button>
-                  <Button
-                    size='sm'
-                    type='button'
-                    variant={
-                      myRSVP?.status === 'tentative' ? 'default' : 'outline'
-                    }
-                    disabled={isPublishing}
-                    className={
-                      myRSVP?.status === 'tentative'
-                        ? 'bg-yellow-600 text-white hover:bg-yellow-700'
-                        : ''
-                    }
-                    onClick={async () => await publishRSVP('tentative')}
-                  >
-                    {isPublishing && myRSVP?.status !== 'tentative'
-                      ? 'Loading...'
-                      : 'Tentative'}
-                  </Button>
+              <div className='grid gap-5 border-t border-zinc-100 pt-6 dark:border-zinc-800'>
+                <div className='grid gap-2'>
+                  <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                    Your Response
+                  </Label>
+                  <div className='flex w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
+                    <button
+                      type='button'
+                      disabled={isPublishing}
+                      onClick={() => setRsvpStatus('accepted')}
+                      className={cn(
+                        'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                        rsvpStatus === 'accepted'
+                          ? 'bg-green-600 text-white shadow-sm'
+                          : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                        isPublishing && 'cursor-not-allowed opacity-50'
+                      )}
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type='button'
+                      disabled={isPublishing}
+                      onClick={() => setRsvpStatus('tentative')}
+                      className={cn(
+                        'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                        rsvpStatus === 'tentative'
+                          ? 'bg-yellow-600 text-white shadow-sm'
+                          : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                        isPublishing && 'cursor-not-allowed opacity-50'
+                      )}
+                    >
+                      Tentative
+                    </button>
+                    <button
+                      type='button'
+                      disabled={isPublishing}
+                      onClick={() => {
+                        setRsvpStatus('declined');
+                        setRsvpFb(undefined);
+                      }}
+                      className={cn(
+                        'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                        rsvpStatus === 'declined'
+                          ? 'bg-red-600 text-white shadow-sm'
+                          : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                        isPublishing && 'cursor-not-allowed opacity-50'
+                      )}
+                    >
+                      Decline
+                    </button>
+                  </div>
                 </div>
+
+                {rsvpStatus !== 'declined' && (
+                  <div className='grid gap-2'>
+                    <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                      Availability
+                    </Label>
+                    <div className='flex w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
+                      <button
+                        type='button'
+                        disabled={isPublishing}
+                        onClick={() => setRsvpFb(rsvpFb === 'free' ? undefined : 'free')}
+                        className={cn(
+                          'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                          rsvpFb === 'free'
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                          isPublishing && 'cursor-not-allowed opacity-50'
+                        )}
+                      >
+                        Free
+                      </button>
+                      <button
+                        type='button'
+                        disabled={isPublishing}
+                        onClick={() => setRsvpFb(rsvpFb === 'busy' ? undefined : 'busy')}
+                        className={cn(
+                          'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                          rsvpFb === 'busy'
+                            ? 'bg-orange-600 text-white shadow-sm'
+                            : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                          isPublishing && 'cursor-not-allowed opacity-50'
+                        )}
+                      >
+                        Busy
+                      </button>
+                    </div>
+                    <p className='text-[11px] text-zinc-400'>
+                      Free if you can still take other commitments, Busy if unavailable.
+                    </p>
+                  </div>
+                )}
+
+                <div className='grid gap-2'>
+                  <Label className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
+                    Note (optional)
+                  </Label>
+                  <Input
+                    placeholder='Add a note to your RSVP...'
+                    value={rsvpContent}
+                    onChange={(e) => setRsvpContent(e.target.value)}
+                    disabled={isPublishing}
+                    className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
+                  />
+                </div>
+
+                <Button
+                  onClick={async () => {
+                    await publishRSVP({
+                      status: rsvpStatus,
+                      fb: rsvpStatus === 'declined' ? undefined : rsvpFb,
+                      content: rsvpContent || undefined,
+                    });
+                  }}
+                  disabled={isPublishing || (!!myRSVP &&
+                    myRSVP.status === rsvpStatus &&
+                    (myRSVP.fb ?? undefined) === (rsvpStatus === 'declined' ? undefined : rsvpFb) &&
+                    (myRSVP.content || '') === rsvpContent)}
+                  className='h-10 w-full rounded-lg font-semibold shadow-lg shadow-indigo-500/20'
+                >
+                  {isPublishing ? (
+                    <>
+                      <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Send className='mr-2 h-4 w-4' />
+                      {myRSVP ? 'Update Response' : 'Save Response'}
+                    </>
+                  )}
+                </Button>
               </div>
             )}
           </div>
