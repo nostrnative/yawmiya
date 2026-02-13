@@ -143,18 +143,25 @@ export default function EditEventModal({
   const [showUpdateConfirm, setShowUpdateConfirm] = useState(false);
   const [updateFuture, setUpdateFuture] = useState(false);
   const [showRawEvent, setShowRawEvent] = useState(false);
-  const isEdit = !initialEvent;
+  const isEdit = !!initialEvent && !!initialEvent.id;
 
   // Track if any field has changed from the initial event
   const [hasChanges, setHasChanges] = useState(false);
 
   useEffect(() => {
-    if (!initialEvent) {
+    if (!isEdit) {
       setHasChanges(true); // Always allow "Save" for new events
       return;
     }
 
     const checkChanges = () => {
+      // If the event has an oldEventId, it's being moved or copied with intent to change,
+      // so we should treat it as having changes immediately.
+      if (initialEvent.oldEventId) {
+        setHasChanges(true);
+        return;
+      }
+
       const changed =
         title !== initialEvent.title ||
         description !== initialEvent.description ||
@@ -695,7 +702,7 @@ export default function EditEventModal({
         >
           <DialogHeader className='px-6 pt-6 pb-2'>
             <DialogTitle className='text-xl font-semibold'>
-              {initialEvent ? 'Edit Event' : 'Create Event'}
+              {isEdit ? 'Edit Event' : 'Create Event'}
             </DialogTitle>
           </DialogHeader>
 
@@ -725,7 +732,7 @@ export default function EditEventModal({
                     {isPrivate ? 'Private Event' : 'Public Event'}
                   </span>
                   <span className='text-xs text-zinc-500'>
-                    {initialEvent
+                    {isEdit
                       ? 'Visibility cannot be changed'
                       : isPrivate
                         ? 'Encrypted and private'
@@ -740,7 +747,7 @@ export default function EditEventModal({
               />
             </div>
 
-            {initialEvent && (
+            {isEdit && (
               <div className='flex w-full items-center gap-3'>
                 <Button
                   variant='outline'
@@ -813,7 +820,7 @@ export default function EditEventModal({
                 onChange={(val) => setDescription(val || '')}
                 height={150}
                 className='rounded-xl dark:bg-zinc-900'
-                preview={initialEvent ? 'preview' : 'edit'}
+                preview={isEdit ? 'preview' : 'edit'}
                 disabled={isSubmitting}
               />
             </div>
@@ -1284,7 +1291,7 @@ export default function EditEventModal({
               ) : (
                 <>
                   <Send className='mr-2 h-4 w-4' />
-                  {initialEvent ? 'Update' : 'Create'}
+                  {isEdit ? 'Update' : 'Create'}
                 </>
               )}
             </Button>

@@ -161,7 +161,7 @@ export default function Calendar() {
 
   const handleEditEvent = (event: ParsedEvent) => {
     const isCreator = event.pubkey === pubkey;
-    if (isCreator) {
+    if (isCreator || !event.id) {
       setEditingEvent(event);
       setSelectedDate(new Date(event.start * 1000));
       setSelectedEndDate(undefined);

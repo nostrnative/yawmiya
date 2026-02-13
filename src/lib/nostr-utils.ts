@@ -27,6 +27,7 @@ export interface ParsedEvent {
   emailServicePayment?: 'ecash' | 'lightning';
   rawTags: string[][];
   isPending?: boolean;
+  oldEventId?: string;
 }
 
 export interface ParsedCalendar {

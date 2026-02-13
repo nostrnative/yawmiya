@@ -170,19 +170,28 @@ export default function MonthView({
 
     const isOwnEvent = event.pubkey === pubkey;
 
-    const updatedEvent = {
-      ...event,
-      start: newStart,
-      end: newEnd,
-      // If moving own event, track old ID to replace it.
-      // If copying (own or others), we want a new event.
-      oldEventId: action === 'move' && isOwnEvent ? event.id : undefined,
-      // If copying someone else's event, clear ID and pubkey to prefill as a new event for current user
-      id: isOwnEvent ? event.id : '',
-      pubkey: isOwnEvent ? event.pubkey : pubkey || '',
-    };
-
-    onEventClick(updatedEvent);
+    if (action === 'copy') {
+      // For copying, we open the "create" mode by clearing the ID and generating a new identifier
+      const newEvent = {
+        ...event,
+        id: '',
+        identifier: crypto.randomUUID(),
+        start: newStart,
+        end: newEnd,
+        pubkey: pubkey || '',
+        oldEventId: undefined, // Copy doesn't replace anything
+      };
+      onEventClick(newEvent);
+    } else {
+      // For moving, we open the "edit" mode with the old ID tracked for replacement
+      const movedEvent = {
+        ...event,
+        start: newStart,
+        end: newEnd,
+        oldEventId: isOwnEvent ? event.id : undefined,
+      };
+      onEventClick(movedEvent);
+    }
     setDragAction(null);
   };
 
