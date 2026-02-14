@@ -9,8 +9,6 @@ export function cn(...inputs: ClassValue[]) {
 /**
  * Formats an event's time range in the user's browser timezone.
  * The timestamp is converted from UTC to local time for display.
- * Note: startTzid and endTzid are kept for API compatibility but not used
- * since we display in the browser's local timezone.
  */
 export function formatEventTimeRange(start: number, end?: number): string {
   const startDate = new Date(start * 1000);

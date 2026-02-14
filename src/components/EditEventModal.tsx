@@ -8,8 +8,6 @@ import {
   isAfter,
   differenceInCalendarDays,
   isSameDay,
-  getHours,
-  getMinutes,
 } from 'date-fns';
 import { fromZonedTime, formatInTimeZone } from 'date-fns-tz';
 import {
@@ -383,25 +381,36 @@ export default function EditEventModal({
       } else {
         // Create Mode
         resetForm();
-        setStartDateStr(format(selectedDate, 'yyyy-MM-dd'));
-        setEndDateStr(format(selectedDate, 'yyyy-MM-dd'));
+        const displayTimeZone = 'UTC';
+        setStartDateStr(
+          formatInTimeZone(selectedDate, displayTimeZone, 'yyyy-MM-dd')
+        );
+        setEndDateStr(
+          formatInTimeZone(selectedDate, displayTimeZone, 'yyyy-MM-dd')
+        );
         setCalendarId(defaultCalendarId || 'personal-placeholder-internal-id');
 
         const hasSpecificTime =
-          getHours(selectedDate) !== 0 || getMinutes(selectedDate) !== 0;
+          selectedDate.getHours() !== 0 || selectedDate.getMinutes() !== 0;
 
         if (hasSpecificTime) {
           // Clicked a specific time slot — use that time
           setEventType('time');
-          setStartTimeStr(format(selectedDate, 'HH:mm'));
+          setStartTimeStr(
+            formatInTimeZone(selectedDate, displayTimeZone, 'HH:mm')
+          );
           const endDate =
             initialEndDate || new Date(selectedDate.getTime() + 60 * 60 * 1000);
-          setEndDateStr(format(endDate, 'yyyy-MM-dd'));
-          setEndTimeStr(format(endDate, 'HH:mm'));
+          setEndDateStr(
+            formatInTimeZone(endDate, displayTimeZone, 'yyyy-MM-dd')
+          );
+          setEndTimeStr(formatInTimeZone(endDate, displayTimeZone, 'HH:mm'));
         } else if (initialEndDate && !isSameDay(selectedDate, initialEndDate)) {
           // Multi-day drag selection — all day event
           setEventType('date');
-          setEndDateStr(format(initialEndDate, 'yyyy-MM-dd'));
+          setEndDateStr(
+            formatInTimeZone(initialEndDate, displayTimeZone, 'yyyy-MM-dd')
+          );
         } else {
           // Default: timed event 09:00–10:00
           setEventType('time');

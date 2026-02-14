@@ -507,30 +507,32 @@ export default function WeekView({
           </button>
         </div>
         <div className='grid flex-1 grid-cols-7'>
-          {days.map((day) => (
-            <div key={day.toString()} className='py-3 text-center sm:py-2'>
-              <div
-                className={cn(
-                  'text-xs font-semibold uppercase',
-                  isToday(day)
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-zinc-500'
-                )}
-              >
-                {format(day, 'EEE')}
+          {days.map((day) => {
+            return (
+              <div key={day.toString()} className='py-3 text-center sm:py-2'>
+                <div
+                  className={cn(
+                    'text-xs font-semibold uppercase',
+                    isToday(day)
+                      ? 'text-indigo-600 dark:text-indigo-400'
+                      : 'text-zinc-500'
+                  )}
+                >
+                  {format(day, 'EEE')}
+                </div>
+                <div
+                  className={cn(
+                    'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium',
+                    isToday(day)
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-zinc-900 dark:text-zinc-100'
+                  )}
+                >
+                  {format(day, 'd')}
+                </div>
               </div>
-              <div
-                className={cn(
-                  'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium',
-                  isToday(day)
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-zinc-900 dark:text-zinc-100'
-                )}
-              >
-                {format(day, 'd')}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
