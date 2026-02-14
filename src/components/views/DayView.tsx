@@ -369,7 +369,7 @@ export default function DayView({
       </div>
 
       {/* Grid */}
-      <div className='flex flex-1 overflow-y-auto' ref={containerRef}>
+      <div className='flex flex-1 overflow-y-auto py-1 pe-2' ref={containerRef}>
         <div
           className='relative flex w-full'
           style={{
@@ -548,19 +548,12 @@ export default function DayView({
                         resizingEvent?.event.id === event.id &&
                         isSameDay(resizingEvent.day, day);
                       const displayStartMin = isBeingResized
-                        ? Math.min(
-                            resizingEvent.startMin,
-                            resizingEvent.endMin
-                          )
+                        ? Math.min(resizingEvent.startMin, resizingEvent.endMin)
                         : startMin;
                       const displayEndMin = isBeingResized
-                        ? Math.max(
-                            resizingEvent.startMin,
-                            resizingEvent.endMin
-                          )
+                        ? Math.max(resizingEvent.startMin, resizingEvent.endMin)
                         : endMin;
-                      const displayDuration =
-                        displayEndMin - displayStartMin;
+                      const displayDuration = displayEndMin - displayStartMin;
 
                       const color = getEventColor(event.id);
                       const formattedTime = formatEventTimeRange(
@@ -585,10 +578,7 @@ export default function DayView({
                               }, 0);
                               return;
                             }
-                            if (
-                              event.pubkey !== pubkey ||
-                              event.isAllDay
-                            )
+                            if (event.pubkey !== pubkey || event.isAllDay)
                               return;
                             longPressOrigin.current = {
                               x: e.clientX,
@@ -611,14 +601,9 @@ export default function DayView({
                               longPressTimer.current &&
                               longPressOrigin.current
                             ) {
-                              const dx =
-                                e.clientX - longPressOrigin.current.x;
-                              const dy =
-                                e.clientY - longPressOrigin.current.y;
-                              if (
-                                Math.abs(dx) > 10 ||
-                                Math.abs(dy) > 10
-                              ) {
+                              const dx = e.clientX - longPressOrigin.current.x;
+                              const dy = e.clientY - longPressOrigin.current.y;
+                              if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
                                 clearTimeout(longPressTimer.current);
                                 longPressTimer.current = null;
                               }
@@ -660,7 +645,7 @@ export default function DayView({
                             isViewedContact &&
                               'ring-2 ring-indigo-500 ring-offset-1 dark:ring-indigo-400 dark:ring-offset-zinc-900',
                             isBeingResized &&
-                              'z-50 ring-2 ring-indigo-500 shadow-lg'
+                              'z-50 shadow-lg ring-2 ring-indigo-500'
                           )}
                           style={{
                             top: `${(displayStartMin / 1440) * 100}%`,

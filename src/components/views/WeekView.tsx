@@ -21,6 +21,8 @@ import {
   ZoomOut,
   Repeat,
   Clock,
+  Copy,
+  Move,
 } from 'lucide-react';
 import { cn, getEventColor, formatEventTimeRange } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
@@ -149,6 +151,28 @@ export default function WeekView({
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressOrigin = useRef<{ x: number; y: number } | null>(null);
   const resizeDismissedRef = useRef(false);
+  const longPressEventRef = useRef<{
+    event: ParsedEvent;
+    day: Date;
+    startMin: number;
+    endMin: number;
+  } | null>(null);
+
+  const [draggedEvent, setDraggedEvent] = useState<{
+    event: ParsedEvent;
+    originalDate: Date;
+    pointerCoords: { x: number; y: number };
+  } | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    day: Date;
+    minute: number;
+  } | null>(null);
+  const [dragAction, setDragAction] = useState<{
+    event: ParsedEvent;
+    newDate: Date;
+    newMinute: number;
+    showOptions: boolean;
+  } | null>(null);
 
   const now = new Date();
 
@@ -216,6 +240,10 @@ export default function WeekView({
       setResizingEvent(null);
       return;
     }
+    if (dragAction) {
+      setDragAction(null);
+      return;
+    }
     const date = getDateFromEvent(e);
     if (!date) return;
 
@@ -234,6 +262,29 @@ export default function WeekView({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    // Handle event drag tracking at grid level
+    if (draggedEvent) {
+      setDraggedEvent((prev) =>
+        prev ? { ...prev, pointerCoords: { x: e.clientX, y: e.clientY } } : null
+      );
+      const elements = document.elementsFromPoint(e.clientX, e.clientY);
+      const dayEl = elements.find((el) => el.hasAttribute('data-date'));
+      const dateStr = dayEl?.getAttribute('data-date');
+      if (dateStr) {
+        const containerRec = containerRef.current?.getBoundingClientRect();
+        const y = containerRec
+          ? e.clientY -
+            containerRec.top +
+            (containerRef.current?.scrollTop || 0)
+          : 0;
+        const minute = Math.min(Math.max(getMinuteFromY(y), 0), 1439);
+        setDropTarget({ day: new Date(dateStr), minute });
+      } else {
+        setDropTarget(null);
+      }
+      return;
+    }
+
     if (!dragState || !selection) return;
 
     const newDate = getDateFromEvent(e);
@@ -250,6 +301,28 @@ export default function WeekView({
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
+    // Handle event drag drop at grid level
+    if (draggedEvent) {
+      if (dropTarget) {
+        const origStart = new Date(draggedEvent.event.start * 1000);
+        const origMinute = origStart.getHours() * 60 + origStart.getMinutes();
+        const sameDayAndTime =
+          isSameDay(dropTarget.day, draggedEvent.originalDate) &&
+          dropTarget.minute === origMinute;
+        if (!sameDayAndTime) {
+          setDragAction({
+            event: draggedEvent.event,
+            newDate: dropTarget.day,
+            newMinute: dropTarget.minute,
+            showOptions: true,
+          });
+        }
+      }
+      setDraggedEvent(null);
+      setDropTarget(null);
+      return;
+    }
+
     if (!dragState) return;
     setDragState(null);
     e.currentTarget.releasePointerCapture(e.pointerId);
@@ -373,6 +446,40 @@ export default function WeekView({
     setResizingEvent(null);
   };
 
+  const handleDragConfirm = (action: 'move' | 'copy') => {
+    if (!dragAction) return;
+    const { event, newDate, newMinute } = dragAction;
+
+    const dropStart = addMinutes(startOfDay(newDate), newMinute);
+    const newStart = Math.floor(dropStart.getTime() / 1000);
+    const duration = (event.end || event.start) - event.start;
+    const newEnd = newStart + duration;
+
+    const isOwnEvent = event.pubkey === pubkey;
+
+    if (action === 'copy') {
+      const newEvent = {
+        ...event,
+        id: '',
+        identifier: crypto.randomUUID(),
+        start: newStart,
+        end: newEnd,
+        pubkey: pubkey || '',
+        oldEventId: undefined,
+      };
+      onEventClick(newEvent);
+    } else {
+      const movedEvent = {
+        ...event,
+        start: newStart,
+        end: newEnd,
+        oldEventId: isOwnEvent ? event.id : undefined,
+      };
+      onEventClick(movedEvent);
+    }
+    setDragAction(null);
+  };
+
   return (
     <div
       className='flex flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950'
@@ -421,7 +528,10 @@ export default function WeekView({
       </div>
 
       {/* Scrollable Time Grid */}
-      <div className='flex flex-1 overflow-y-auto py-1' ref={containerRef}>
+      <div
+        className='flex flex-1 overflow-y-auto py-1 select-none'
+        ref={containerRef}
+      >
         <div
           className='relative flex w-full'
           style={{
@@ -442,6 +552,62 @@ export default function WeekView({
               </div>
             ))}
           </div>
+
+          {/* Floating drag ghost */}
+          {draggedEvent && (
+            <div
+              className='pointer-events-none fixed z-[100] flex h-[22px] min-w-[120px] -translate-x-1/2 -translate-y-1/2 items-center rounded bg-indigo-600/90 px-2 text-xs font-medium text-white shadow-lg backdrop-blur-sm'
+              style={{
+                left: draggedEvent.pointerCoords.x,
+                top: draggedEvent.pointerCoords.y,
+                backgroundColor: draggedEvent.event.color || undefined,
+              }}
+            >
+              {draggedEvent.event.title}
+            </div>
+          )}
+
+          {/* Move/Copy dialog */}
+          {dragAction && (
+            <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/20 backdrop-blur-sm'>
+              <div className='w-full max-w-xs overflow-hidden rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-black/5 dark:bg-zinc-900'>
+                <h3 className='mb-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100'>
+                  {dragAction.event.pubkey === pubkey
+                    ? 'Move or Copy Event?'
+                    : 'Copy Event?'}
+                </h3>
+                <p className='mb-6 text-sm text-zinc-500 dark:text-zinc-400'>
+                  {dragAction.event.pubkey === pubkey
+                    ? `Do you want to move "${dragAction.event.title}" to ${format(dragAction.newDate, 'MMMM d')} at ${format(addMinutes(startOfDay(dragAction.newDate), dragAction.newMinute), 'h:mm a')} or create a copy?`
+                    : `Do you want to copy "${dragAction.event.title}" to ${format(dragAction.newDate, 'MMMM d')} at ${format(addMinutes(startOfDay(dragAction.newDate), dragAction.newMinute), 'h:mm a')}?`}
+                </p>
+                <div className='flex flex-col gap-2'>
+                  {dragAction.event.pubkey === pubkey && (
+                    <button
+                      onClick={() => handleDragConfirm('move')}
+                      className='flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-indigo-500 active:scale-[0.98]'
+                    >
+                      <Move className='h-4 w-4' />
+                      Move Event
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleDragConfirm('copy')}
+                    className='flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 ring-1 ring-zinc-300 transition-all ring-inset hover:bg-zinc-50 active:scale-[0.98] dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700 dark:hover:bg-zinc-700'
+                  >
+                    <Copy className='h-4 w-4' />
+                    Copy Event
+                  </button>
+                  <button
+                    onClick={() => setDragAction(null)}
+                    className='mt-2 text-sm font-medium text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Grid Content */}
           <div
@@ -528,10 +694,17 @@ export default function WeekView({
                 visualEndMin = differenceInMinutes(visualEnd, dayStart);
               }
 
+              const isDropTarget = dropTarget && isSameDay(day, dropTarget.day);
+
               return (
                 <div
                   key={day.toString()}
-                  className='group/day relative flex flex-1 flex-col bg-white transition-colors duration-200 hover:bg-zinc-50/50 dark:bg-zinc-950/20 dark:hover:bg-zinc-900/30'
+                  data-date={day.toISOString()}
+                  className={cn(
+                    'group/day relative flex flex-1 flex-col bg-white transition-colors duration-200 hover:bg-zinc-50/50 dark:bg-zinc-950/20 dark:hover:bg-zinc-900/30',
+                    isDropTarget &&
+                      'z-10 bg-indigo-50/50 ring-2 ring-indigo-500 ring-inset dark:bg-indigo-900/20'
+                  )}
                 >
                   {/* Current time indicator */}
                   {isToday(day) && (
@@ -658,35 +831,55 @@ export default function WeekView({
                               }, 0);
                               return;
                             }
-                            if (event.pubkey !== pubkey || event.isAllDay)
-                              return;
                             longPressOrigin.current = {
                               x: e.clientX,
                               y: e.clientY,
                             };
-                            longPressTimer.current = setTimeout(() => {
-                              setResizingEvent({
-                                event,
-                                startMin,
-                                endMin,
-                                day,
-                                handle: null,
-                              });
-                              setSelection(null);
-                              longPressTimer.current = null;
-                            }, 800);
+                            longPressEventRef.current = {
+                              event,
+                              day,
+                              startMin,
+                              endMin,
+                            };
+                            if (event.pubkey === pubkey && !event.isAllDay) {
+                              longPressTimer.current = setTimeout(() => {
+                                setResizingEvent({
+                                  event,
+                                  startMin,
+                                  endMin,
+                                  day,
+                                  handle: null,
+                                });
+                                setSelection(null);
+                                longPressTimer.current = null;
+                                longPressEventRef.current = null;
+                              }, 800);
+                            }
                           }}
                           onPointerMove={(e) => {
+                            if (draggedEvent) return;
                             if (
-                              longPressTimer.current &&
-                              longPressOrigin.current
-                            ) {
-                              const dx = e.clientX - longPressOrigin.current.x;
-                              const dy = e.clientY - longPressOrigin.current.y;
-                              if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                              !longPressOrigin.current ||
+                              !longPressEventRef.current
+                            )
+                              return;
+                            const dx = e.clientX - longPressOrigin.current.x;
+                            const dy = e.clientY - longPressOrigin.current.y;
+                            if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                              if (longPressTimer.current) {
                                 clearTimeout(longPressTimer.current);
                                 longPressTimer.current = null;
                               }
+                              const ref = longPressEventRef.current;
+                              longPressEventRef.current = null;
+                              setDraggedEvent({
+                                event: ref.event,
+                                originalDate: ref.day,
+                                pointerCoords: {
+                                  x: e.clientX,
+                                  y: e.clientY,
+                                },
+                              });
                             }
                           }}
                           onPointerUp={() => {
@@ -694,12 +887,16 @@ export default function WeekView({
                               clearTimeout(longPressTimer.current);
                               longPressTimer.current = null;
                             }
+                            longPressEventRef.current = null;
                           }}
                           onPointerCancel={() => {
                             if (longPressTimer.current) {
                               clearTimeout(longPressTimer.current);
                               longPressTimer.current = null;
                             }
+                            longPressEventRef.current = null;
+                            setDraggedEvent(null);
+                            setDropTarget(null);
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -707,7 +904,7 @@ export default function WeekView({
                               resizeDismissedRef.current = false;
                               return;
                             }
-                            if (resizingEvent) return;
+                            if (resizingEvent || dragAction) return;
                             onEventClick(event);
                           }}
                           className={cn(
