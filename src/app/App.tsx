@@ -327,7 +327,6 @@ function SyncWrapper() {
         handleManualSync={handleManualSync}
         handleClearCache={() => {
           clearCachedEvents();
-          queryClient.clear();
         }}
         syncing={syncing}
         onBack={() => window.history.back()}
