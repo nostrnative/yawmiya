@@ -1,6 +1,6 @@
+mod email;
 mod reminders;
 mod subscription_service;
-mod email;
 
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;

@@ -231,6 +231,7 @@ export default function EditEventModal({
 
     checkChanges();
   }, [
+    isEdit,
     title,
     description,
     location,

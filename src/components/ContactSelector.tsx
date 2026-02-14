@@ -22,9 +22,15 @@ export default function ContactSelector({
   const { activePubkey, accounts } = useAppStore();
   const activeAccount = activePubkey ? accounts[activePubkey] : null;
   const pubkey = activePubkey;
-  const relays = activeAccount?.relays || [];
-  const publicContactPubkeys = activeAccount?.publicContactPubkeys || [];
-  const privateContactPubkeys = activeAccount?.privateContactPubkeys || [];
+  const relays = useMemo(() => activeAccount?.relays || [], [activeAccount]);
+  const publicContactPubkeys = useMemo(
+    () => activeAccount?.publicContactPubkeys || [],
+    [activeAccount]
+  );
+  const privateContactPubkeys = useMemo(
+    () => activeAccount?.privateContactPubkeys || [],
+    [activeAccount]
+  );
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [loading, setLoading] = useState(false);

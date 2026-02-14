@@ -13,7 +13,7 @@
     "ios": "tauri ios",
     "format-check": "prettier --check --ignore-path .gitignore .",
     "format-fix": "prettier --write --ignore-path .gitignore .",
-    "test": "npm run lint && tsc -b && cd src-tauri && cargo fmt -- --check && cargo clippy -- -D warnings && cargo test"
+    "check": "npm run format-check && npm run lint && tsc -b && cd src-tauri && cargo fmt -- --check && cargo clippy -- -D warnings && cargo test"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
@@ -42,7 +42,7 @@
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^2.0.0",
     "tailwindcss-animate": "^1.0.7",
-    "tauri-plugin-nostrnative": "file:../nostrnative",
+    "tauri-plugin-nostrnative": "^0.1.6",
     "zod": "^3.23.0",
     "zustand": "^4.5.0"
   },

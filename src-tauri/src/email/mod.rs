@@ -1,9 +1,9 @@
 pub mod composer;
 
-use lettre::{AsyncSmtpTransport, Tokio1Executor, AsyncTransport};
+use crate::email::composer::{compose_email, EmailDetails};
 use lettre::transport::smtp::authentication::Credentials;
+use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
 use serde::{Deserialize, Serialize};
-use crate::email::composer::{EmailDetails, compose_email};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SmtpConfig {
@@ -52,7 +52,9 @@ pub async fn send_email(
         .credentials(creds)
         .build();
 
-    mailer.send(email).await
+    mailer
+        .send(email)
+        .await
         .map_err(|e| format!("Failed to send email: {}", e))?;
 
     Ok(())
@@ -87,7 +89,9 @@ pub async fn send_email_via_llm(
         .credentials(creds)
         .build();
 
-    mailer.send(email).await
+    mailer
+        .send(email)
+        .await
         .map_err(|e| format!("Failed to send email via LLM: {}", e))?;
 
     Ok(())
@@ -113,7 +117,10 @@ pub async fn send_email_via_service(
 
     let response = client
         .post(&config.endpoint)
-        .header("Authorization", format!("Bearer {}", "YOUR_RESEND_API_KEY".to_string()))
+        .header(
+            "Authorization",
+            format!("Bearer {}", "YOUR_RESEND_API_KEY".to_string()),
+        )
         .header("Content-Type", "application/json")
         .json(&payload)
         .send()
@@ -121,7 +128,9 @@ pub async fn send_email_via_service(
         .map_err(|e| format!("Failed to send request to email service: {}", e))?;
 
     if !response.status().is_success() {
-        let error_text = response.text().await
+        let error_text = response
+            .text()
+            .await
             .unwrap_or_else(|_| "Unknown error".to_string());
         return Err(format!("Email service error: {}", error_text));
     }

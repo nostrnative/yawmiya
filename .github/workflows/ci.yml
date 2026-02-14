@@ -1,48 +1,43 @@
 name: CI
+
 on:
   push:
     branches: [main, master, dev]
   pull_request:
     branches: [main, master, dev]
+  workflow_dispatch:
 
 jobs:
-  test:
-    runs-on: ubuntu-22.04
+  check:
+    name: Quality Checks
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: setup node
+      - name: Rust setup
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workdir: src-tauri
+
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: lts/*
           cache: 'npm'
 
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-
-      - name: install dependencies (ubuntu only)
+      - name: Install dependencies (Linux)
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - name: install frontend dependencies
+      - name: Install dependencies
         run: npm install
 
-      - name: frontend lint & typecheck
-        run: |
-          cd src && npm run lint
-
-      - name: frontend build
-        run: |
-          cd src && npm run build
-
-      - name: rust format check
-        run: cd src-tauri && cargo fmt --all -- --check
-
-      - name: rust clippy
-        run: cd src-tauri && cargo clippy -- -D warnings
-
-      - name: rust test
-        run: cd src-tauri && cargo test
+      - name: Run checks
+        run: npm run check

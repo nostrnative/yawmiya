@@ -287,7 +287,12 @@ impl SubscriptionService {
                                         }
                                     });
                                     d_tag.map(|d| {
-                                        format!("{}:{}:{}", event.kind.as_u16(), event.pubkey.to_hex(), d)
+                                        format!(
+                                            "{}:{}:{}",
+                                            event.kind.as_u16(),
+                                            event.pubkey.to_hex(),
+                                            d
+                                        )
                                     })
                                 };
 
@@ -317,7 +322,8 @@ impl SubscriptionService {
 
                                     // Evict oldest entries when map grows too large
                                     if processed.len() > 2000 {
-                                        let mut entries: Vec<_> = processed.iter()
+                                        let mut entries: Vec<_> = processed
+                                            .iter()
                                             .map(|(k, &v)| (k.clone(), v))
                                             .collect();
                                         entries.sort_by_key(|(_, ts)| *ts);
