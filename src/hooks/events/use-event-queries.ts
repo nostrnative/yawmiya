@@ -36,6 +36,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
   const activeAccount = pubkey ? accounts[pubkey] : null;
   const nsec = activeAccount?.nsec;
   const clientNsec = activeAccount?.clientNsec;
+  const selectedCalendarId = activeAccount?.selectedCalendarId;
   const selectedContactPubkeys = useMemo(
     () => activeAccount?.selectedContactPubkeys || [],
     [activeAccount?.selectedContactPubkeys]
@@ -72,19 +73,37 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       ] as const;
 
       // Fetch each kind separately for better relay compatibility
-      const [timedEvents, allDayEvents, participantEvents] = await Promise.all([
-        nostrApi.fetchEvents(...commonArgs, [
-          { kinds: [31923], authors, '#D': dTags },
-        ]),
-        nostrApi.fetchEvents(...commonArgs, [
-          { kinds: [31922], authors, '#start': isoDates },
-        ]),
-        nostrApi.fetchEvents(...commonArgs, [
-          { kinds: [31922, 31923], '#p': [pubkey] },
-        ]),
-      ]);
+      const calendarFilter = selectedCalendarId
+        ? [
+            {
+              kinds: [31922, 31923],
+              '#a': [`31924:${pubkey}:${selectedCalendarId}`],
+            },
+          ]
+        : [];
 
-      const rawEvents = [...timedEvents, ...allDayEvents, ...participantEvents];
+      const [timedEvents, allDayEvents, participantEvents, calEvents] =
+        await Promise.all([
+          nostrApi.fetchEvents(...commonArgs, [
+            { kinds: [31923], authors, '#D': dTags },
+          ]),
+          nostrApi.fetchEvents(...commonArgs, [
+            { kinds: [31922], authors, '#start': isoDates },
+          ]),
+          nostrApi.fetchEvents(...commonArgs, [
+            { kinds: [31922, 31923], '#p': [pubkey] },
+          ]),
+          calendarFilter.length > 0
+            ? nostrApi.fetchEvents(...commonArgs, calendarFilter)
+            : Promise.resolve([]),
+        ]);
+
+      const rawEvents = [
+        ...timedEvents,
+        ...allDayEvents,
+        ...participantEvents,
+        ...calEvents,
+      ];
       const parsed = rawEvents.map(parseNostrEvent);
 
       // Deduplicate by identifier, keeping the most recent version
@@ -121,6 +140,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       nsec,
       clientNsec,
       selectedContactPubkeys,
+      selectedCalendarId,
       setCachedEvents,
       removeCachedEvents,
     ]
@@ -145,6 +165,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       viewParams.keyRange,
       onlyContacts,
       useDifferentTimestamp,
+      selectedCalendarId,
       selectedContactPubkeys,
       publicContactPubkeys,
       privateContactPubkeys,

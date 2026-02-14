@@ -106,20 +106,21 @@ export function useEventFilters(
         ) {
           return false;
         }
-      } else if (
-        event.pubkey !== pubkey &&
-        !event.invitees.some((i: string) => i === pubkey)
-      ) {
-        return false;
+      } else if (!selectedCalendarId) {
+        // Default view: only show my events or events I'm invited to
+        if (
+          event.pubkey !== pubkey &&
+          !event.invitees.some((i: string) => i === pubkey)
+        ) {
+          return false;
+        }
       }
 
       // 2. Calendar filter
-      if (
-        selectedCalendarId &&
-        event.calendarIds.length > 0 &&
-        !event.calendarIds.includes(selectedCalendarId)
-      ) {
-        return false;
+      if (selectedCalendarId) {
+        if (!event.calendarIds.includes(selectedCalendarId)) {
+          return false;
+        }
       }
 
       // 3. RSVP status filter

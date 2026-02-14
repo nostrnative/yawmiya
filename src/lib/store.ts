@@ -78,6 +78,7 @@ interface AppState {
   setNotificationsEnabled: (enabled: boolean) => void;
   setReminderInterval: (interval: number) => void;
   setSelectedCalendarId: (id: string | null) => void;
+  setSelectedCalendar: (id: string | null) => void;
   setTheme: (theme: 'light' | 'dark' | 'system') => void;
   setLocalRelay: (relay: string | null) => void;
   setSyncEnabled: (enabled: boolean) => void;
@@ -100,6 +101,7 @@ interface AppState {
   removeCachedEvents: (identifiers: string[]) => void;
   clearCachedEvents: () => void;
   setSelectedContactPubkeys: (pubkeys: string[]) => void;
+  setSelectedContacts: (pubkeys: string[]) => void;
   toggleSelectedContactPubkey: (pubkey: string) => void;
   setInterestedContactPubkeys: (pubkeys: string[]) => void;
   toggleInterestedContactPubkey: (pubkey: string) => void;
@@ -244,6 +246,12 @@ export const useAppStore = create<AppState>()(
       setSelectedCalendarId: (id) =>
         get().updateActiveAccount({ selectedCalendarId: id }),
 
+      setSelectedCalendar: (id) =>
+        get().updateActiveAccount({
+          selectedCalendarId: id,
+          selectedContactPubkeys: [],
+        }),
+
       setTheme: (theme) => set({ theme }),
       setLocalRelay: (relay) => set({ localRelay: relay }),
       setSyncEnabled: (enabled) => set({ syncEnabled: enabled }),
@@ -335,6 +343,12 @@ export const useAppStore = create<AppState>()(
 
       setSelectedContactPubkeys: (pubkeys) =>
         get().updateActiveAccount({ selectedContactPubkeys: pubkeys }),
+
+      setSelectedContacts: (pubkeys) =>
+        get().updateActiveAccount({
+          selectedContactPubkeys: pubkeys,
+          selectedCalendarId: null,
+        }),
 
       toggleSelectedContactPubkey: (pk) => {
         const { accounts, activePubkey } = get();

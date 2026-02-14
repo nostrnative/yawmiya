@@ -24,10 +24,10 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
   const {
     activePubkey,
     accounts,
-    setSelectedCalendarId,
+    setSelectedCalendar,
+    setSelectedContacts,
     setStatusFilters,
     hideDeclinedEvents,
-    setSelectedContactPubkeys,
   } = useAppStore();
 
   const activeAccount = activePubkey ? accounts[activePubkey] : null;
@@ -71,7 +71,7 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
     try {
       await deleteCalendar(identifier);
       if (selectedCalendarId === identifier) {
-        setSelectedCalendarId(null);
+        setSelectedCalendar(null);
       }
       setConfirmDelete(null);
     } catch (e) {
@@ -80,9 +80,8 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
   };
 
   const handleSelect = (id: string | null) => {
-    setSelectedCalendarId(id);
-    setSelectedContactPubkeys([]);
-    queryClient.invalidateQueries({ queryKey: ['events'] });
+    setSelectedCalendar(id);
+    queryClient.invalidateQueries({ queryKey: ['events-view', activePubkey] });
     onSelect?.();
   };
 
@@ -214,9 +213,10 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
           <ContactSelector
             selectedPubkeys={selectedContactPubkeys}
             onSelect={(pks) => {
-              setSelectedContactPubkeys(pks);
-              setSelectedCalendarId(null);
-              queryClient.invalidateQueries({ queryKey: ['events'] });
+              setSelectedContacts(pks);
+              queryClient.invalidateQueries({
+                queryKey: ['events-view', activePubkey],
+              });
             }}
             multiple={true}
             pubkeyFilter={interestedContactPubkeys}
@@ -224,8 +224,10 @@ export default function CalendarSwitcher({ onSelect }: CalendarSwitcherProps) {
           {selectedContactPubkeys.length > 0 && (
             <button
               onClick={() => {
-                setSelectedContactPubkeys([]);
-                queryClient.invalidateQueries({ queryKey: ['events'] });
+                setSelectedContacts([]);
+                queryClient.invalidateQueries({
+                  queryKey: ['events-view', activePubkey],
+                });
               }}
               className='flex items-center justify-center gap-2 rounded-lg py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
             >
