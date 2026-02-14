@@ -219,9 +219,9 @@ export default function Calendar() {
       <div className='flex flex-1 flex-col overflow-hidden'>
         {/* Unified Responsive Header */}
         <header className='sticky top-0 z-40 border-b border-zinc-200 bg-white px-4 py-3 lg:px-6 lg:py-4 dark:border-zinc-800 dark:bg-zinc-950'>
-          <div className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
+          <div className='flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between'>
             {/* Top Row: Brand & Primary Actions */}
-            <div className='flex items-center justify-between lg:justify-start lg:gap-6'>
+            <div className='flex items-center justify-between xl:justify-start xl:gap-6'>
               <div className='flex items-center gap-3'>
                 <button
                   onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
@@ -247,7 +247,7 @@ export default function Calendar() {
               </div>
 
               {/* Mobile primary actions (refresh, notifications, navigation, menu) */}
-              <div className='flex items-center gap-1 lg:hidden'>
+              <div className='flex items-center gap-1 xl:hidden'>
                 <button
                   onClick={async () => {
                     setIsRefreshing(true);
@@ -305,7 +305,7 @@ export default function Calendar() {
               </div>
 
               {/* Desktop Navigation Controls */}
-              <div className='hidden items-center gap-4 lg:flex'>
+              <div className='hidden items-center gap-4 xl:flex'>
                 <button
                   onClick={async () => {
                     setIsRefreshing(true);
@@ -348,14 +348,14 @@ export default function Calendar() {
             </div>
 
             {/* Bottom Row: View Switcher & Context Controls */}
-            <div className='flex items-center justify-between gap-2 lg:justify-end lg:gap-4'>
+            <div className='flex items-center justify-between gap-2 xl:justify-end xl:gap-4'>
               {/* Context Selector (Mobile/Desktop consistent) */}
               <button
                 onClick={() => setShowCalendarSwitcher(true)}
-                className='relative flex touch-manipulation items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors outline-none hover:bg-zinc-200 lg:rounded-md lg:bg-transparent lg:text-indigo-600 lg:hover:bg-indigo-50 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 lg:dark:text-indigo-400 lg:dark:hover:bg-indigo-950/30'
+                className='relative flex touch-manipulation items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors outline-none hover:bg-zinc-200 xl:rounded-md xl:bg-transparent xl:text-indigo-600 xl:hover:bg-indigo-50 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 xl:dark:text-indigo-400 xl:dark:hover:bg-indigo-950/30'
               >
                 <FilterIcon className='h-3.5 w-3.5' />
-                <span className='max-w-[100px] truncate lg:max-w-[150px]'>
+                <span className='max-w-[100px] truncate xl:max-w-[150px]'>
                   {selectedCalendarId
                     ? calendars.find((c) => c.identifier === selectedCalendarId)
                         ?.name
@@ -385,7 +385,7 @@ export default function Calendar() {
               </div>
 
               {/* Desktop Only: Notifications & Settings */}
-              <div className='hidden items-center gap-2 lg:flex'>
+              <div className='hidden items-center gap-2 xl:flex'>
                 <button
                   onClick={() => navigate('/notifications')}
                   className='relative rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
@@ -407,7 +407,7 @@ export default function Calendar() {
               <div className='flex items-center gap-1 lg:gap-2'>
                 <button
                   onClick={() => setCurrentDate(new Date())}
-                  className='touch-manipulation rounded-full p-2 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:hover:bg-zinc-800'
+                  className='touch-manipulation rounded-full p-2 text-zinc-500 hover:bg-zinc-100 xl:hidden dark:hover:bg-zinc-800'
                   title='Go to today'
                 >
                   <CalendarDays className='h-5 w-5' />
@@ -421,10 +421,10 @@ export default function Calendar() {
                         )
                       : handleOpenCreateModal(new Date())
                   }
-                  className='flex items-center justify-center rounded-full bg-indigo-600 p-2 text-white shadow-sm transition hover:bg-indigo-700 lg:h-auto lg:w-auto lg:rounded-md lg:px-4 lg:py-2 lg:font-medium'
+                  className='flex items-center justify-center rounded-full bg-indigo-600 p-2 text-white shadow-sm transition hover:bg-indigo-700 lg:h-auto lg:w-auto xl:rounded-md xl:px-4 xl:py-2 xl:font-medium'
                 >
-                  <Plus className='h-3 w-3 lg:mr-2 lg:h-4 lg:w-4' />
-                  <span className='hidden lg:inline'>Create</span>
+                  <Plus className='h-3 w-3 xl:mr-2 xl:h-4 xl:w-4' />
+                  <span className='hidden xl:inline'>Create</span>
                 </button>
               </div>
             </div>
