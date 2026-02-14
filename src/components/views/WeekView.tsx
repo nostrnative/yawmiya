@@ -135,6 +135,18 @@ export default function WeekView({
   const [dragState, setDragState] = useState<
     'creating' | 'resizing-start' | 'resizing-end' | null
   >(null);
+
+  const [resizingEvent, setResizingEvent] = useState<{
+    event: ParsedEvent;
+    startMin: number;
+    endMin: number;
+    day: Date;
+    handle: 'start' | 'end' | null;
+  } | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressOrigin = useRef<{ x: number; y: number } | null>(null);
+  const resizeDismissedRef = useRef(false);
+
   const now = new Date();
 
   // Sync selection to parent
@@ -153,6 +165,23 @@ export default function WeekView({
       }
     }
   }, [selection, onSelectionChange]);
+
+  // Cleanup long press timer
+  useEffect(() => {
+    return () => {
+      if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    };
+  }, []);
+
+  // Escape to dismiss resize mode
+  useEffect(() => {
+    if (!resizingEvent) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setResizingEvent(null);
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [resizingEvent]);
 
   const getMinuteFromY = (y: number) => {
     const containerHeight =
@@ -180,6 +209,10 @@ export default function WeekView({
 
   const handleGridPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    if (resizingEvent) {
+      setResizingEvent(null);
+      return;
+    }
     const date = getDateFromEvent(e);
     if (!date) return;
 
@@ -257,6 +290,68 @@ export default function WeekView({
       }
     : null;
 
+  const getMinuteFromPointer = (e: React.PointerEvent) => {
+    const containerRec = containerRef.current?.getBoundingClientRect();
+    if (!containerRec) return 0;
+    const y =
+      e.clientY - containerRec.top + (containerRef.current?.scrollTop || 0);
+    return Math.min(Math.max(getMinuteFromY(y), 0), 1440);
+  };
+
+  const handleResizeHandleDown = (
+    e: React.PointerEvent,
+    handle: 'start' | 'end'
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setResizingEvent((prev) => (prev ? { ...prev, handle } : null));
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleResizeHandleMove = (e: React.PointerEvent) => {
+    if (!resizingEvent?.handle) return;
+    const minute = getMinuteFromPointer(e);
+    setResizingEvent((prev) => {
+      if (!prev || !prev.handle) return prev;
+      if (prev.handle === 'start') {
+        return { ...prev, startMin: minute };
+      } else {
+        return { ...prev, endMin: minute };
+      }
+    });
+  };
+
+  const handleResizeHandleUp = (e: React.PointerEvent) => {
+    if (!resizingEvent?.handle) return;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+
+    const { event, startMin: sMin, endMin: eMin, day } = resizingEvent;
+    const actualStartMin = Math.min(sMin, eMin);
+    const actualEndMin = Math.max(sMin, eMin);
+
+    if (actualEndMin - actualStartMin < 15) {
+      setResizingEvent(null);
+      return;
+    }
+
+    const dayStartDate = startOfDay(day);
+    const newStart = Math.floor(
+      addMinutes(dayStartDate, actualStartMin).getTime() / 1000
+    );
+    const newEnd = Math.floor(
+      addMinutes(dayStartDate, actualEndMin).getTime() / 1000
+    );
+
+    const isOwnEvent = event.pubkey === pubkey;
+    onEventClick({
+      ...event,
+      start: newStart,
+      end: newEnd,
+      oldEventId: isOwnEvent ? event.id : undefined,
+    });
+    setResizingEvent(null);
+  };
+
   return (
     <div
       className='flex flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950'
@@ -305,7 +400,7 @@ export default function WeekView({
       </div>
 
       {/* Scrollable Time Grid */}
-      <div className='flex flex-1 overflow-y-auto' ref={containerRef}>
+      <div className='flex flex-1 overflow-y-auto py-1' ref={containerRef}>
         <div
           className='relative flex w-full'
           style={{
@@ -508,7 +603,17 @@ export default function WeekView({
                   {/* Events */}
                   {positionedEvents.map(
                     ({ event, startMin, endMin, left, width }) => {
-                      const duration = endMin - startMin;
+                      const isBeingResized =
+                        resizingEvent?.event.id === event.id &&
+                        isSameDay(resizingEvent.day, day);
+                      const displayStartMin = isBeingResized
+                        ? Math.min(resizingEvent.startMin, resizingEvent.endMin)
+                        : startMin;
+                      const displayEndMin = isBeingResized
+                        ? Math.max(resizingEvent.startMin, resizingEvent.endMin)
+                        : endMin;
+                      const displayDuration = displayEndMin - displayStartMin;
+
                       const color = getEventColor(event.id);
                       const formattedTime = formatEventTimeRange(
                         event.start,
@@ -522,13 +627,73 @@ export default function WeekView({
                       return (
                         <div
                           key={event.id + day.toString()}
-                          onPointerDown={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            if (resizingEvent) {
+                              setResizingEvent(null);
+                              resizeDismissedRef.current = true;
+                              setTimeout(() => {
+                                resizeDismissedRef.current = false;
+                              }, 0);
+                              return;
+                            }
+                            if (event.pubkey !== pubkey || event.isAllDay)
+                              return;
+                            longPressOrigin.current = {
+                              x: e.clientX,
+                              y: e.clientY,
+                            };
+                            longPressTimer.current = setTimeout(() => {
+                              setResizingEvent({
+                                event,
+                                startMin,
+                                endMin,
+                                day,
+                                handle: null,
+                              });
+                              setSelection(null);
+                              longPressTimer.current = null;
+                            }, 800);
+                          }}
+                          onPointerMove={(e) => {
+                            if (
+                              longPressTimer.current &&
+                              longPressOrigin.current
+                            ) {
+                              const dx = e.clientX - longPressOrigin.current.x;
+                              const dy = e.clientY - longPressOrigin.current.y;
+                              if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                                clearTimeout(longPressTimer.current);
+                                longPressTimer.current = null;
+                              }
+                            }
+                          }}
+                          onPointerUp={() => {
+                            if (longPressTimer.current) {
+                              clearTimeout(longPressTimer.current);
+                              longPressTimer.current = null;
+                            }
+                          }}
+                          onPointerCancel={() => {
+                            if (longPressTimer.current) {
+                              clearTimeout(longPressTimer.current);
+                              longPressTimer.current = null;
+                            }
+                          }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (resizeDismissedRef.current) {
+                              resizeDismissedRef.current = false;
+                              return;
+                            }
+                            if (resizingEvent) return;
                             onEventClick(event);
                           }}
                           className={cn(
-                            'group/event absolute z-20 cursor-pointer overflow-hidden rounded-md border p-1.5 text-[10px] shadow-sm transition-all duration-200 hover:z-50 hover:scale-[1.02] hover:shadow-md sm:text-xs',
+                            'group/event absolute z-20 cursor-pointer rounded-md border p-1.5 text-[10px] shadow-sm transition-all duration-200 hover:z-50 hover:scale-[1.02] hover:shadow-md sm:text-xs',
+                            isBeingResized
+                              ? 'overflow-visible'
+                              : 'overflow-hidden',
                             !event.color && [
                               color.bg,
                               color.border,
@@ -539,11 +704,13 @@ export default function WeekView({
                             ],
                             event.color && 'text-white',
                             isViewedContact &&
-                              'ring-2 ring-indigo-500 ring-offset-1 dark:ring-indigo-400 dark:ring-offset-zinc-900'
+                              'ring-2 ring-indigo-500 ring-offset-1 dark:ring-indigo-400 dark:ring-offset-zinc-900',
+                            isBeingResized &&
+                              'z-50 shadow-lg ring-2 ring-indigo-500'
                           )}
                           style={{
-                            top: `${(startMin / 1440) * 100}%`,
-                            height: `${(duration / 1440) * 100}%`,
+                            top: `${(displayStartMin / 1440) * 100}%`,
+                            height: `${(displayDuration / 1440) * 100}%`,
                             left: `calc(${left}% + 1px)`,
                             width: `calc(${width}% - 2px)`,
                             backgroundColor: event.color,
@@ -615,6 +782,36 @@ export default function WeekView({
                               </div>
                             )}
                           </div>
+
+                          {/* Resize handles (long-press activated) */}
+                          {isBeingResized && (
+                            <>
+                              <div
+                                className='absolute -top-3 right-0 left-0 z-50 flex h-6 cursor-ns-resize touch-none items-center justify-center'
+                                onPointerDown={(e) =>
+                                  handleResizeHandleDown(e, 'start')
+                                }
+                                onPointerMove={handleResizeHandleMove}
+                                onPointerUp={handleResizeHandleUp}
+                                onPointerCancel={handleResizeHandleUp}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <div className='h-2 w-10 rounded-full border-2 border-white bg-indigo-500 shadow-md transition-transform hover:scale-110 active:scale-95 dark:border-zinc-900' />
+                              </div>
+                              <div
+                                className='absolute right-0 -bottom-3 left-0 z-50 flex h-6 cursor-ns-resize touch-none items-center justify-center'
+                                onPointerDown={(e) =>
+                                  handleResizeHandleDown(e, 'end')
+                                }
+                                onPointerMove={handleResizeHandleMove}
+                                onPointerUp={handleResizeHandleUp}
+                                onPointerCancel={handleResizeHandleUp}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <div className='h-2 w-10 rounded-full border-2 border-white bg-indigo-500 shadow-md transition-transform hover:scale-110 active:scale-95 dark:border-zinc-900' />
+                              </div>
+                            </>
+                          )}
                         </div>
                       );
                     }
