@@ -6423,7 +6423,6 @@ version = "0.1.11-beta"
 dependencies = [
  "anyhow",
  "lettre",
- "log",
  "nostr-sdk",
  "reqwest",
  "serde",
@@ -6435,7 +6434,6 @@ dependencies = [
  "tauri-plugin-nostrnative",
  "tauri-plugin-notification",
  "tauri-plugin-shell",
- "thiserror 2.0.17",
  "tokio",
 ]
 
