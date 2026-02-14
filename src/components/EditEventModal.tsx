@@ -458,6 +458,17 @@ export default function EditEventModal({
     isYearlyAllowed,
   ]);
 
+  useEffect(() => {
+    if (repeatFreq !== 'none' && !repeatUntil && startDateStr) {
+      try {
+        const nextDay = addDays(new Date(`${startDateStr}T00:00:00Z`), 1);
+        setRepeatUntil(format(nextDay, 'yyyy-MM-dd'));
+      } catch (e) {
+        console.error('Failed to set default repeat until date:', e);
+      }
+    }
+  }, [repeatFreq, startDateStr, repeatUntil]);
+
   const handleSubmit = async () => {
     if (!title || !startDateStr) return;
 
