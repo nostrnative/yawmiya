@@ -368,10 +368,10 @@ export default function MonthView({
       >
         {draggedEvent && (
           <div
-            className='pointer-events-none fixed z-[100] flex h-[22px] min-w-[120px] items-center rounded bg-indigo-600/90 px-2 text-xs font-medium text-white shadow-lg backdrop-blur-sm'
+            className='pointer-events-none fixed z-[100] flex h-[22px] min-w-[120px] -translate-x-1/2 -translate-y-1/2 items-center rounded bg-indigo-600/90 px-2 text-xs font-medium text-white shadow-lg backdrop-blur-sm'
             style={{
-              left: mousePos.x + 10,
-              top: mousePos.y + 10,
+              left: mousePos.x,
+              top: mousePos.y,
               backgroundColor: draggedEvent.event.color || undefined,
             }}
           >
