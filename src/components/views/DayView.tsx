@@ -170,10 +170,11 @@ export default function DayView({
     }
 
     const minute = getMinuteFromY(e.nativeEvent.offsetY);
+    const endMin = Math.min(minute + 60, 1440);
     setSelection({
       day,
       startMin: minute,
-      endMin: Math.min(minute + 60, 1440),
+      endMin,
     });
   };
 
@@ -222,6 +223,13 @@ export default function DayView({
       if (endMin - startMin < 15) {
         endMin = startMin + 15;
       }
+
+      const startBase = startOfDay(prev.day);
+      onDateClick(
+        addMinutes(startBase, startMin),
+        addMinutes(startBase, endMin)
+      );
+
       return { ...prev, startMin, endMin };
     });
   };

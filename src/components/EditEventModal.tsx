@@ -394,7 +394,8 @@ export default function EditEventModal({
           // Clicked a specific time slot — use that time
           setEventType('time');
           setStartTimeStr(format(selectedDate, 'HH:mm'));
-          const endDate = new Date(selectedDate.getTime() + 60 * 60 * 1000);
+          const endDate =
+            initialEndDate || new Date(selectedDate.getTime() + 60 * 60 * 1000);
           setEndDateStr(format(endDate, 'yyyy-MM-dd'));
           setEndTimeStr(format(endDate, 'HH:mm'));
         } else if (initialEndDate && !isSameDay(selectedDate, initialEndDate)) {

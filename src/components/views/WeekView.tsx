@@ -247,7 +247,8 @@ export default function WeekView({
     const date = getDateFromEvent(e);
     if (!date) return;
 
-    setSelection({ start: date, end: addMinutes(date, 60) });
+    const end = addMinutes(date, 60);
+    setSelection({ start: date, end });
     setDragState('creating');
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -327,7 +328,7 @@ export default function WeekView({
     setDragState(null);
     e.currentTarget.releasePointerCapture(e.pointerId);
 
-    // Normalize selection
+    // Normalize selection and call onDateClick if it was a simple click or finished drag
     setSelection((prev) => {
       if (!prev) return null;
       let { start, end } = prev;
@@ -337,6 +338,12 @@ export default function WeekView({
       if (differenceInMinutes(end, start) < 15) {
         end = addMinutes(start, 15);
       }
+
+      // We only open the modal if the selection wasn't cancelled by movement
+      // or if it's the end of a drag creation.
+      // In this app's style, we usually wait for a click on the selection or
+      // just open it if it's a fresh creation.
+      onDateClick(start, end);
       return { start, end };
     });
   };
