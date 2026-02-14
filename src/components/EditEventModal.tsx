@@ -1276,7 +1276,7 @@ export default function EditEventModal({
           </div>
 
           <div className='flex shrink-0 items-center justify-between gap-3 border-t border-zinc-100 px-6 py-4 dark:border-zinc-800'>
-            {initialEvent ? (
+            {initialEvent && (
               <Button
                 variant='ghost'
                 size='sm'
@@ -1285,8 +1285,6 @@ export default function EditEventModal({
               >
                 {'{ }'} Raw
               </Button>
-            ) : (
-              <div />
             )}
             <Button variant='ghost' onClick={onClose} className='rounded-lg'>
               Cancel
