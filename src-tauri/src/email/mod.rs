@@ -119,7 +119,7 @@ pub async fn send_email_via_service(
         .post(&config.endpoint)
         .header(
             "Authorization",
-            format!("Bearer {}", "YOUR_RESEND_API_KEY".to_string()),
+            format!("Bearer {}", "YOUR_RESEND_API_KEY"),
         )
         .header("Content-Type", "application/json")
         .json(&payload)
