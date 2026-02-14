@@ -26,6 +26,8 @@ import { cn, getEventColor, formatEventTimeRange } from '@/lib/utils';
 import { ViewProps } from '../Calendar';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
+import { useEventMutations } from '@/hooks/events/use-event-mutations';
+import { CalendarEventRequest } from '@/lib/api';
 
 interface DayEventLayout {
   event: ParsedEvent;
@@ -114,6 +116,7 @@ export default function WeekView({
   onSelectionChange,
 }: ViewProps) {
   const { activePubkey, accounts, weekStartsOn } = useAppStore();
+  const { publishEventMutation } = useEventMutations();
   const activeAccount = activePubkey ? accounts[activePubkey] : null;
   const pubkey = activePubkey;
   const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
@@ -342,13 +345,31 @@ export default function WeekView({
       addMinutes(dayStartDate, actualEndMin).getTime() / 1000
     );
 
-    const isOwnEvent = event.pubkey === pubkey;
-    onEventClick({
-      ...event,
+    const req: CalendarEventRequest = {
+      title: event.title,
+      description: event.description,
       start: newStart,
       end: newEnd,
-      oldEventId: isOwnEvent ? event.id : undefined,
-    });
+      location: event.location,
+      identifier: event.identifier,
+      reminder_minutes: event.reminderMinutes,
+      is_all_day: false,
+      old_event_id: event.id,
+      calendar_id: event.calendarIds[0] || '',
+      color: event.color,
+      p_tags: event.invitees,
+      is_private: event.isPrivate,
+      parent: event.parent,
+      freq: event.freq,
+      until: event.until,
+      start_tzid: event.startTzid,
+      end_tzid: event.endTzid,
+      email_notifications: event.emailNotifications,
+      email_method: event.emailMethod,
+      email_service_payment: event.emailServicePayment,
+    };
+
+    publishEventMutation.mutate([req]);
     setResizingEvent(null);
   };
 
