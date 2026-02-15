@@ -1201,7 +1201,7 @@ export default function EditEventModal({
               </div>
             </div>
 
-            {!isPrivate && (
+            {!isPrivate && !isInvisible && (
               <div className='grid gap-4 border-t border-zinc-100 pt-6 dark:border-zinc-800'>
                 <div className='grid gap-2'>
                   <Label className='flex items-center justify-between text-xs font-semibold tracking-wider text-zinc-500 uppercase'>
