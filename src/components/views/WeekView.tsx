@@ -941,7 +941,9 @@ export default function WeekView({
                               return;
                             }
                             e.preventDefault();
-                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                            (e.currentTarget as HTMLElement).setPointerCapture(
+                              e.pointerId
+                            );
                             longPressOrigin.current = {
                               x: e.clientX,
                               y: e.clientY,
@@ -983,7 +985,11 @@ export default function WeekView({
                               }
                               const ref = longPressEventRef.current;
                               longPressEventRef.current = null;
-                              try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
+                              try {
+                                (
+                                  e.currentTarget as HTMLElement
+                                ).releasePointerCapture(e.pointerId);
+                              } catch {}
                               setDraggedEvent({
                                 event: ref.event,
                                 originalDate: ref.day,
@@ -1000,7 +1006,11 @@ export default function WeekView({
                               longPressTimer.current = null;
                             }
                             longPressEventRef.current = null;
-                            try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
+                            try {
+                              (
+                                e.currentTarget as HTMLElement
+                              ).releasePointerCapture(e.pointerId);
+                            } catch {}
                           }}
                           onPointerCancel={(e) => {
                             if (longPressTimer.current) {
@@ -1008,7 +1018,11 @@ export default function WeekView({
                               longPressTimer.current = null;
                             }
                             longPressEventRef.current = null;
-                            try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
+                            try {
+                              (
+                                e.currentTarget as HTMLElement
+                              ).releasePointerCapture(e.pointerId);
+                            } catch {}
                             setDraggedEvent(null);
                             setDropTarget(null);
                           }}
