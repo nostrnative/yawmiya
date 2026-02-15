@@ -587,10 +587,10 @@ export default function WeekView({
           {/* Floating drag ghost */}
           {draggedEvent && (
             <div
-              className='pointer-events-none fixed z-[100] flex -translate-x-1/2 -translate-y-1/2 flex-col rounded bg-indigo-600/90 px-2.5 py-1.5 text-xs text-white shadow-lg backdrop-blur-sm'
+              className='pointer-events-none fixed z-[100] flex -translate-x-1/2 flex-col rounded bg-indigo-600/90 px-2.5 py-1.5 text-xs text-white shadow-lg backdrop-blur-sm'
               style={{
                 left: draggedEvent.pointerCoords.x,
-                top: draggedEvent.pointerCoords.y,
+                top: draggedEvent.pointerCoords.y - 70,
                 backgroundColor: draggedEvent.event.color || undefined,
                 minWidth: '120px',
               }}
