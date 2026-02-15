@@ -24,7 +24,12 @@ function buildTagsForInterval(start: Date, end: Date) {
   const days = eachDayOfInterval({ start, end });
   return {
     isoDates: days.map((d) => format(d, 'yyyy-MM-dd')),
-    dTags: days.map((d) => Math.floor(d.getTime() / 86400000).toString()),
+    dTags: days.map((d) =>
+      Math.floor(
+        Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 10, 0, 0) /
+          86400000
+      ).toString()
+    ),
   };
 }
 
