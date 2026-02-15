@@ -537,8 +537,16 @@ export default function DayView({
                     const { newStart, newEnd } = getDragActionTimes();
                     const newStartDate = new Date(newStart * 1000);
                     const newEndDate = new Date(newEnd * 1000);
-                    const dateStr = formatInTimeZone(newStartDate, tz, 'MMMM d');
-                    const startStr = formatInTimeZone(newStartDate, tz, 'h:mm a');
+                    const dateStr = formatInTimeZone(
+                      newStartDate,
+                      tz,
+                      'MMMM d'
+                    );
+                    const startStr = formatInTimeZone(
+                      newStartDate,
+                      tz,
+                      'h:mm a'
+                    );
                     const endStr = formatInTimeZone(newEndDate, tz, 'h:mm a');
                     const timeRange = `${startStr} – ${endStr}`;
                     return dragAction.event.pubkey === pubkey
@@ -648,21 +656,35 @@ export default function DayView({
                   onPointerMove={(e) => {
                     if (draggedEvent) {
                       setDraggedEvent((prev) =>
-                        prev ? { ...prev, pointerCoords: { x: e.clientX, y: e.clientY } } : null
+                        prev
+                          ? {
+                              ...prev,
+                              pointerCoords: { x: e.clientX, y: e.clientY },
+                            }
+                          : null
                       );
-                      const containerRec = containerRef.current?.getBoundingClientRect();
+                      const containerRec =
+                        containerRef.current?.getBoundingClientRect();
                       const y = containerRec
-                        ? e.clientY - containerRec.top + (containerRef.current?.scrollTop || 0)
+                        ? e.clientY -
+                          containerRec.top +
+                          (containerRef.current?.scrollTop || 0)
                         : 0;
-                      const minute = Math.min(Math.max(getMinuteFromY(y), 0), 1439);
+                      const minute = Math.min(
+                        Math.max(getMinuteFromY(y), 0),
+                        1439
+                      );
                       setDropTarget({ minute });
                     }
                   }}
                   onPointerUp={() => {
                     if (draggedEvent) {
                       if (dropTarget) {
-                        const origStart = new Date(draggedEvent.event.start * 1000);
-                        const origMinute = origStart.getHours() * 60 + origStart.getMinutes();
+                        const origStart = new Date(
+                          draggedEvent.event.start * 1000
+                        );
+                        const origMinute =
+                          origStart.getHours() * 60 + origStart.getMinutes();
                         if (dropTarget.minute !== origMinute) {
                           setDragAction({
                             event: draggedEvent.event,
@@ -683,7 +705,8 @@ export default function DayView({
                       className='pointer-events-none absolute right-0 left-0 z-40 border-t-2 border-red-500 before:absolute before:-top-[5px] before:-left-1 before:h-2 before:w-2 before:rounded-full before:bg-red-500'
                       style={{
                         top: `${
-                          ((parseInt(formatInTimeZone(new Date(), tz, 'H')) * 60 +
+                          ((parseInt(formatInTimeZone(new Date(), tz, 'H')) *
+                            60 +
                             parseInt(formatInTimeZone(new Date(), tz, 'm'))) /
                             1440) *
                           100
@@ -713,44 +736,49 @@ export default function DayView({
                   ))}
 
                   {/* Drop indicator */}
-                  {draggedEvent && dropTarget && (() => {
-                    const dropDuration = ((draggedEvent.event.end || draggedEvent.event.start) - draggedEvent.event.start) / 60;
-                    return (
-                      <>
-                        {/* Time label */}
-                        <div
-                          className='pointer-events-none absolute -left-0 z-50 flex items-center'
-                          style={{
-                            top: `${(dropTarget.minute / 1440) * 100}%`,
-                            transform: 'translateY(-50%)',
-                          }}
-                        >
-                          <span className='rounded bg-indigo-600 px-1 py-0.5 text-[9px] font-bold text-white shadow-sm'>
-                            {formatInTimeZone(
-                              addMinutes(startOfDay(day), dropTarget.minute),
-                              tz,
-                              'h:mm a'
-                            )}
-                          </span>
-                        </div>
-                        {/* Horizontal line */}
-                        <div
-                          className='pointer-events-none absolute right-0 left-0 z-40 border-t-2 border-indigo-500 dark:border-indigo-400'
-                          style={{
-                            top: `${(dropTarget.minute / 1440) * 100}%`,
-                          }}
-                        />
-                        {/* Ghost preview of event duration */}
-                        <div
-                          className='pointer-events-none absolute right-2 left-1 z-30 rounded-md border border-dashed border-indigo-400 bg-indigo-500/10 dark:border-indigo-500 dark:bg-indigo-400/10'
-                          style={{
-                            top: `${(dropTarget.minute / 1440) * 100}%`,
-                            height: `${(dropDuration / 1440) * 100}%`,
-                          }}
-                        />
-                      </>
-                    );
-                  })()}
+                  {draggedEvent &&
+                    dropTarget &&
+                    (() => {
+                      const dropDuration =
+                        ((draggedEvent.event.end || draggedEvent.event.start) -
+                          draggedEvent.event.start) /
+                        60;
+                      return (
+                        <>
+                          {/* Time label */}
+                          <div
+                            className='pointer-events-none absolute -left-0 z-50 flex items-center'
+                            style={{
+                              top: `${(dropTarget.minute / 1440) * 100}%`,
+                              transform: 'translateY(-50%)',
+                            }}
+                          >
+                            <span className='rounded bg-indigo-600 px-1 py-0.5 text-[9px] font-bold text-white shadow-sm'>
+                              {formatInTimeZone(
+                                addMinutes(startOfDay(day), dropTarget.minute),
+                                tz,
+                                'h:mm a'
+                              )}
+                            </span>
+                          </div>
+                          {/* Horizontal line */}
+                          <div
+                            className='pointer-events-none absolute right-0 left-0 z-40 border-t-2 border-indigo-500 dark:border-indigo-400'
+                            style={{
+                              top: `${(dropTarget.minute / 1440) * 100}%`,
+                            }}
+                          />
+                          {/* Ghost preview of event duration */}
+                          <div
+                            className='pointer-events-none absolute right-2 left-1 z-30 rounded-md border border-dashed border-indigo-400 bg-indigo-500/10 dark:border-indigo-500 dark:bg-indigo-400/10'
+                            style={{
+                              top: `${(dropTarget.minute / 1440) * 100}%`,
+                              height: `${(dropDuration / 1440) * 100}%`,
+                            }}
+                          />
+                        </>
+                      );
+                    })()}
 
                   {/* Selection Overlay */}
                   {isSelectedDay && (

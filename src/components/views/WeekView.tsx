@@ -638,8 +638,16 @@ export default function WeekView({
                     const { newStart, newEnd } = getDragActionTimes();
                     const newStartDate = new Date(newStart * 1000);
                     const newEndDate = new Date(newEnd * 1000);
-                    const dateStr = formatInTimeZone(newStartDate, tz, 'MMMM d');
-                    const startStr = formatInTimeZone(newStartDate, tz, 'h:mm a');
+                    const dateStr = formatInTimeZone(
+                      newStartDate,
+                      tz,
+                      'MMMM d'
+                    );
+                    const startStr = formatInTimeZone(
+                      newStartDate,
+                      tz,
+                      'h:mm a'
+                    );
                     const endStr = formatInTimeZone(newEndDate, tz, 'h:mm a');
                     const timeRange = `${startStr} – ${endStr}`;
                     return dragAction.event.pubkey === pubkey
@@ -762,7 +770,9 @@ export default function WeekView({
 
               const isDropTarget = dropTarget && isSameDay(day, dropTarget.day);
               const dropDuration = draggedEvent
-                ? ((draggedEvent.event.end || draggedEvent.event.start) - draggedEvent.event.start) / 60
+                ? ((draggedEvent.event.end || draggedEvent.event.start) -
+                    draggedEvent.event.start) /
+                  60
                 : 0;
 
               return (
@@ -771,8 +781,7 @@ export default function WeekView({
                   data-date={day.toISOString()}
                   className={cn(
                     'group/day relative flex flex-1 flex-col bg-white transition-colors duration-200 hover:bg-zinc-50/50 dark:bg-zinc-950/20 dark:hover:bg-zinc-900/30',
-                    isDropTarget &&
-                      'z-10 bg-indigo-50/30 dark:bg-indigo-900/10'
+                    isDropTarget && 'z-10 bg-indigo-50/30 dark:bg-indigo-900/10'
                   )}
                 >
                   {/* Current time indicator */}
@@ -825,7 +834,10 @@ export default function WeekView({
                       >
                         <span className='rounded bg-indigo-600 px-1 py-0.5 text-[9px] font-bold text-white shadow-sm'>
                           {formatInTimeZone(
-                            addMinutes(startOfDay(dropTarget.day), dropTarget.minute),
+                            addMinutes(
+                              startOfDay(dropTarget.day),
+                              dropTarget.minute
+                            ),
                             tz,
                             'h:mm a'
                           )}
