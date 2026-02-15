@@ -453,14 +453,20 @@ export default function WeekView({
     setResizingEvent(null);
   };
 
-  const handleDragConfirm = (action: 'move' | 'copy') => {
-    if (!dragAction) return;
+  const getDragActionTimes = () => {
+    if (!dragAction) return { newStart: 0, newEnd: 0, duration: 0 };
     const { event, newDate, newMinute } = dragAction;
-
     const dropStart = addMinutes(startOfDay(newDate), newMinute);
     const newStart = Math.floor(dropStart.getTime() / 1000);
     const duration = (event.end || event.start) - event.start;
     const newEnd = newStart + duration;
+    return { newStart, newEnd, duration };
+  };
+
+  const handleDragConfirm = (action: 'move' | 'copy') => {
+    if (!dragAction) return;
+    const { event } = dragAction;
+    const { newStart, newEnd } = getDragActionTimes();
 
     const isOwnEvent = event.pubkey === pubkey;
 
@@ -476,13 +482,30 @@ export default function WeekView({
       };
       onEventClick(newEvent);
     } else {
-      const movedEvent = {
-        ...event,
+      const req: CalendarEventRequest = {
+        title: event.title,
+        description: event.description,
         start: newStart,
         end: newEnd,
-        oldEventId: isOwnEvent ? event.id : undefined,
+        location: event.location,
+        identifier: event.identifier,
+        reminder_minutes: event.reminderMinutes,
+        is_all_day: false,
+        old_event_id: isOwnEvent ? event.id : undefined,
+        calendar_id: event.calendarIds[0] || '',
+        color: event.color,
+        p_tags: event.invitees,
+        is_private: event.isPrivate,
+        parent: event.parent,
+        freq: event.freq,
+        until: event.until,
+        start_tzid: event.startTzid,
+        end_tzid: event.endTzid,
+        email_notifications: event.emailNotifications,
+        email_method: event.emailMethod,
+        email_service_payment: event.emailServicePayment,
       };
-      onEventClick(movedEvent);
+      publishEventMutation.mutate([req]);
     }
     setDragAction(null);
   };
@@ -589,9 +612,18 @@ export default function WeekView({
                     : 'Copy Event?'}
                 </h3>
                 <p className='mb-6 text-sm text-zinc-500 dark:text-zinc-400'>
-                  {dragAction.event.pubkey === pubkey
-                    ? `Do you want to move "${dragAction.event.title}" to ${formatInTimeZone(dragAction.newDate, tz, 'MMMM d')} at ${formatInTimeZone(addMinutes(startOfDay(dragAction.newDate), dragAction.newMinute), tz, 'h:mm a')} or create a copy?`
-                    : `Do you want to copy "${dragAction.event.title}" to ${formatInTimeZone(dragAction.newDate, tz, 'MMMM d')} at ${formatInTimeZone(addMinutes(startOfDay(dragAction.newDate), dragAction.newMinute), tz, 'h:mm a')}?`}
+                  {(() => {
+                    const { newStart, newEnd } = getDragActionTimes();
+                    const newStartDate = new Date(newStart * 1000);
+                    const newEndDate = new Date(newEnd * 1000);
+                    const dateStr = formatInTimeZone(newStartDate, tz, 'MMMM d');
+                    const startStr = formatInTimeZone(newStartDate, tz, 'h:mm a');
+                    const endStr = formatInTimeZone(newEndDate, tz, 'h:mm a');
+                    const timeRange = `${startStr} – ${endStr}`;
+                    return dragAction.event.pubkey === pubkey
+                      ? `Do you want to move "${dragAction.event.title}" to ${dateStr}, ${timeRange} or create a copy?`
+                      : `Do you want to copy "${dragAction.event.title}" to ${dateStr}, ${timeRange}?`;
+                  })()}
                 </p>
                 <div className='flex flex-col gap-2'>
                   {dragAction.event.pubkey === pubkey && (
