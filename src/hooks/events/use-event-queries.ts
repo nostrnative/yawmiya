@@ -169,6 +169,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       selectedCalendarId,
       setCachedEvents,
       removeCachedEvents,
+      mdkSettings,
     ]
   );
 

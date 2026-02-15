@@ -47,7 +47,6 @@ export function useEventMutations() {
     addPendingEvent,
     removePendingEvent,
     removeCachedEvents,
-    mdkSettings,
   } = useAppStore();
 
   const activeAccount = pubkey ? accounts[pubkey] : null;
@@ -69,7 +68,7 @@ export function useEventMutations() {
       const normalEvents = [];
 
       for (const e of eventsWithTimestamp) {
-        if (e.is_invisible || mdkSettings.enabled) {
+        if (e.is_invisible) {
           const month = new Date(e.start * 1000).toISOString().slice(0, 7);
           const result = await nostrApi.sendInvisibleEvent(month, e);
           results.push(result.id);
