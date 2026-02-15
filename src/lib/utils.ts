@@ -1,23 +1,26 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { format } from 'date-fns';
+import { formatInTimeZone } from 'date-fns-tz';
+import { useAppStore } from './store';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
 /**
- * Formats an event's time range in the user's browser timezone.
- * The timestamp is converted from UTC to local time for display.
+ * Formats an event's time range using either the user's forced timezone or browser local.
  */
 export function formatEventTimeRange(start: number, end?: number): string {
+  const { userTimezone } = useAppStore.getState();
+  const tz = userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   const startDate = new Date(start * 1000);
-  const startTime = format(startDate, 'HH:mm');
+  const startTime = formatInTimeZone(startDate, tz, 'HH:mm');
 
   if (!end) return startTime;
 
   const endDate = new Date(end * 1000);
-  const endTime = format(endDate, 'HH:mm');
+  const endTime = formatInTimeZone(endDate, tz, 'HH:mm');
 
   return `${startTime} - ${endTime}`;
 }

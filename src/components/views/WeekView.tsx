@@ -1,10 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  format,
   startOfWeek,
   addDays,
   eachDayOfInterval,
-  isToday,
   addMinutes,
   startOfDay,
   differenceInMinutes,
@@ -13,6 +11,7 @@ import {
   isBefore,
   isAfter,
 } from 'date-fns';
+import { formatInTimeZone } from 'date-fns-tz';
 import {
   Lock,
   PersonStanding,
@@ -117,11 +116,12 @@ export default function WeekView({
   onDateClick,
   onSelectionChange,
 }: ViewProps) {
-  const { activePubkey, accounts, weekStartsOn } = useAppStore();
+  const { activePubkey, accounts, weekStartsOn, userTimezone } = useAppStore();
   const { publishEventMutation } = useEventMutations();
   const activeAccount = activePubkey ? accounts[activePubkey] : null;
   const pubkey = activePubkey;
   const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
+  const tz = userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const startDate = startOfWeek(currentDate, { weekStartsOn });
   const days = eachDayOfInterval({
@@ -508,27 +508,30 @@ export default function WeekView({
         </div>
         <div className='grid flex-1 grid-cols-7'>
           {days.map((day) => {
+            const isTzToday =
+              formatInTimeZone(day, tz, 'yyyy-MM-dd') ===
+              formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
             return (
               <div key={day.toString()} className='py-3 text-center sm:py-2'>
                 <div
                   className={cn(
                     'text-xs font-semibold uppercase',
-                    isToday(day)
+                    isTzToday
                       ? 'text-indigo-600 dark:text-indigo-400'
                       : 'text-zinc-500'
                   )}
                 >
-                  {format(day, 'EEE')}
+                  {formatInTimeZone(day, tz, 'EEE')}
                 </div>
                 <div
                   className={cn(
                     'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium',
-                    isToday(day)
+                    isTzToday
                       ? 'bg-indigo-600 text-white'
                       : 'text-zinc-900 dark:text-zinc-100'
                   )}
                 >
-                  {format(day, 'd')}
+                  {formatInTimeZone(day, tz, 'd')}
                 </div>
               </div>
             );
@@ -587,8 +590,8 @@ export default function WeekView({
                 </h3>
                 <p className='mb-6 text-sm text-zinc-500 dark:text-zinc-400'>
                   {dragAction.event.pubkey === pubkey
-                    ? `Do you want to move "${dragAction.event.title}" to ${format(dragAction.newDate, 'MMMM d')} at ${format(addMinutes(startOfDay(dragAction.newDate), dragAction.newMinute), 'h:mm a')} or create a copy?`
-                    : `Do you want to copy "${dragAction.event.title}" to ${format(dragAction.newDate, 'MMMM d')} at ${format(addMinutes(startOfDay(dragAction.newDate), dragAction.newMinute), 'h:mm a')}?`}
+                    ? `Do you want to move "${dragAction.event.title}" to ${formatInTimeZone(dragAction.newDate, tz, 'MMMM d')} at ${formatInTimeZone(addMinutes(startOfDay(dragAction.newDate), dragAction.newMinute), tz, 'h:mm a')} or create a copy?`
+                    : `Do you want to copy "${dragAction.event.title}" to ${formatInTimeZone(dragAction.newDate, tz, 'MMMM d')} at ${formatInTimeZone(addMinutes(startOfDay(dragAction.newDate), dragAction.newMinute), tz, 'h:mm a')}?`}
                 </p>
                 <div className='flex flex-col gap-2'>
                   {dragAction.event.pubkey === pubkey && (
@@ -716,12 +719,15 @@ export default function WeekView({
                   )}
                 >
                   {/* Current time indicator */}
-                  {isToday(day) && (
+                  {formatInTimeZone(day, tz, 'yyyy-MM-dd') ===
+                    formatInTimeZone(now, tz, 'yyyy-MM-dd') && (
                     <div
                       className='pointer-events-none absolute right-0 left-0 z-40 border-t-2 border-red-500 before:absolute before:-top-[5px] before:-left-1 before:h-2 before:w-2 before:rounded-full before:bg-red-500'
                       style={{
                         top: `${
-                          ((now.getHours() * 60 + now.getMinutes()) / 1440) *
+                          ((parseInt(formatInTimeZone(now, tz, 'H')) * 60 +
+                            parseInt(formatInTimeZone(now, tz, 'm'))) /
+                            1440) *
                           100
                         }%`,
                       }}

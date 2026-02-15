@@ -41,6 +41,7 @@ interface AppState {
   subscriptionNotificationEnabled: boolean;
   weekStartsOn: 0 | 1 | 5 | 6;
   useDifferentTimestamp: boolean;
+  userTimezone: string | null;
   lastNotificationVisit: number;
   lastNotificationCollectedAt: number;
   currentDateISO: string;
@@ -89,6 +90,7 @@ interface AppState {
   setSubscriptionNotificationEnabled: (enabled: boolean) => void;
   setWeekStartsOn: (day: 0 | 1 | 5 | 6) => void;
   setUseDifferentTimestamp: (use: boolean) => void;
+  setUserTimezone: (tz: string | null) => void;
   setLastSyncTimestamp: (timestamp: number | null) => void;
   setLastNotificationVisit: (timestamp: number) => void;
   setLastNotificationCollectedAt: (timestamp: number) => void;
@@ -163,6 +165,7 @@ export const useAppStore = create<AppState>()(
       subscriptionNotificationEnabled: true,
       weekStartsOn: 1,
       useDifferentTimestamp: false,
+      userTimezone: null,
       lastNotificationVisit: 0,
       lastNotificationCollectedAt: 0,
       currentDateISO: new Date().toISOString(),
@@ -265,6 +268,7 @@ export const useAppStore = create<AppState>()(
         set({ subscriptionNotificationEnabled: enabled }),
       setWeekStartsOn: (day) => set({ weekStartsOn: day }),
       setUseDifferentTimestamp: (use) => set({ useDifferentTimestamp: use }),
+      setUserTimezone: (tz) => set({ userTimezone: tz }),
 
       setLastSyncTimestamp: (timestamp) =>
         get().updateActiveAccount({ lastSyncTimestamp: timestamp }),

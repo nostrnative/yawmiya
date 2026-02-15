@@ -10,7 +10,7 @@ import {
 
 // Common IANA timezones grouped by region
 const TIMEZONE_GROUPS = {
-  UTC: ['UTC'],
+  'Offsets / Common': ['UTC', 'CET', 'Etc/GMT-2'],
   'North America': [
     'America/New_York',
     'America/Chicago',
@@ -85,7 +85,11 @@ export default function TimezoneSelector({
             <SelectLabel>{groupName}</SelectLabel>
             {timezones.map((timezone) => (
               <SelectItem key={timezone} value={timezone}>
-                {timezone.replace(/_/g, ' ')}
+                {timezone === 'Etc/GMT-2'
+                  ? 'CEST (+02:00)'
+                  : timezone === 'CET'
+                    ? 'CET (+01:00)'
+                    : timezone.replace(/_/g, ' ')}
               </SelectItem>
             ))}
           </SelectGroup>

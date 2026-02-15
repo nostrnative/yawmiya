@@ -1,13 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  format,
-  isToday,
   isSameDay,
   addMinutes,
   startOfDay,
   endOfDay,
   differenceInMinutes,
 } from 'date-fns';
+import { formatInTimeZone } from 'date-fns-tz';
 import {
   Lock,
   PersonStanding,
@@ -100,9 +99,10 @@ export default function DayView({
   const [isCompact, setIsCompact] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const { activePubkey, accounts } = useAppStore();
+  const { activePubkey, accounts, userTimezone } = useAppStore();
   const { publishEventMutation } = useEventMutations();
   const activeAccount = activePubkey ? accounts[activePubkey] : null;
+  const tz = userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const pubkey = activePubkey;
   const selectedContactPubkeys = activeAccount?.selectedContactPubkeys || [];
   const [selection, setSelection] = useState<{
@@ -345,34 +345,39 @@ export default function DayView({
           </button>
         </div>
         <div className='flex-1'>
-          {days.map((day) => (
-            <div
-              key={day.toString()}
-              className='py-3 text-center sm:py-2'
-              onClick={() => onDateClick(day)}
-            >
+          {days.map((day) => {
+            const isTzToday =
+              formatInTimeZone(day, tz, 'yyyy-MM-dd') ===
+              formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
+            return (
               <div
-                className={cn(
-                  'text-xs font-semibold uppercase',
-                  isToday(day)
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-zinc-500'
-                )}
+                key={day.toString()}
+                className='py-3 text-center sm:py-2'
+                onClick={() => onDateClick(day)}
               >
-                {format(day, 'EEEE')}
+                <div
+                  className={cn(
+                    'text-xs font-semibold uppercase',
+                    isTzToday
+                      ? 'text-indigo-600 dark:text-indigo-400'
+                      : 'text-zinc-500'
+                  )}
+                >
+                  {formatInTimeZone(day, tz, 'EEEE')}
+                </div>
+                <div
+                  className={cn(
+                    'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium',
+                    isTzToday
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-zinc-900 dark:text-zinc-100'
+                  )}
+                >
+                  {formatInTimeZone(day, tz, 'd')}
+                </div>
               </div>
-              <div
-                className={cn(
-                  'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium',
-                  isToday(day)
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-zinc-900 dark:text-zinc-100'
-                )}
-              >
-                {format(day, 'd')}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -472,13 +477,14 @@ export default function DayView({
                   onClick={(e) => handleGridClick(e, day)}
                 >
                   {/* Current time indicator */}
-                  {isToday(day) && (
+                  {formatInTimeZone(day, tz, 'yyyy-MM-dd') ===
+                    formatInTimeZone(new Date(), tz, 'yyyy-MM-dd') && (
                     <div
                       className='pointer-events-none absolute right-0 left-0 z-40 border-t-2 border-red-500 before:absolute before:-top-[5px] before:-left-1 before:h-2 before:w-2 before:rounded-full before:bg-red-500'
                       style={{
                         top: `${
-                          ((new Date().getHours() * 60 +
-                            new Date().getMinutes()) /
+                          ((parseInt(formatInTimeZone(new Date(), tz, 'H')) * 60 +
+                            parseInt(formatInTimeZone(new Date(), tz, 'm'))) /
                             1440) *
                           100
                         }%`,

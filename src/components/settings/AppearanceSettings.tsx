@@ -1,10 +1,13 @@
 import { SettingPage, SettingItem } from './shared';
+import TimezoneSelector from '../TimezoneSelector';
 
 interface AppearanceSettingsProps {
   theme: 'light' | 'dark' | 'system';
   setTheme: (theme: 'light' | 'dark' | 'system') => void;
   weekStartsOn: 0 | 1 | 5 | 6;
   setWeekStartsOn: (day: 0 | 1 | 5 | 6) => void;
+  userTimezone: string | null;
+  setUserTimezone: (tz: string | null) => void;
   onBack: () => void;
   description?: string;
 }
@@ -21,6 +24,8 @@ export function AppearanceSettings({
   setTheme,
   weekStartsOn,
   setWeekStartsOn,
+  userTimezone,
+  setUserTimezone,
   onBack,
   description,
 }: AppearanceSettingsProps) {
@@ -41,6 +46,19 @@ export function AppearanceSettings({
             </button>
           ))}
         </div>
+      </SettingItem>
+      <SettingItem
+        label='Timezone'
+        description='Override the default browser timezone.'
+      >
+        <TimezoneSelector
+          value={userTimezone || 'utc-placeholder-internal-id'}
+          onChange={(val) =>
+            setUserTimezone(val === 'utc-placeholder-internal-id' ? null : val)
+          }
+          placeholder='Local (Auto)'
+          className='w-full max-w-xs'
+        />
       </SettingItem>
       <SettingItem
         label='Week starts on'

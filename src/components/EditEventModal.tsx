@@ -381,7 +381,10 @@ export default function EditEventModal({
       } else {
         // Create Mode
         resetForm();
-        const displayTimeZone = 'UTC';
+        const { userTimezone } = useAppStore.getState();
+        const displayTimeZone =
+          userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+        setStartTzid(displayTimeZone);
         setStartDateStr(
           formatInTimeZone(selectedDate, displayTimeZone, 'yyyy-MM-dd')
         );
@@ -412,10 +415,25 @@ export default function EditEventModal({
             formatInTimeZone(initialEndDate, displayTimeZone, 'yyyy-MM-dd')
           );
         } else {
-          // Default: timed event 09:00–10:00
-          setEventType('time');
-          setStartTimeStr('09:00');
-          setEndTimeStr('10:00');
+          // Check if it was a single-slot click at 00:00 or a default
+          // If we have an initialEndDate that is the same as selectedDate,
+          // it means the user clicked or selected a specific range that might start at 00:00.
+          if (initialEndDate) {
+            setEventType('time');
+            setStartTimeStr(
+              formatInTimeZone(selectedDate, displayTimeZone, 'HH:mm')
+            );
+            const endDate = initialEndDate;
+            setEndDateStr(
+              formatInTimeZone(endDate, displayTimeZone, 'yyyy-MM-dd')
+            );
+            setEndTimeStr(formatInTimeZone(endDate, displayTimeZone, 'HH:mm'));
+          } else {
+            // Default: timed event 09:00–10:00
+            setEventType('time');
+            setStartTimeStr('09:00');
+            setEndTimeStr('10:00');
+          }
         }
       }
     }
