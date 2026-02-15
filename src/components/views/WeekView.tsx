@@ -989,7 +989,9 @@ export default function WeekView({
                                 (
                                   e.currentTarget as HTMLElement
                                 ).releasePointerCapture(e.pointerId);
-                              } catch {}
+                              } catch {
+                                // Ignore if pointer capture was already released
+                              }
                               setDraggedEvent({
                                 event: ref.event,
                                 originalDate: ref.day,
@@ -1010,7 +1012,9 @@ export default function WeekView({
                               (
                                 e.currentTarget as HTMLElement
                               ).releasePointerCapture(e.pointerId);
-                            } catch {}
+                            } catch {
+                              // Ignore if pointer capture was already released
+                            }
                           }}
                           onPointerCancel={(e) => {
                             if (longPressTimer.current) {
@@ -1022,7 +1026,9 @@ export default function WeekView({
                               (
                                 e.currentTarget as HTMLElement
                               ).releasePointerCapture(e.pointerId);
-                            } catch {}
+                            } catch {
+                              // Ignore if pointer capture was already released
+                            }
                             setDraggedEvent(null);
                             setDropTarget(null);
                           }}
