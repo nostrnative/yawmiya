@@ -683,7 +683,7 @@ export default function WeekView({
           <div
             className={cn(
               'grid flex-1 grid-cols-7 divide-x divide-zinc-200 dark:divide-zinc-800',
-              dragState && 'touch-none'
+              (dragState || draggedEvent) && 'touch-none'
             )}
             onPointerDown={handleGridPointerDown}
             onPointerMove={handlePointerMove}
@@ -940,6 +940,8 @@ export default function WeekView({
                               }, 0);
                               return;
                             }
+                            e.preventDefault();
+                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
                             longPressOrigin.current = {
                               x: e.clientX,
                               y: e.clientY,
@@ -981,6 +983,7 @@ export default function WeekView({
                               }
                               const ref = longPressEventRef.current;
                               longPressEventRef.current = null;
+                              try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
                               setDraggedEvent({
                                 event: ref.event,
                                 originalDate: ref.day,
@@ -991,19 +994,21 @@ export default function WeekView({
                               });
                             }
                           }}
-                          onPointerUp={() => {
+                          onPointerUp={(e) => {
                             if (longPressTimer.current) {
                               clearTimeout(longPressTimer.current);
                               longPressTimer.current = null;
                             }
                             longPressEventRef.current = null;
+                            try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
                           }}
-                          onPointerCancel={() => {
+                          onPointerCancel={(e) => {
                             if (longPressTimer.current) {
                               clearTimeout(longPressTimer.current);
                               longPressTimer.current = null;
                             }
                             longPressEventRef.current = null;
+                            try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
                             setDraggedEvent(null);
                             setDropTarget(null);
                           }}
@@ -1017,7 +1022,7 @@ export default function WeekView({
                             onEventClick(event);
                           }}
                           className={cn(
-                            'group/event absolute z-20 cursor-pointer rounded-md border p-1.5 text-[10px] shadow-sm transition-all duration-200 hover:z-50 hover:scale-[1.02] hover:shadow-md sm:text-xs',
+                            'group/event absolute z-20 cursor-pointer touch-none rounded-md border p-1.5 text-[10px] shadow-sm transition-all duration-200 hover:z-50 hover:scale-[1.02] hover:shadow-md sm:text-xs',
                             isBeingResized
                               ? 'overflow-visible'
                               : 'overflow-hidden',

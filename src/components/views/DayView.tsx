@@ -646,7 +646,7 @@ export default function DayView({
                   key={day.toString()}
                   className={cn(
                     'relative flex flex-1 flex-col bg-white dark:bg-zinc-950/50',
-                    resizeState && 'touch-none'
+                    (resizeState || draggedEvent) && 'touch-none'
                   )}
                   onClick={(e) => handleGridClick(e, day)}
                   onPointerMove={(e) => {
@@ -848,6 +848,8 @@ export default function DayView({
                               }, 0);
                               return;
                             }
+                            e.preventDefault();
+                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
                             longPressOrigin.current = {
                               x: e.clientX,
                               y: e.clientY,
@@ -889,6 +891,7 @@ export default function DayView({
                               }
                               const ref = longPressEventRef.current;
                               longPressEventRef.current = null;
+                              try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
                               setDraggedEvent({
                                 event: ref.event,
                                 originalDate: ref.day,
@@ -899,19 +902,21 @@ export default function DayView({
                               });
                             }
                           }}
-                          onPointerUp={() => {
+                          onPointerUp={(e) => {
                             if (longPressTimer.current) {
                               clearTimeout(longPressTimer.current);
                               longPressTimer.current = null;
                             }
                             longPressEventRef.current = null;
+                            try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
                           }}
-                          onPointerCancel={() => {
+                          onPointerCancel={(e) => {
                             if (longPressTimer.current) {
                               clearTimeout(longPressTimer.current);
                               longPressTimer.current = null;
                             }
                             longPressEventRef.current = null;
+                            try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
                             setDraggedEvent(null);
                             setDropTarget(null);
                           }}
@@ -925,7 +930,7 @@ export default function DayView({
                             onEventClick(event);
                           }}
                           className={cn(
-                            'absolute z-20 mx-1 cursor-pointer rounded border border-white/20 p-1 text-xs shadow-sm hover:opacity-90',
+                            'absolute z-20 mx-1 cursor-pointer touch-none rounded border border-white/20 p-1 text-xs shadow-sm hover:opacity-90',
                             isBeingResized
                               ? 'overflow-visible'
                               : 'overflow-hidden',
