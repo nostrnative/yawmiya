@@ -14,8 +14,9 @@ pnpm-debug.log*
 src-tauri/target
 src-tauri/gen/schemas
 # We keep src-tauri/gen/android and ios as they contain the platform projects
-# But we ignore their build artifacts (covered by their own .gitignores usually, but adding strict checks here)
+# But we ignore their build artifacts
 src-tauri/gen/android/build
+src-tauri/gen/android/*/build
 src-tauri/gen/android/.gradle
 src-tauri/gen/android/local.properties
 src-tauri/gen/android/keystore.properties
