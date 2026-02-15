@@ -31,6 +31,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     weekStartsOn,
     setCachedEvents,
     removeCachedEvents,
+    mdkSettings,
   } = useAppStore();
 
   const activeAccount = pubkey ? accounts[pubkey] : null;
@@ -82,27 +83,52 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
           ]
         : [];
 
-      const [timedEvents, allDayEvents, participantEvents, calEvents] =
-        await Promise.all([
-          nostrApi.fetchEvents(...commonArgs, [
-            { kinds: [31923], authors, '#D': dTags },
-          ]),
-          nostrApi.fetchEvents(...commonArgs, [
-            { kinds: [31922], authors, '#start': isoDates },
-          ]),
-          nostrApi.fetchEvents(...commonArgs, [
-            { kinds: [31922, 31923], '#p': [pubkey] },
-          ]),
-          calendarFilter.length > 0
-            ? nostrApi.fetchEvents(...commonArgs, calendarFilter)
-            : Promise.resolve([]),
-        ]);
+      const [
+        timedEvents,
+        allDayEvents,
+        participantEvents,
+        calEvents,
+        mdkEvents,
+      ] = await Promise.all([
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31923], authors, '#D': dTags },
+        ]),
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31922], authors, '#start': isoDates },
+        ]),
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31922, 31923], '#p': [pubkey] },
+        ]),
+        calendarFilter.length > 0
+          ? nostrApi.fetchEvents(...commonArgs, calendarFilter)
+          : Promise.resolve([]),
+        mdkSettings.enabled
+          ? (async () => {
+              const startMonth = new Date(rangeStart * 1000)
+                .toISOString()
+                .slice(0, 7);
+              const endMonth = new Date(rangeEnd * 1000)
+                .toISOString()
+                .slice(0, 7);
+              const months = [startMonth];
+              if (endMonth !== startMonth) months.push(endMonth);
+
+              const mdkResults = await Promise.all(
+                months.map((m) => nostrApi.fetchInvisibleEvents(m))
+              );
+              return mdkResults
+                .flat()
+                .map((ev) => ({ ...ev, is_invisible: true }));
+            })()
+          : Promise.resolve([]),
+      ]);
 
       const rawEvents = [
         ...timedEvents,
         ...allDayEvents,
         ...participantEvents,
         ...calEvents,
+        ...mdkEvents,
       ];
       const parsed = rawEvents.map(parseNostrEvent);
 

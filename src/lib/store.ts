@@ -46,6 +46,10 @@ interface AppState {
   lastNotificationCollectedAt: number;
   currentDateISO: string;
   calendarView: 'year' | 'month' | 'week' | 'day';
+  mdkSettings: {
+    relay_url: string;
+    enabled: boolean;
+  };
   emailSettings: {
     method: 'smtp' | 'llm' | 'service' | 'none';
     smtp: {
@@ -96,6 +100,7 @@ interface AppState {
   setLastNotificationCollectedAt: (timestamp: number) => void;
   setCurrentDateISO: (iso: string) => void;
   setCalendarView: (view: 'year' | 'month' | 'week' | 'day') => void;
+  setMdkSettings: (settings: Partial<AppState['mdkSettings']>) => void;
   addPendingEvent: (event: CalendarEventRequest) => void;
   removePendingEvent: (eventId: string) => void;
   clearPendingEvents: () => void;
@@ -170,6 +175,10 @@ export const useAppStore = create<AppState>()(
       lastNotificationCollectedAt: 0,
       currentDateISO: new Date().toISOString(),
       calendarView: 'month',
+      mdkSettings: {
+        relay_url: 'ws://localhost:8080',
+        enabled: false,
+      },
       emailSettings: {
         method: 'none',
         smtp: {
@@ -279,7 +288,10 @@ export const useAppStore = create<AppState>()(
         set({ lastNotificationCollectedAt: timestamp }),
       setCurrentDateISO: (iso) => set({ currentDateISO: iso }),
       setCalendarView: (view) => set({ calendarView: view }),
-
+      setMdkSettings: (settings) =>
+        set((state) => ({
+          mdkSettings: { ...state.mdkSettings, ...settings },
+        })),
       addPendingEvent: (event: CalendarEventRequest) => {
         const { accounts, activePubkey } = get();
         if (!activePubkey) return;

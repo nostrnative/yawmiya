@@ -27,6 +27,7 @@ export interface CalendarEventRequest {
   email_notifications?: string[];
   email_method?: 'smtp' | 'llm' | 'service' | 'none';
   email_service_payment?: 'ecash' | 'lightning';
+  is_invisible?: boolean;
 }
 
 export interface CalendarRequest {
@@ -49,6 +50,7 @@ export interface NostrEvent {
   tags: string[][];
   content: string;
   is_private: boolean;
+  is_invisible?: boolean;
   private_tags?: string[][];
 }
 
@@ -389,5 +391,38 @@ export const nostrApi = {
       subject,
       body,
     });
+  },
+
+  initMdk: async (nsec: string): Promise<void> => {
+    return await invoke('init_mdk', { nsec });
+  },
+
+  getMdkSettings: async (): Promise<{
+    relay_url: string;
+    enabled: boolean;
+  }> => {
+    return await invoke('get_mdk_settings');
+  },
+
+  updateMdkSettings: async (settings: {
+    relay_url: string;
+    enabled: boolean;
+  }): Promise<void> => {
+    return await invoke('update_mdk_settings', { settings });
+  },
+
+  sendInvisibleEvent: async (
+    month: string,
+    event: CalendarEventRequest
+  ): Promise<NostrEvent> => {
+    return await invoke('send_invisible_event', { month, event });
+  },
+
+  fetchInvisibleEvents: async (month: string): Promise<NostrEvent[]> => {
+    return await invoke('fetch_invisible_events', { month });
+  },
+
+  processMdkEvent: async (event: NostrEvent): Promise<void> => {
+    return await invoke('process_mdk_event', { event });
   },
 };

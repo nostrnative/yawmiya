@@ -23,6 +23,7 @@ import {
   Lock,
   Loader2,
   Copy,
+  Ghost,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -124,9 +125,10 @@ export default function EditEventModal({
 
   // Private State
   const [isPrivate, setIsPrivate] = useState(false);
+  const [isInvisible, setIsInvisible] = useState(false);
 
   // UI State
-  const { activePubkey, getAllRelays } = useAppStore();
+  const { activePubkey, getAllRelays, mdkSettings } = useAppStore();
   const pubkey = activePubkey;
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [selectedInvitees, setSelectedInvitees] = useState<
@@ -170,6 +172,7 @@ export default function EditEventModal({
         reminderMinutes !== (initialEvent.reminderMinutes || 0) ||
         repeatFreq !== (initialEvent.freq || 'none') ||
         isPrivate !== (initialEvent.isPrivate || false) ||
+        isInvisible !== (initialEvent.is_invisible || false) ||
         eventType !== (initialEvent.isAllDay ? 'date' : 'time') ||
         startDateStr !== (startDateStr_initial || '') ||
         endDateStr !== (endDateStr_initial || '') ||
@@ -337,6 +340,7 @@ export default function EditEventModal({
         setRepeatUntil(until ? format(until * 1000, 'yyyy-MM-dd') : '');
 
         setIsPrivate(initialEvent.isPrivate || false);
+        setIsInvisible(initialEvent.is_invisible || false);
 
         // When editing, display times in the event's dedicated timezone
         const displayTimeZone = initialEvent.startTzid || 'UTC';
@@ -450,6 +454,7 @@ export default function EditEventModal({
     setRepeatUntil('');
     setSelectedInvitees([]);
     setIsPrivate(false);
+    setIsInvisible(mdkSettings.enabled);
     setEventType('time');
     setStartTimeStr('09:00');
     setEndTimeStr('10:00');
@@ -628,6 +633,7 @@ export default function EditEventModal({
           calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
         p_tags: isPrivate ? [] : hexInvitees,
         is_private: isPrivate,
+        is_invisible: isInvisible,
         // NIP-52 date strings for kind 31922
         start_date: isAllDay ? currentStartDate : undefined,
         end_date: isAllDay ? nip52EndDate : undefined,
@@ -783,6 +789,41 @@ export default function EditEventModal({
               <Switch
                 checked={isPrivate}
                 onCheckedChange={setIsPrivate}
+                disabled={!!initialEvent || isSubmitting || isInvisible}
+              />
+            </div>
+
+            <div className='flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/30'>
+              <div className='flex items-center gap-3'>
+                <div
+                  className={cn(
+                    'rounded-full p-2',
+                    isInvisible
+                      ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/20'
+                      : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
+                  )}
+                >
+                  <Ghost className='h-4 w-4' />
+                </div>
+                <div className='flex flex-col'>
+                  <span className='text-sm font-semibold'>
+                    {isInvisible ? 'Invisible Event' : 'Visible Event'}
+                  </span>
+                  <span className='text-xs text-zinc-500'>
+                    {isEdit
+                      ? 'Visibility cannot be changed'
+                      : isInvisible
+                        ? 'Stored in MDK private group'
+                        : 'Visible on Nostr'}
+                  </span>
+                </div>
+              </div>
+              <Switch
+                checked={isInvisible}
+                onCheckedChange={(val) => {
+                  setIsInvisible(val);
+                  if (val) setIsPrivate(false);
+                }}
                 disabled={!!initialEvent || isSubmitting}
               />
             </div>

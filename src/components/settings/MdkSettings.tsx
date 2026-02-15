@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { ChevronLeft, Lock, Globe, ShieldCheck } from 'lucide-react';
+import { useAppStore } from '@/lib/store';
+import { Switch } from '@/components/ui/switch';
+
+interface MdkSettingsProps {
+  onBack: () => void;
+}
+
+export function MdkSettings({ onBack }: MdkSettingsProps) {
+  const { mdkSettings, setMdkSettings } = useAppStore();
+  const [relayUrl, setRelayUrl] = useState(mdkSettings.relay_url);
+
+  const handleSaveRelay = () => {
+    setMdkSettings({ relay_url: relayUrl });
+  };
+
+  return (
+    <div className='flex h-full flex-col bg-zinc-50 dark:bg-zinc-950'>
+      <div className='sticky top-0 z-10 flex items-center gap-4 border-b border-zinc-100 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900'>
+        <button
+          onClick={onBack}
+          className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
+        >
+          <ChevronLeft className='h-6 w-6' />
+        </button>
+        <h2 className='text-xl font-bold text-zinc-900 dark:text-zinc-50'>
+          Invisible Events (MDK)
+        </h2>
+      </div>
+
+      <div className='flex-1 space-y-6 overflow-y-auto p-4'>
+        <div className='rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900'>
+          <div className='mb-4 flex items-center justify-between'>
+            <div className='flex items-center gap-3'>
+              <div className='rounded-xl bg-indigo-50 p-2 text-indigo-600 dark:bg-indigo-950/30 dark:text-indigo-400'>
+                <ShieldCheck size={24} />
+              </div>
+              <div>
+                <h3 className='font-bold text-zinc-900 dark:text-zinc-50'>
+                  Enable MDK
+                </h3>
+                <p className='text-xs text-zinc-500'>
+                  Use Marmot Development Kit for private groups.
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={mdkSettings.enabled}
+              onCheckedChange={(enabled) => setMdkSettings({ enabled })}
+            />
+          </div>
+
+          <div className='mt-6 space-y-4'>
+            <div className='flex items-center gap-2 text-indigo-600 dark:text-indigo-400'>
+              <Globe size={18} />
+              <span className='text-sm font-bold tracking-wider uppercase'>
+                Relay Configuration
+              </span>
+            </div>
+            <div className='space-y-2'>
+              <label className='ml-1 text-xs font-bold text-zinc-400 uppercase'>
+                MDK Relay URL
+              </label>
+              <div className='flex gap-2'>
+                <input
+                  type='text'
+                  value={relayUrl}
+                  onChange={(e) => setRelayUrl(e.target.value)}
+                  placeholder='ws://localhost:8080'
+                  className='flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50'
+                />
+                <button
+                  onClick={handleSaveRelay}
+                  className='rounded-xl bg-zinc-900 px-6 py-3 text-sm font-bold text-white transition-all hover:bg-zinc-800 dark:bg-indigo-600 dark:hover:bg-indigo-500'
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className='rounded-2xl border border-zinc-200/50 bg-zinc-100/50 p-6 dark:border-zinc-800/50 dark:bg-zinc-900/50'>
+          <h4 className='mb-2 flex items-center gap-2 font-bold text-zinc-900 dark:text-zinc-50'>
+            <Lock size={16} className='text-indigo-500' />
+            How it works
+          </h4>
+          <p className='text-sm leading-relaxed text-zinc-600 dark:text-zinc-400'>
+            MDK creates an end-to-end encrypted group (MLS) for each month. The
+            app generates its own identity to manage the groups and adds your
+            identity as a member. Events stored this way are completely
+            invisible to anyone outside the group, even if they use the same
+            relay.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

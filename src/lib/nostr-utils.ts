@@ -28,6 +28,7 @@ export interface ParsedEvent {
   rawTags: string[][];
   isPending?: boolean;
   oldEventId?: string;
+  is_invisible?: boolean;
 }
 
 export interface ParsedCalendar {
@@ -159,6 +160,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     emailMethod,
     emailServicePayment,
     rawTags: event.tags,
+    is_invisible: event.is_invisible,
   };
 }
 

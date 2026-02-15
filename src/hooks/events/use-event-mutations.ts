@@ -47,6 +47,7 @@ export function useEventMutations() {
     addPendingEvent,
     removePendingEvent,
     removeCachedEvents,
+    mdkSettings,
   } = useAppStore();
 
   const activeAccount = pubkey ? accounts[pubkey] : null;
@@ -64,12 +65,30 @@ export function useEventMutations() {
         use_different_timestamp: useDifferentTimestamp,
       }));
 
-      return await nostrApi.publishBatchEvents(
-        nsec,
-        getAllRelays(),
-        eventsWithTimestamp,
-        clientNsec || undefined
-      );
+      const results = [];
+      const normalEvents = [];
+
+      for (const e of eventsWithTimestamp) {
+        if (e.is_invisible || mdkSettings.enabled) {
+          const month = new Date(e.start * 1000).toISOString().slice(0, 7);
+          const result = await nostrApi.sendInvisibleEvent(month, e);
+          results.push(result.id);
+        } else {
+          normalEvents.push(e);
+        }
+      }
+
+      if (normalEvents.length > 0) {
+        const publishedIds = await nostrApi.publishBatchEvents(
+          nsec,
+          getAllRelays(),
+          normalEvents,
+          clientNsec || undefined
+        );
+        results.push(...publishedIds);
+      }
+
+      return results;
     },
     onMutate: async (newEvents) => {
       await cancelAllEvents(queryClient);
