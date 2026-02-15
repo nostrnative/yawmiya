@@ -222,8 +222,8 @@ export default function WeekView({
     const containerRec = containerRef.current?.getBoundingClientRect();
     if (!containerRec) return null;
 
-    const x = e.clientX - containerRec.left - 64;
-    const colWidth = (containerRec.width - 64) / 7;
+    const x = e.clientX - containerRec.left - 40;
+    const colWidth = (containerRec.width - 40) / 7;
     const dayIndex = Math.max(0, Math.min(6, Math.floor(x / colWidth)));
     const day = days[dayIndex];
 
@@ -517,7 +517,7 @@ export default function WeekView({
     >
       {/* Header */}
       <div className='flex border-b border-zinc-200 bg-zinc-50/30 dark:border-zinc-800 dark:bg-zinc-900/30'>
-        <div className='flex w-8 flex-shrink-0 items-center justify-center border-r border-zinc-200 dark:border-zinc-800'>
+        <div className='flex w-10 flex-shrink-0 items-center justify-center border-r border-zinc-200 dark:border-zinc-800'>
           <button
             onClick={() => setIsCompact(!isCompact)}
             className='p-1 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -574,16 +574,12 @@ export default function WeekView({
             minHeight: '100%',
           }}
         >
-          <div className='flex w-8 flex-shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/30 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30'>
+          <div className='flex w-10 flex-shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/50 text-[10px] text-zinc-400 dark:border-zinc-700/60 dark:bg-zinc-900/50 dark:text-zinc-500'>
             {hours.map((hour) => (
-              <div
-                key={hour}
-                className='relative flex-1 border-b border-transparent pr-2 text-right'
-              >
-                <span className='absolute top-0 right-2 hidden sm:block'>
-                  {hour.toString()}
+              <div key={hour} className='relative flex-1 pr-1.5 text-right'>
+                <span className='absolute -top-[7px] right-1.5 leading-none'>
+                  {hour === 0 ? '' : hour.toString().padStart(2, '0')}
                 </span>
-                <span className='absolute top-0 right-2 sm:hidden'>{hour}</span>
               </div>
             ))}
           </div>
@@ -804,19 +800,11 @@ export default function WeekView({
                   {hours.map((hour) => (
                     <div
                       key={hour}
-                      className='pointer-events-none relative flex-1 border-b border-zinc-100 dark:border-zinc-800/50'
+                      className='pointer-events-none relative flex-1 border-b border-zinc-200 dark:border-zinc-700/60'
                     >
                       <div
-                        className='absolute right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20'
-                        style={{ top: '25%' }}
-                      />
-                      <div
-                        className='absolute right-0 left-0 border-t border-dashed border-zinc-100/60 dark:border-zinc-800/30'
+                        className='absolute right-0 left-0 border-t border-dashed border-zinc-200/50 dark:border-zinc-700/25'
                         style={{ top: '50%' }}
-                      />
-                      <div
-                        className='absolute right-0 left-0 border-t border-dotted border-zinc-100/30 dark:border-zinc-800/20'
-                        style={{ top: '75%' }}
                       />
                     </div>
                   ))}
