@@ -9,6 +9,20 @@ if [ ! -f "package.json" ]; then
     exit 1
 fi
 
+# Set up Android NDK environment for OpenSSL build
+NDK_VERSION="25.2.9519653"
+echo "${ANDROID_HOME}"
+NDK_HOME="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+TOOLCHAIN="${NDK_HOME}/toolchains/llvm/prebuilt/darwin-x86_64"
+
+# Export RANLIB to fix OpenSSL build issue
+export RANLIB="${TOOLCHAIN}/bin/llvm-ranlib"
+export TARGET_RANLIB="${TOOLCHAIN}/bin/llvm-ranlib"
+
+echo "📋 NDK Environment:"
+echo "   NDK_HOME: ${NDK_HOME}"
+echo "   RANLIB: ${RANLIB}"
+
 # Install dependencies
 echo "📦 Installing dependencies..."
 npm install

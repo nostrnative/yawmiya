@@ -34,5 +34,6 @@ hex = "0.4"
 tempfile = "3"
 openmls = "0.6"
 chrono = "0.4"
+rusqlite = { version = "0.32", features = ["bundled-sqlcipher-vendored-openssl"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
