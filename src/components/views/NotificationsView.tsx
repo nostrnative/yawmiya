@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -28,18 +28,21 @@ export default function NotificationsView() {
 
   // Refresh notifications when view opens and mark as read
   useEffect(() => {
-    console.log('📱 NotificationsView opened - refreshing data');
     refetch(); // Refresh to get latest data
     markAllAsRead();
   }, [refetch, markAllAsRead]);
 
   // Fetch profiles for responders
-  const pubkeys = notifications.map((n) => n.pubkey);
+  const uniquePubkeys = useMemo(() => {
+    const keys = Array.from(new Set(notifications.map((n) => n.pubkey)));
+    keys.sort();
+    return keys;
+  }, [notifications]);
+
   const profilesQuery = useQuery({
-    queryKey: ['profiles', pubkeys],
+    queryKey: ['profiles', 'notifications', uniquePubkeys.join(',')],
     queryFn: async () => {
-      if (pubkeys.length === 0) return {};
-      const uniquePubkeys = Array.from(new Set(pubkeys));
+      if (uniquePubkeys.length === 0) return {};
       const fetched = await nostrApi.fetchProfiles(
         uniquePubkeys,
         useAppStore.getState().getAllRelays()
@@ -48,7 +51,7 @@ export default function NotificationsView() {
       fetched.forEach((p) => (map[p.pubkey] = p));
       return map;
     },
-    enabled: pubkeys.length > 0,
+    enabled: uniquePubkeys.length > 0,
   });
 
   const profiles = profilesQuery.data || {};
@@ -131,6 +134,7 @@ export default function NotificationsView() {
                 formatPubkey(profile?.npub || item.pubkey);
               const eventTitle =
                 item.event?.title ||
+                item.eventTitle ||
                 item.event?.description?.slice(0, 50) ||
                 'Unknown Event';
 

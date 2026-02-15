@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
-import { nostrApi } from '@/lib/api';
+import { nostrApi, NostrEvent } from '@/lib/api';
 import { parseRSVP, parseNostrEvent, ParsedEvent } from '@/lib/nostr-utils';
 import { useMemo } from 'react';
 
@@ -51,7 +51,9 @@ export function useNotifications() {
         undefined,
         undefined,
         undefined,
-        [pubkey] // Fetch events where pubkey is in p-tag
+        undefined,
+        undefined,
+        [{ kinds: [31922, 31923], '#p': [pubkey] }]
       );
     },
     enabled: !!pubkey,
@@ -59,21 +61,12 @@ export function useNotifications() {
   });
 
   // 3. Fetch Deletions
+  // Note: fetchCalendarEvents only returns kind 31922/31923, so kind 5 deletions
+  // cannot be fetched through it. This needs a dedicated API endpoint.
   const deletionsQuery = useQuery({
     queryKey: ['notifications', 'deletions', pubkey],
     queryFn: async () => {
-      if (!pubkey) return [];
-      // Kind 5 deletions - ideally we'd filter for relevant ones but for now fetch recent
-      const raw = await nostrApi.fetchEvents(
-        pubkey,
-        getAllRelays(),
-        undefined,
-        Math.floor(Date.now() / 1000) - 86400 * 7, // Last 7 days
-        undefined,
-        undefined,
-        undefined
-      );
-      return raw.filter((ev) => ev.kind === 5);
+      return [] as NostrEvent[];
     },
     enabled: !!pubkey,
     staleTime: 60000,
@@ -81,7 +74,7 @@ export function useNotifications() {
 
   // 4. Fetch All My Events (to map RSVPs to titles)
   const eventsQuery = useQuery({
-    queryKey: ['events', pubkey, 'all'],
+    queryKey: ['events', pubkey, 'all-for-notifications'],
     queryFn: async () => {
       if (!pubkey) return [];
       const rawEvents = await nostrApi.fetchEvents(
@@ -91,7 +84,8 @@ export function useNotifications() {
         undefined,
         undefined,
         undefined,
-        clientNsec || undefined
+        clientNsec || undefined,
+        [{ kinds: [31922, 31923], authors: [pubkey] }]
       );
       return rawEvents.map(parseNostrEvent);
     },
