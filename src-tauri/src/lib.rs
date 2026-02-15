@@ -5,6 +5,7 @@ mod subscription_service;
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;
 use subscription_service::{SubscriptionService, SubscriptionSettings};
+use tauri::Manager;
 use tauri_plugin_nostrnative::calendar::calendar_sync::{SyncManager, SyncSettings};
 use tokio::sync::RwLock;
 
@@ -107,7 +108,48 @@ pub fn run() {
                 subscription_service_clone.run_loop(handle_clone2).await;
             });
 
+            #[cfg(desktop)]
+            {
+                use tauri::image::Image;
+                use tauri::menu::{MenuBuilder, MenuItemBuilder};
+                use tauri::tray::TrayIconBuilder;
+
+                let show = MenuItemBuilder::with_id("show", "Open Yawmiya").build(app)?;
+                let quit = MenuItemBuilder::with_id("quit", "Quit Yawmiya").build(app)?;
+                let menu = MenuBuilder::new(app).items(&[&show, &quit]).build()?;
+
+                let icon = Image::from_path("icons/yawmiya-transparent.png").unwrap_or_else(|_| {
+                    Image::from_bytes(include_bytes!("../icons/yawmiya-transparent.png"))
+                        .expect("failed to load tray icon")
+                });
+
+                TrayIconBuilder::new()
+                    .icon(icon)
+                    .menu(&menu)
+                    .tooltip("Yawmiya")
+                    .on_menu_event(|app, event| match event.id().as_ref() {
+                        "show" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.set_focus();
+                            }
+                        }
+                        "quit" => {
+                            app.exit(0);
+                        }
+                        _ => {}
+                    })
+                    .build(app)?;
+            }
+
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            #[cfg(desktop)]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let _ = window.hide();
+                api.prevent_close();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             update_reminder_settings,

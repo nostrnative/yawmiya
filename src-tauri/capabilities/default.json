@@ -32,6 +32,7 @@
     "nostrnative:allow-fetch-rsvps",
     "nostrnative:allow-fetch-user-rsvps",
     "nostrnative:allow-fetch-received-rsvps",
-    "nostrnative:allow-publish-rsvp"
+    "nostrnative:allow-publish-rsvp",
+    "core:tray:default"
   ]
 }
