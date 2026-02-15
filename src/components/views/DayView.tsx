@@ -490,14 +490,36 @@ export default function DayView({
           {/* Floating drag ghost */}
           {draggedEvent && (
             <div
-              className='pointer-events-none fixed z-[100] flex h-[22px] min-w-[120px] -translate-x-1/2 -translate-y-1/2 items-center rounded bg-indigo-600/90 px-2 text-xs font-medium text-white shadow-lg backdrop-blur-sm'
+              className='pointer-events-none fixed z-[100] flex -translate-x-1/2 -translate-y-1/2 flex-col rounded bg-indigo-600/90 px-2.5 py-1.5 text-xs text-white shadow-lg backdrop-blur-sm'
               style={{
                 left: draggedEvent.pointerCoords.x,
                 top: draggedEvent.pointerCoords.y,
                 backgroundColor: draggedEvent.event.color || undefined,
+                minWidth: '120px',
               }}
             >
-              {draggedEvent.event.title}
+              <span className='font-semibold'>{draggedEvent.event.title}</span>
+              {dropTarget && (
+                <span className='text-[10px] opacity-80'>
+                  {formatInTimeZone(
+                    addMinutes(startOfDay(currentDate), dropTarget.minute),
+                    tz,
+                    'h:mm a'
+                  )}
+                  {' – '}
+                  {formatInTimeZone(
+                    addMinutes(
+                      startOfDay(currentDate),
+                      dropTarget.minute +
+                        ((draggedEvent.event.end || draggedEvent.event.start) -
+                          draggedEvent.event.start) /
+                          60
+                    ),
+                    tz,
+                    'h:mm a'
+                  )}
+                </span>
+              )}
             </div>
           )}
 
@@ -689,6 +711,46 @@ export default function DayView({
                       />
                     </div>
                   ))}
+
+                  {/* Drop indicator */}
+                  {draggedEvent && dropTarget && (() => {
+                    const dropDuration = ((draggedEvent.event.end || draggedEvent.event.start) - draggedEvent.event.start) / 60;
+                    return (
+                      <>
+                        {/* Time label */}
+                        <div
+                          className='pointer-events-none absolute -left-0 z-50 flex items-center'
+                          style={{
+                            top: `${(dropTarget.minute / 1440) * 100}%`,
+                            transform: 'translateY(-50%)',
+                          }}
+                        >
+                          <span className='rounded bg-indigo-600 px-1 py-0.5 text-[9px] font-bold text-white shadow-sm'>
+                            {formatInTimeZone(
+                              addMinutes(startOfDay(day), dropTarget.minute),
+                              tz,
+                              'h:mm a'
+                            )}
+                          </span>
+                        </div>
+                        {/* Horizontal line */}
+                        <div
+                          className='pointer-events-none absolute right-0 left-0 z-40 border-t-2 border-indigo-500 dark:border-indigo-400'
+                          style={{
+                            top: `${(dropTarget.minute / 1440) * 100}%`,
+                          }}
+                        />
+                        {/* Ghost preview of event duration */}
+                        <div
+                          className='pointer-events-none absolute right-2 left-1 z-30 rounded-md border border-dashed border-indigo-400 bg-indigo-500/10 dark:border-indigo-500 dark:bg-indigo-400/10'
+                          style={{
+                            top: `${(dropTarget.minute / 1440) * 100}%`,
+                            height: `${(dropDuration / 1440) * 100}%`,
+                          }}
+                        />
+                      </>
+                    );
+                  })()}
 
                   {/* Selection Overlay */}
                   {isSelectedDay && (
