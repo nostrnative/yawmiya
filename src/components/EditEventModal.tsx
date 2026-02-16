@@ -129,7 +129,7 @@ export default function EditEventModal({
   const [isInvisible, setIsInvisible] = useState(false);
 
   // UI State
-  const { activePubkey, getAllRelays } = useAppStore();
+  const { activePubkey, getAllRelays, mdkSettings } = useAppStore();
   const { deleteEventMutation } = useEventMutations();
   const pubkey = activePubkey;
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -760,40 +760,42 @@ export default function EditEventModal({
           </DialogHeader>
 
           <div className='relative grid gap-6 overflow-y-auto px-6 py-4'>
-            <div className='flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/30'>
-              <div className='flex items-center gap-3'>
-                <div
-                  className={cn(
-                    'rounded-full p-2',
-                    isInvisible
-                      ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/20'
-                      : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
-                  )}
-                >
-                  <Ghost className='h-4 w-4' />
+            {mdkSettings.enabled && (
+              <div className='flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/30'>
+                <div className='flex items-center gap-3'>
+                  <div
+                    className={cn(
+                      'rounded-full p-2',
+                      isInvisible
+                        ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/20'
+                        : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
+                    )}
+                  >
+                    <Ghost className='h-4 w-4' />
+                  </div>
+                  <div className='flex flex-col'>
+                    <span className='text-sm font-semibold'>
+                      {isInvisible ? 'Invisible Event' : 'Visible Event'}
+                    </span>
+                    <span className='text-xs text-zinc-500'>
+                      {isEdit
+                        ? 'Visibility cannot be changed'
+                        : isInvisible
+                          ? 'Stored in MDK private group'
+                          : 'Visible on Nostr'}
+                    </span>
+                  </div>
                 </div>
-                <div className='flex flex-col'>
-                  <span className='text-sm font-semibold'>
-                    {isInvisible ? 'Invisible Event' : 'Visible Event'}
-                  </span>
-                  <span className='text-xs text-zinc-500'>
-                    {isEdit
-                      ? 'Visibility cannot be changed'
-                      : isInvisible
-                        ? 'Stored in MDK private group'
-                        : 'Visible on Nostr'}
-                  </span>
-                </div>
+                <Switch
+                  checked={isInvisible}
+                  onCheckedChange={(val) => {
+                    setIsInvisible(val);
+                    if (val) setIsPrivate(false);
+                  }}
+                  disabled={!!initialEvent || isSubmitting}
+                />
               </div>
-              <Switch
-                checked={isInvisible}
-                onCheckedChange={(val) => {
-                  setIsInvisible(val);
-                  if (val) setIsPrivate(false);
-                }}
-                disabled={!!initialEvent || isSubmitting}
-              />
-            </div>
+            )}
 
             {isSubmitting && (
               <div className='absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/60 backdrop-blur-[1px] dark:bg-zinc-950/60'>
