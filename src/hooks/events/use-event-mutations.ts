@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { nostrApi, CalendarEventRequest } from '@/lib/api';
-import { ParsedEvent } from '@/lib/nostr-utils';
+import { nostrApi, CalendarEventRequest, NostrEvent } from '@/lib/api';
+import { ParsedEvent, parseNostrEvent } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 
 const EVENT_QUERY_KEYS = ['events-view'];
@@ -46,6 +46,7 @@ export function useEventMutations() {
     useDifferentTimestamp,
     addPendingEvent,
     removePendingEvent,
+    setCachedEvents,
     removeCachedEvents,
   } = useAppStore();
 
@@ -64,15 +65,17 @@ export function useEventMutations() {
         use_different_timestamp: useDifferentTimestamp,
       }));
 
-      const results = [];
-      const normalEvents = [];
+      const results: (string | NostrEvent)[] = [];
+      const normalEvents: CalendarEventRequest[] = [];
 
       for (const e of eventsWithTimestamp) {
         if (e.is_invisible) {
           const month = new Date(e.start * 1000).toISOString().slice(0, 7);
           const result = await nostrApi.sendInvisibleEvent(month, e);
-          results.push(result.id);
+          results.push(result);
         } else {
+          // Keep placeholder to maintain order
+          results.push('');
           normalEvents.push(e);
         }
       }
@@ -84,7 +87,13 @@ export function useEventMutations() {
           normalEvents,
           clientNsec || undefined
         );
-        results.push(...publishedIds);
+
+        let publishedIdx = 0;
+        for (let i = 0; i < results.length; i++) {
+          if (results[i] === '') {
+            results[i] = publishedIds[publishedIdx++];
+          }
+        }
       }
 
       return results;
@@ -160,25 +169,69 @@ export function useEventMutations() {
         }
       }
     },
-    onSuccess: (ids, variables) => {
+    onSuccess: (results, variables) => {
       for (let i = 0; i < variables.length; i++) {
         const req = variables[i];
-        const publishedId = ids[i];
+        const res = results[i];
+        const publishedId = typeof res === 'string' ? res : res.id;
+
         if (req.old_event_id) removePendingEvent(req.old_event_id);
         if (req.identifier) removePendingEvent(req.identifier);
         if (publishedId) removePendingEvent(publishedId);
       }
+
+      // If any of the events were invisible, we should manually add them to the cache
+      // because they might not be immediately available in the next fetch
+      const parsedInvisible: ParsedEvent[] = [];
+      for (let i = 0; i < variables.length; i++) {
+        const req = variables[i];
+        const res = results[i];
+        if (req.is_invisible && typeof res !== 'string') {
+          parsedInvisible.push({
+            ...parseNostrEvent(res),
+            is_invisible: true,
+            isPending: false,
+          });
+        }
+      }
+
+      if (parsedInvisible.length > 0) {
+        setCachedEvents(parsedInvisible);
+      }
     },
-    onSettled: () => {
+    onSettled: async () => {
+      // Small delay to allow relays to process the deletion
+      await new Promise((resolve) => setTimeout(resolve, 500));
       invalidateAllEvents(queryClient);
+      await queryClient.refetchQueries({ queryKey: ['events-view'] });
     },
   });
 
   const deleteEventMutation = useMutation({
-    mutationFn: async (id: string | string[]) => {
+    mutationFn: async (idOrEvent: string | string[] | ParsedEvent) => {
       if (!nsec) throw new Error('No nsec');
 
-      const idsToDelete = Array.isArray(id) ? id : [id];
+      // Check if we passed a full event object (used for invisible events)
+      if (
+        typeof idOrEvent === 'object' &&
+        !Array.isArray(idOrEvent) &&
+        idOrEvent !== null
+      ) {
+        if ((idOrEvent as ParsedEvent).is_invisible) {
+          const ev = idOrEvent as ParsedEvent;
+          const month = new Date(ev.start * 1000).toISOString().slice(0, 7);
+          await nostrApi.deleteInvisibleEvent(month, ev.identifier);
+          return ev.id;
+        }
+      }
+
+      const idsToDelete = Array.isArray(idOrEvent)
+        ? idOrEvent
+        : [
+            typeof idOrEvent === 'string'
+              ? idOrEvent
+              : (idOrEvent as ParsedEvent).id,
+          ];
 
       // We need to check if any of these events are invisible
       const snapshots = snapshotAllEvents(queryClient);
@@ -203,6 +256,10 @@ export function useEventMutations() {
       // Delete invisible events via MDK
       for (const ev of invisibleEvents) {
         const month = new Date(ev.start * 1000).toISOString().slice(0, 7);
+        console.log(
+          '[useEventMutations] Deleting invisible event from cache:',
+          ev.identifier
+        );
         await nostrApi.deleteInvisibleEvent(month, ev.identifier);
         results.push(ev.id);
       }
@@ -220,13 +277,22 @@ export function useEventMutations() {
 
       return results.join(',');
     },
-    onMutate: async (deletedEventId) => {
+    onMutate: async (idOrEvent) => {
       await cancelAllEvents(queryClient);
       const previousEvents = snapshotAllEvents(queryClient);
 
-      const idsToDelete = Array.isArray(deletedEventId)
-        ? deletedEventId
-        : [deletedEventId];
+      let idsToDelete: string[] = [];
+      if (
+        typeof idOrEvent === 'object' &&
+        !Array.isArray(idOrEvent) &&
+        idOrEvent !== null
+      ) {
+        idsToDelete = [(idOrEvent as ParsedEvent).id];
+      } else {
+        idsToDelete = Array.isArray(idOrEvent)
+          ? idOrEvent
+          : [idOrEvent as string];
+      }
 
       // Find identifiers of events being deleted so we can remove from Zustand cache
       const identifiersToRemove: string[] = [];
@@ -260,8 +326,11 @@ export function useEventMutations() {
         }
       }
     },
-    onSettled: () => {
+    onSettled: async () => {
+      // Small delay to allow relays to process the deletion
+      await new Promise((resolve) => setTimeout(resolve, 500));
       invalidateAllEvents(queryClient);
+      await queryClient.refetchQueries({ queryKey: ['events-view'] });
     },
   });
 

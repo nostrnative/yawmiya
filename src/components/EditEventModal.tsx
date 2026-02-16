@@ -47,6 +47,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useRSVPs } from '@/hooks/useRSVPs';
+import { useEventMutations } from '@/hooks/events/use-event-mutations';
 import { useAppStore } from '@/lib/store';
 import SendReminderModal from './SendReminderModal';
 import ContactSelector from './ContactSelector';
@@ -129,6 +130,7 @@ export default function EditEventModal({
 
   // UI State
   const { activePubkey, getAllRelays } = useAppStore();
+  const { deleteEventMutation } = useEventMutations();
   const pubkey = activePubkey;
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [selectedInvitees, setSelectedInvitees] = useState<
@@ -719,7 +721,7 @@ export default function EditEventModal({
   const confirmDelete = async () => {
     if (!initialEvent) return;
     setIsSubmitting(true);
-    let idsToDelete: string[] = [initialEvent.id];
+    let idsToDelete: string | string[] | ParsedEvent = initialEvent;
 
     if (deleteFuture && initialEvent.parent) {
       const futureEvents = events.filter(
@@ -729,7 +731,10 @@ export default function EditEventModal({
     }
 
     try {
-      await onEventDeleted(idsToDelete);
+      // Pass the whole event object or IDs to the mutation
+      // This ensures useEventMutations knows it's invisible via ev.is_invisible
+      await deleteEventMutation.mutateAsync(idsToDelete);
+
       setShowDeleteConfirm(false);
       onClose();
     } catch (error) {
