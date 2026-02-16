@@ -9,10 +9,6 @@ if [ ! -f "package.json" ]; then
     exit 1
 fi
 
-# Set up Android NDK environment for OpenSSL build
-NDK_VERSION="25.2.9519653"
-echo "${ANDROID_HOME}"
-NDK_HOME="${ANDROID_HOME}/ndk/${NDK_VERSION}"
 TOOLCHAIN="${NDK_HOME}/toolchains/llvm/prebuilt/darwin-x86_64"
 
 # Export RANLIB to fix OpenSSL build issue
@@ -57,3 +53,4 @@ else
     echo "❌ Build failed. APK not found at expected location: $RELEASE_DIR"
     exit 1
 fi
+
