@@ -1037,7 +1037,7 @@ export default function WeekView({
                             onEventClick(event);
                           }}
                           className={cn(
-                            'group/event absolute z-20 cursor-pointer touch-none rounded-md border p-1.5 text-[10px] shadow-sm transition-all duration-200 hover:z-50 hover:scale-[1.02] hover:shadow-md sm:text-xs',
+                            'group/event absolute z-20 cursor-pointer touch-none rounded-md border text-[10px] shadow-sm transition-all duration-200 hover:z-50 hover:scale-[1.02] hover:shadow-md sm:text-xs',
                             isBeingResized
                               ? 'overflow-visible'
                               : 'overflow-hidden',
@@ -1087,10 +1087,10 @@ export default function WeekView({
                             }
                           />
 
-                          <div className='flex items-start justify-between gap-1 overflow-hidden pl-1'>
+                          <div className='flex flex-col items-start justify-between gap-1 overflow-hidden pl-1'>
                             <div
                               className={cn(
-                                'flex flex-col overflow-hidden',
+                                'flex flex-row gap-1 overflow-hidden',
                                 width < 25 && 'w-full'
                               )}
                             >
@@ -1113,22 +1113,22 @@ export default function WeekView({
                               {event.isPending && (
                                 <Clock className='h-3 w-3 flex-shrink-0 animate-pulse' />
                               )}
-                              {width >= 25 && (
-                                <span className='truncate opacity-80'>
-                                  {formattedTime}
-                                </span>
-                              )}
                             </div>
-                            {event.invitees.length > 0 && width >= 15 && (
-                              <div className='flex-shrink-0 pt-0.5'>
-                                {event.pubkey === pubkey ? (
-                                  <PersonStanding className='h-3 w-3' />
-                                ) : (
-                                  <Users className='h-3 w-3' />
-                                )}
-                              </div>
+                            {width >= 25 && (
+                              <span className='truncate opacity-80'>
+                                {formattedTime}
+                              </span>
                             )}
                           </div>
+                          {event.invitees.length > 0 && width >= 15 && (
+                            <div className='flex-shrink-0 pt-0.5'>
+                              {event.pubkey === pubkey ? (
+                                <PersonStanding className='h-3 w-3' />
+                              ) : (
+                                <Users className='h-3 w-3' />
+                              )}
+                            </div>
+                          )}
 
                           {/* Resize handles (long-press activated) */}
                           {isBeingResized && (
