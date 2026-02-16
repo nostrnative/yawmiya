@@ -328,24 +328,19 @@ export default function WeekView({
     setDragState(null);
     e.currentTarget.releasePointerCapture(e.pointerId);
 
-    // Normalize selection and call onDateClick if it was a simple click or finished drag
-    setSelection((prev) => {
-      if (!prev) return null;
-      let { start, end } = prev;
-      if (isBefore(end, start)) {
-        [start, end] = [end, start];
-      }
-      if (differenceInMinutes(end, start) < 15) {
-        end = addMinutes(start, 15);
-      }
+    if (!selection) return;
 
-      // We only open the modal if the selection wasn't cancelled by movement
-      // or if it's the end of a drag creation.
-      // In this app's style, we usually wait for a click on the selection or
-      // just open it if it's a fresh creation.
-      onDateClick(start, end);
-      return { start, end };
-    });
+    // Normalize selection and call onDateClick if it was a simple click or finished drag
+    let { start, end } = selection;
+    if (isBefore(end, start)) {
+      [start, end] = [end, start];
+    }
+    if (differenceInMinutes(end, start) < 15) {
+      end = addMinutes(start, 15);
+    }
+
+    setSelection({ start, end });
+    onDateClick(start, end);
   };
 
   const handleSelectionClick = (e: React.MouseEvent) => {

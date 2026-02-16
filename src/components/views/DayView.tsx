@@ -238,26 +238,24 @@ export default function DayView({
     setResizeState(null);
     e.currentTarget.releasePointerCapture(e.pointerId);
 
-    setSelection((prev) => {
-      if (!prev) return null;
-      let { startMin, endMin } = prev;
-      if (startMin > endMin) {
-        const temp = startMin;
-        startMin = endMin;
-        endMin = temp;
-      }
-      if (endMin - startMin < 15) {
-        endMin = startMin + 15;
-      }
+    if (!selection) return;
 
-      const startBase = startOfDay(prev.day);
-      onDateClick(
-        addMinutes(startBase, startMin),
-        addMinutes(startBase, endMin)
-      );
+    let { startMin, endMin, day } = selection;
+    if (startMin > endMin) {
+      const temp = startMin;
+      startMin = endMin;
+      endMin = temp;
+    }
+    if (endMin - startMin < 15) {
+      endMin = startMin + 15;
+    }
 
-      return { ...prev, startMin, endMin };
-    });
+    const startBase = startOfDay(day);
+    const startDate = addMinutes(startBase, startMin);
+    const endDate = addMinutes(startBase, endMin);
+
+    setSelection({ ...selection, startMin, endMin });
+    onDateClick(startDate, endDate);
   };
 
   const getMinuteFromPointer = (e: React.PointerEvent) => {
@@ -911,18 +909,28 @@ export default function DayView({
                             }
                           }}
                           onPointerUp={(e) => {
-                            if (longPressTimer.current) {
-                              clearTimeout(longPressTimer.current);
-                              longPressTimer.current = null;
+                            if (resizeState) {
+                              handleResizeEnd(e);
+                              return;
                             }
-                            longPressEventRef.current = null;
-                            try {
-                              (
-                                e.currentTarget as HTMLElement
-                              ).releasePointerCapture(e.pointerId);
-                            } catch {
-                              // Ignore if pointer capture was already released
+                            if (!selection) return;
+
+                            let { startMin, endMin, day } = selection;
+                            if (startMin > endMin) {
+                              const temp = startMin;
+                              startMin = endMin;
+                              endMin = temp;
                             }
+                            if (endMin - startMin < 15) {
+                              endMin = startMin + 15;
+                            }
+
+                            const startBase = startOfDay(day);
+                            const startDate = addMinutes(startBase, startMin);
+                            const endDate = addMinutes(startBase, endMin);
+
+                            setSelection({ ...selection, startMin, endMin });
+                            onDateClick(startDate, endDate);
                           }}
                           onPointerCancel={(e) => {
                             if (longPressTimer.current) {
