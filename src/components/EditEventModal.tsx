@@ -387,59 +387,28 @@ export default function EditEventModal({
       } else {
         // Create Mode
         resetForm();
-        const { userTimezone } = useAppStore.getState();
-        const displayTimeZone =
-          userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const displayTimeZone = 'UTC';
         setStartTzid(displayTimeZone);
-        setStartDateStr(
-          formatInTimeZone(selectedDate, displayTimeZone, 'yyyy-MM-dd')
+        const dateStr = formatInTimeZone(
+          selectedDate,
+          displayTimeZone,
+          'yyyy-MM-dd'
         );
-        setEndDateStr(
-          formatInTimeZone(selectedDate, displayTimeZone, 'yyyy-MM-dd')
-        );
+        setStartDateStr(dateStr);
         setCalendarId(defaultCalendarId || 'personal-placeholder-internal-id');
 
-        const hasSpecificTime =
-          selectedDate.getHours() !== 0 || selectedDate.getMinutes() !== 0;
-
-        if (hasSpecificTime) {
-          // Clicked a specific time slot — use that time
-          setEventType('time');
-          setStartTimeStr(
-            formatInTimeZone(selectedDate, displayTimeZone, 'HH:mm')
-          );
-          const endDate =
-            initialEndDate || new Date(selectedDate.getTime() + 60 * 60 * 1000);
-          setEndDateStr(
-            formatInTimeZone(endDate, displayTimeZone, 'yyyy-MM-dd')
-          );
-          setEndTimeStr(formatInTimeZone(endDate, displayTimeZone, 'HH:mm'));
-        } else if (initialEndDate && !isSameDay(selectedDate, initialEndDate)) {
+        if (initialEndDate && !isSameDay(selectedDate, initialEndDate)) {
           // Multi-day drag selection — all day event
           setEventType('date');
           setEndDateStr(
             formatInTimeZone(initialEndDate, displayTimeZone, 'yyyy-MM-dd')
           );
         } else {
-          // Check if it was a single-slot click at 00:00 or a default
-          // If we have an initialEndDate that is the same as selectedDate,
-          // it means the user clicked or selected a specific range that might start at 00:00.
-          if (initialEndDate) {
-            setEventType('time');
-            setStartTimeStr(
-              formatInTimeZone(selectedDate, displayTimeZone, 'HH:mm')
-            );
-            const endDate = initialEndDate;
-            setEndDateStr(
-              formatInTimeZone(endDate, displayTimeZone, 'yyyy-MM-dd')
-            );
-            setEndTimeStr(formatInTimeZone(endDate, displayTimeZone, 'HH:mm'));
-          } else {
-            // Default: timed event 09:00–10:00
-            setEventType('time');
-            setStartTimeStr('09:00');
-            setEndTimeStr('10:00');
-          }
+          // Default: timed event 09:00–10:00 UTC
+          setEventType('time');
+          setStartTimeStr('09:00');
+          setEndTimeStr('10:00');
+          setEndDateStr(dateStr);
         }
       }
     }
