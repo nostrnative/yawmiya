@@ -341,7 +341,7 @@ export default function MonthView({
 
   return (
     <div
-      className='flex flex-1 flex-col overflow-y-auto select-none'
+      className='flex h-full flex-1 flex-col overflow-hidden select-none'
       onMouseLeave={() => {
         // Optional cleanup
       }}
@@ -351,7 +351,7 @@ export default function MonthView({
         {weekDays.map((day) => (
           <div
             key={day}
-            className='py-3 text-center text-xs font-semibold text-zinc-500 uppercase sm:py-2'
+            className='py-1.5 text-center text-[10px] font-semibold text-zinc-500 uppercase sm:py-2 sm:text-xs'
           >
             <span className='hidden sm:inline'>{day}</span>
             <span className='sm:hidden'>{day.slice(0, 1)}</span>
@@ -361,14 +361,14 @@ export default function MonthView({
 
       {/* Grid Body */}
       <div
-        className='relative grid flex-1 grid-cols-7'
+        className='relative grid min-h-0 flex-1 grid-cols-7'
         style={{
-          gridTemplateRows: `repeat(${days.length / 7}, minmax(max(100px, 14vh), 1fr))`,
+          gridTemplateRows: `repeat(${days.length / 7}, 1fr)`,
         }}
       >
         {draggedEvent && (
           <div
-            className='pointer-events-none fixed z-[100] flex h-[22px] min-w-[120px] -translate-x-1/2 -translate-y-1/2 items-center rounded bg-indigo-600/90 px-2 text-xs font-medium text-white shadow-lg backdrop-blur-sm'
+            className='pointer-events-none fixed z-[100] flex h-[18px] min-w-[100px] -translate-x-1/2 -translate-y-1/2 items-center rounded bg-indigo-600/90 px-1.5 text-[10px] font-medium text-white shadow-lg backdrop-blur-sm'
             style={{
               left: mousePos.x,
               top: mousePos.y,
@@ -450,7 +450,7 @@ export default function MonthView({
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               className={cn(
-                'relative min-h-0 cursor-pointer touch-none border-r border-b border-zinc-200 transition-colors dark:border-zinc-800',
+                'relative min-h-0 cursor-pointer touch-none overflow-hidden border-r border-b border-zinc-200 transition-colors dark:border-zinc-800',
                 isSelected
                   ? 'bg-indigo-50 dark:bg-indigo-900/20'
                   : 'hover:bg-zinc-50 dark:hover:bg-zinc-900',
@@ -461,10 +461,10 @@ export default function MonthView({
                 isDropTarget && 'z-10 ring-2 ring-indigo-500 ring-inset'
               )}
             >
-              <div className='mb-1 flex items-start justify-between p-1 sm:p-2'>
+              <div className='flex items-start justify-between p-0.5 sm:p-1'>
                 <span
                   className={cn(
-                    'flex h-6 w-6 min-w-0 touch-manipulation items-center justify-center rounded-full text-xs font-medium sm:h-7 sm:w-7 sm:text-sm',
+                    'flex h-5 w-5 min-w-0 touch-manipulation items-center justify-center rounded-full text-[10px] font-medium sm:h-6 sm:w-6 sm:text-xs',
                     isToday(day) && 'bg-indigo-600 text-white',
                     !isSameMonth(day, monthStart) &&
                       !isToday(day) &&
@@ -581,7 +581,7 @@ export default function MonthView({
                         }}
                         style={{
                           position: 'absolute',
-                          top: `${level * 24}px`,
+                          top: `${level * 20}px`,
                           left: 0,
                           right: 0,
                           zIndex: isDragged ? 50 : 10 - level,
@@ -590,7 +590,7 @@ export default function MonthView({
                           opacity: isDragged ? 0.5 : 1,
                         }}
                         className={cn(
-                          'group relative h-[22px] touch-manipulation border border-transparent',
+                          'group relative h-[18px] touch-manipulation border border-transparent',
                           !event.color && [
                             color.bg,
                             color.text,
@@ -601,7 +601,7 @@ export default function MonthView({
                           event.color && 'text-white',
                           isViewedContact &&
                             'ring-2 ring-indigo-500 ring-offset-1 dark:ring-indigo-400 dark:ring-offset-zinc-900',
-                          'flex items-center px-1 text-[11px] sm:px-1.5 sm:text-xs',
+                          'flex items-center px-1 text-[10px] leading-tight sm:px-1.5 sm:text-[11px]',
                           'hover:opacity-90 active:opacity-80',
                           !isMultiDay && 'mx-0.5 rounded sm:mx-1',
                           isMultiDay && [
