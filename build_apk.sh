@@ -9,6 +9,16 @@ if [ ! -f "package.json" ]; then
     exit 1
 fi
 
+TOOLCHAIN="${NDK_HOME}/toolchains/llvm/prebuilt/darwin-x86_64"
+
+# Export RANLIB to fix OpenSSL build issue
+export RANLIB="${TOOLCHAIN}/bin/llvm-ranlib"
+export TARGET_RANLIB="${TOOLCHAIN}/bin/llvm-ranlib"
+
+echo "📋 NDK Environment:"
+echo "   NDK_HOME: ${NDK_HOME}"
+echo "   RANLIB: ${RANLIB}"
+
 # Install dependencies
 echo "📦 Installing dependencies..."
 npm install
@@ -43,3 +53,4 @@ else
     echo "❌ Build failed. APK not found at expected location: $RELEASE_DIR"
     exit 1
 fi
+

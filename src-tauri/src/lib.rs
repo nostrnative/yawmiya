@@ -1,10 +1,13 @@
 mod email;
+mod mdk;
 mod reminders;
 mod subscription_service;
 
+use mdk::{MdkManager, MdkSettings};
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;
 use subscription_service::{SubscriptionService, SubscriptionSettings};
+#[cfg(desktop)]
 use tauri::Manager;
 use tauri_plugin_nostrnative::calendar::calendar_sync::{SyncManager, SyncSettings};
 use tokio::sync::RwLock;
@@ -12,6 +15,65 @@ use tokio::sync::RwLock;
 #[derive(Clone)]
 struct SyncSettingsState {
     settings: Arc<RwLock<SyncSettings>>,
+}
+
+#[tauri::command]
+async fn init_mdk(
+    nsec: String,
+    manager: tauri::State<'_, MdkManager>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    let keys = nostr::Keys::parse(&nsec).map_err(|e| e.to_string())?;
+    manager.init(&app, keys).await
+}
+
+#[tauri::command]
+async fn get_mdk_settings(manager: tauri::State<'_, MdkManager>) -> Result<MdkSettings, String> {
+    Ok(manager.get_settings().await)
+}
+
+#[tauri::command]
+async fn update_mdk_settings(
+    settings: MdkSettings,
+    manager: tauri::State<'_, MdkManager>,
+) -> Result<(), String> {
+    manager.update_settings(settings).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn send_invisible_event(
+    month: String,
+    event: mdk::CalendarEventRequest,
+    manager: tauri::State<'_, MdkManager>,
+) -> Result<nostr::Event, String> {
+    manager.send_invisible_event(&month, event).await
+}
+
+#[tauri::command]
+async fn update_invisible_event(
+    month: String,
+    old_identifier: String,
+    event: mdk::CalendarEventRequest,
+    manager: tauri::State<'_, MdkManager>,
+) -> Result<nostr::Event, String> {
+    manager.update_invisible_event(&month, &old_identifier, event).await
+}
+
+#[tauri::command]
+async fn fetch_invisible_events(
+    month: String,
+    manager: tauri::State<'_, MdkManager>,
+) -> Result<Vec<nostr::Event>, String> {
+    manager.fetch_invisible_events(&month).await
+}
+
+#[tauri::command]
+async fn process_mdk_event(
+    event: nostr::Event,
+    manager: tauri::State<'_, MdkManager>,
+) -> Result<(), String> {
+    manager.process_received_event(&event).await
 }
 
 #[tauri::command]
@@ -66,6 +128,15 @@ fn get_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+#[tauri::command]
+async fn delete_invisible_event(
+    month: String,
+    identifier: String,
+    manager: tauri::State<'_, MdkManager>,
+) -> Result<(), String> {
+    manager.delete_invisible_event(&month, &identifier).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let reminder_manager = ReminderManager::new();
@@ -76,6 +147,8 @@ pub fn run() {
 
     let subscription_service = SubscriptionService::new();
     let subscription_service_clone = subscription_service.clone();
+
+    let mdk_manager = MdkManager::new();
 
     let sync_settings_state = SyncSettingsState {
         settings: Arc::new(RwLock::new(SyncSettings::default())),
@@ -91,6 +164,7 @@ pub fn run() {
         .manage(sync_manager)
         .manage(sync_settings_state)
         .manage(subscription_service)
+        .manage(mdk_manager)
         .setup(|app| {
             let handle = app.handle().clone();
             let handle_clone = handle.clone();
@@ -144,10 +218,10 @@ pub fn run() {
 
             Ok(())
         })
-        .on_window_event(|window, event| {
+        .on_window_event(|_window, _event| {
             #[cfg(desktop)]
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let _ = window.hide();
+            if let tauri::WindowEvent::CloseRequested { api, .. } = _event {
+                let _ = _window.hide();
                 api.prevent_close();
             }
         })
@@ -161,6 +235,14 @@ pub fn run() {
             email::send_email,
             email::send_email_via_llm,
             email::send_email_via_service,
+            init_mdk,
+            get_mdk_settings,
+            update_mdk_settings,
+            send_invisible_event,
+            update_invisible_event,
+            fetch_invisible_events,
+            delete_invisible_event,
+            process_mdk_event,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

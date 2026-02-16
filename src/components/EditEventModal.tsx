@@ -23,6 +23,7 @@ import {
   Lock,
   Loader2,
   Copy,
+  Ghost,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
@@ -46,6 +47,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useRSVPs } from '@/hooks/useRSVPs';
+import { useEventMutations } from '@/hooks/events/use-event-mutations';
 import { useAppStore } from '@/lib/store';
 import SendReminderModal from './SendReminderModal';
 import ContactSelector from './ContactSelector';
@@ -124,9 +126,11 @@ export default function EditEventModal({
 
   // Private State
   const [isPrivate, setIsPrivate] = useState(false);
+  const [isInvisible, setIsInvisible] = useState(false);
 
   // UI State
   const { activePubkey, getAllRelays } = useAppStore();
+  const { deleteEventMutation } = useEventMutations();
   const pubkey = activePubkey;
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [selectedInvitees, setSelectedInvitees] = useState<
@@ -170,6 +174,7 @@ export default function EditEventModal({
         reminderMinutes !== (initialEvent.reminderMinutes || 0) ||
         repeatFreq !== (initialEvent.freq || 'none') ||
         isPrivate !== (initialEvent.isPrivate || false) ||
+        isInvisible !== (initialEvent.is_invisible || false) ||
         eventType !== (initialEvent.isAllDay ? 'date' : 'time') ||
         startDateStr !== (startDateStr_initial || '') ||
         endDateStr !== (endDateStr_initial || '') ||
@@ -337,6 +342,7 @@ export default function EditEventModal({
         setRepeatUntil(until ? format(until * 1000, 'yyyy-MM-dd') : '');
 
         setIsPrivate(initialEvent.isPrivate || false);
+        setIsInvisible(initialEvent.is_invisible || false);
 
         // When editing, display times in the event's dedicated timezone
         const displayTimeZone = initialEvent.startTzid || 'UTC';
@@ -450,6 +456,7 @@ export default function EditEventModal({
     setRepeatUntil('');
     setSelectedInvitees([]);
     setIsPrivate(false);
+    setIsInvisible(false);
     setEventType('time');
     setStartTimeStr('09:00');
     setEndTimeStr('10:00');
@@ -619,15 +626,20 @@ export default function EditEventModal({
         is_all_day: isAllDay,
         color,
         identifier:
-          initialEvent && iterations === 0
+          initialEvent && iterations === 0 && !isInvisible
             ? initialEvent.identifier
             : crypto.randomUUID(),
         old_event_id:
           initialEvent && iterations === 0 ? initialEvent.id : undefined,
+        old_identifier:
+          initialEvent && iterations === 0 && isInvisible
+            ? initialEvent.identifier
+            : undefined,
         calendar_id:
           calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
         p_tags: isPrivate ? [] : hexInvitees,
         is_private: isPrivate,
+        is_invisible: isInvisible,
         // NIP-52 date strings for kind 31922
         start_date: isAllDay ? currentStartDate : undefined,
         end_date: isAllDay ? nip52EndDate : undefined,
@@ -713,7 +725,7 @@ export default function EditEventModal({
   const confirmDelete = async () => {
     if (!initialEvent) return;
     setIsSubmitting(true);
-    let idsToDelete: string[] = [initialEvent.id];
+    let idsToDelete: string | string[] | ParsedEvent = initialEvent;
 
     if (deleteFuture && initialEvent.parent) {
       const futureEvents = events.filter(
@@ -723,7 +735,10 @@ export default function EditEventModal({
     }
 
     try {
-      await onEventDeleted(idsToDelete);
+      // Pass the whole event object or IDs to the mutation
+      // This ensures useEventMutations knows it's invisible via ev.is_invisible
+      await deleteEventMutation.mutateAsync(idsToDelete);
+
       setShowDeleteConfirm(false);
       onClose();
     } catch (error) {
@@ -747,6 +762,41 @@ export default function EditEventModal({
           </DialogHeader>
 
           <div className='relative grid gap-6 overflow-y-auto px-6 py-4'>
+            <div className='flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-900/30'>
+              <div className='flex items-center gap-3'>
+                <div
+                  className={cn(
+                    'rounded-full p-2',
+                    isInvisible
+                      ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/20'
+                      : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
+                  )}
+                >
+                  <Ghost className='h-4 w-4' />
+                </div>
+                <div className='flex flex-col'>
+                  <span className='text-sm font-semibold'>
+                    {isInvisible ? 'Invisible Event' : 'Visible Event'}
+                  </span>
+                  <span className='text-xs text-zinc-500'>
+                    {isEdit
+                      ? 'Visibility cannot be changed'
+                      : isInvisible
+                        ? 'Stored in MDK private group'
+                        : 'Visible on Nostr'}
+                  </span>
+                </div>
+              </div>
+              <Switch
+                checked={isInvisible}
+                onCheckedChange={(val) => {
+                  setIsInvisible(val);
+                  if (val) setIsPrivate(false);
+                }}
+                disabled={!!initialEvent || isSubmitting}
+              />
+            </div>
+
             {isSubmitting && (
               <div className='absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/60 backdrop-blur-[1px] dark:bg-zinc-950/60'>
                 <Loader2 className='h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400' />
@@ -783,10 +833,9 @@ export default function EditEventModal({
               <Switch
                 checked={isPrivate}
                 onCheckedChange={setIsPrivate}
-                disabled={!!initialEvent || isSubmitting}
+                disabled={!!initialEvent || isSubmitting || isInvisible}
               />
             </div>
-
             {isEdit && (
               <div className='flex w-full items-center gap-3'>
                 <Button
@@ -865,50 +914,48 @@ export default function EditEventModal({
               />
             </div>
 
-            {isEdit && (
-              <div className='grid gap-2'>
-                <Label
-                  htmlFor='type'
-                  className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'
+            <div className='grid gap-2'>
+              <Label
+                htmlFor='type'
+                className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'
+              >
+                Type
+              </Label>
+              <div className='flex w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
+                <button
+                  type='button'
+                  disabled={isSubmitting}
+                  onClick={() => setEventType('date')}
+                  className={cn(
+                    'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                    eventType === 'date'
+                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                    isSubmitting && 'cursor-not-allowed opacity-50'
+                  )}
                 >
-                  Type
-                </Label>
-                <div className='flex w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
-                  <button
-                    type='button'
-                    disabled={isSubmitting}
-                    onClick={() => setEventType('date')}
-                    className={cn(
-                      'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
-                      eventType === 'date'
-                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
-                      isSubmitting && 'cursor-not-allowed opacity-50'
-                    )}
-                  >
-                    All Day
-                  </button>
-                  <button
-                    type='button'
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      setEventType('time');
-                      if (!startTimeStr) setStartTimeStr('09:00');
-                      if (!endTimeStr) setEndTimeStr('10:00');
-                    }}
-                    className={cn(
-                      'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
-                      eventType === 'time'
-                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
-                      isSubmitting && 'cursor-not-allowed opacity-50'
-                    )}
-                  >
-                    At Time
-                  </button>
-                </div>
+                  All Day
+                </button>
+                <button
+                  type='button'
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setEventType('time');
+                    if (!startTimeStr) setStartTimeStr('09:00');
+                    if (!endTimeStr) setEndTimeStr('10:00');
+                  }}
+                  className={cn(
+                    'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                    eventType === 'time'
+                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                    isSubmitting && 'cursor-not-allowed opacity-50'
+                  )}
+                >
+                  At Time
+                </button>
               </div>
-            )}
+            </div>
 
             <div className='grid grid-cols-2 gap-4'>
               <div className='grid gap-2'>
@@ -1160,7 +1207,7 @@ export default function EditEventModal({
               </div>
             </div>
 
-            {!isPrivate && (
+            {!isPrivate && !isInvisible && (
               <div className='grid gap-4 border-t border-zinc-100 pt-6 dark:border-zinc-800'>
                 <div className='grid gap-2'>
                   <Label className='flex items-center justify-between text-xs font-semibold tracking-wider text-zinc-500 uppercase'>

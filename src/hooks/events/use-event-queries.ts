@@ -31,6 +31,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     weekStartsOn,
     setCachedEvents,
     removeCachedEvents,
+    mdkSettings,
   } = useAppStore();
 
   const activeAccount = pubkey ? accounts[pubkey] : null;
@@ -82,27 +83,52 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
           ]
         : [];
 
-      const [timedEvents, allDayEvents, participantEvents, calEvents] =
-        await Promise.all([
-          nostrApi.fetchEvents(...commonArgs, [
-            { kinds: [31923], authors, '#D': dTags },
-          ]),
-          nostrApi.fetchEvents(...commonArgs, [
-            { kinds: [31922], authors, '#start': isoDates },
-          ]),
-          nostrApi.fetchEvents(...commonArgs, [
-            { kinds: [31922, 31923], '#p': [pubkey] },
-          ]),
-          calendarFilter.length > 0
-            ? nostrApi.fetchEvents(...commonArgs, calendarFilter)
-            : Promise.resolve([]),
-        ]);
+      const [
+        timedEvents,
+        allDayEvents,
+        participantEvents,
+        calEvents,
+        mdkEvents,
+      ] = await Promise.all([
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31923], authors, '#D': dTags },
+        ]),
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31922], authors, '#start': isoDates },
+        ]),
+        nostrApi.fetchEvents(...commonArgs, [
+          { kinds: [31922, 31923], '#p': [pubkey] },
+        ]),
+        calendarFilter.length > 0
+          ? nostrApi.fetchEvents(...commonArgs, calendarFilter)
+          : Promise.resolve([]),
+        mdkSettings.enabled
+          ? (async () => {
+              const startMonth = new Date(rangeStart * 1000)
+                .toISOString()
+                .slice(0, 7);
+              const endMonth = new Date(rangeEnd * 1000)
+                .toISOString()
+                .slice(0, 7);
+              const months = [startMonth];
+              if (endMonth !== startMonth) months.push(endMonth);
+
+              const mdkResults = await Promise.all(
+                months.map((m) => nostrApi.fetchInvisibleEvents(m))
+              );
+              return mdkResults
+                .flat()
+                .map((ev) => ({ ...ev, is_invisible: true }));
+            })()
+          : Promise.resolve([]),
+      ]);
 
       const rawEvents = [
         ...timedEvents,
         ...allDayEvents,
         ...participantEvents,
         ...calEvents,
+        ...mdkEvents,
       ];
       const parsed = rawEvents.map(parseNostrEvent);
 
@@ -115,24 +141,54 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
         }
       }
 
-      // Merge into Zustand cache and prune deleted events:
-      // Any cached event whose start falls within this fetch range
-      // but wasn't returned by the relay has been deleted.
-      setCachedEvents(parsed);
-      const freshIdentifiers = new Set(uniqueMap.keys());
+      // Merge with cached events to ensure stability during relay propagation.
+      // We return everything that is either fresh from the relay OR already in our cache
+      // and within the current time range, as long as it wasn't recently pruned.
+      const resultMap = new Map<string, ParsedEvent>();
+
+      // 1. Start with what's in the Zustand cache for this range
       const { accounts } = useAppStore.getState();
       const cached = accounts[pubkey]?.cachedEvents || [];
+      for (const e of cached) {
+        if (e.start >= rangeStart && e.start <= rangeEnd) {
+          resultMap.set(e.identifier, e);
+        }
+      }
+
+      // 2. Overlay fresh relay data — fresher events win
+      for (const e of parsed) {
+        const existing = resultMap.get(e.identifier);
+        if (!existing || e.createdAt >= existing.createdAt) {
+          resultMap.set(e.identifier, e);
+        }
+      }
+
+      // 3. Prune deleted events:
+      // Any cached event whose start falls within this fetch range
+      // but wasn't returned by the relay has been deleted.
+      // GRACE PERIOD: Don't prune events created in the last 5 minutes to allow for relay propagation.
+      const now = Math.floor(Date.now() / 1000);
+      const freshIdentifiers = new Set(uniqueMap.keys());
       const stale = cached.filter(
         (e) =>
           e.start >= rangeStart &&
           e.start <= rangeEnd &&
-          !freshIdentifiers.has(e.identifier)
+          !freshIdentifiers.has(e.identifier) &&
+          now - e.createdAt > 300 // 5 minute grace period
       );
+
       if (stale.length > 0) {
-        removeCachedEvents(stale.map((e) => e.identifier));
+        const staleIdentifiers = new Set(stale.map((e) => e.identifier));
+        removeCachedEvents(Array.from(staleIdentifiers));
+        for (const id of staleIdentifiers) {
+          resultMap.delete(id);
+        }
       }
 
-      return Array.from(uniqueMap.values());
+      // 4. Update the Zustand cache with all fresh data
+      setCachedEvents(parsed);
+
+      return Array.from(resultMap.values());
     },
     [
       pubkey,
@@ -143,6 +199,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       selectedCalendarId,
       setCachedEvents,
       removeCachedEvents,
+      mdkSettings,
     ]
   );
 
