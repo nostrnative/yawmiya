@@ -175,14 +175,50 @@ export function useEventMutations() {
   });
 
   const deleteEventMutation = useMutation({
-    mutationFn: (id: string | string[]) => {
+    mutationFn: async (id: string | string[]) => {
       if (!nsec) throw new Error('No nsec');
-      return nostrApi.deleteEvent(
-        nsec,
-        getAllRelays(),
-        id,
-        clientNsec || undefined
+
+      const idsToDelete = Array.isArray(id) ? id : [id];
+
+      // We need to check if any of these events are invisible
+      const snapshots = snapshotAllEvents(queryClient);
+      const allCachedEvents = snapshots.flatMap(
+        ([, data]) => (data as ParsedEvent[]) || []
       );
+
+      const normalIds = [];
+      const invisibleEvents = [];
+
+      for (const deleteId of idsToDelete) {
+        const event = allCachedEvents.find((e) => e.id === deleteId);
+        if (event?.is_invisible) {
+          invisibleEvents.push(event);
+        } else {
+          normalIds.push(deleteId);
+        }
+      }
+
+      const results = [];
+
+      // Delete invisible events via MDK
+      for (const ev of invisibleEvents) {
+        const month = new Date(ev.start * 1000).toISOString().slice(0, 7);
+        await nostrApi.deleteInvisibleEvent(month, ev.identifier);
+        results.push(ev.id);
+      }
+
+      // Delete normal events via Nostr
+      if (normalIds.length > 0) {
+        const result = await nostrApi.deleteEvent(
+          nsec,
+          getAllRelays(),
+          normalIds,
+          clientNsec || undefined
+        );
+        results.push(result);
+      }
+
+      return results.join(',');
     },
     onMutate: async (deletedEventId) => {
       await cancelAllEvents(queryClient);

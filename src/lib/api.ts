@@ -422,6 +422,13 @@ export const nostrApi = {
     return await invoke('fetch_invisible_events', { month });
   },
 
+  deleteInvisibleEvent: async (
+    month: string,
+    identifier: string
+  ): Promise<void> => {
+    return await invoke('delete_invisible_event', { month, identifier });
+  },
+
   processMdkEvent: async (event: NostrEvent): Promise<void> => {
     return await invoke('process_mdk_event', { event });
   },

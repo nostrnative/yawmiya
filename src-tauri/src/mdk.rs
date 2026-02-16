@@ -1,7 +1,7 @@
 use mdk_core::prelude::*;
 use mdk_sqlite_storage::MdkSqliteStorage;
 use nostr::event::builder::EventBuilder;
-use nostr::{Event, EventId, Keys, Kind, RelayUrl, Tag, TagKind};
+use nostr::{Event, Keys, Kind, RelayUrl, Tag, TagKind};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -28,6 +28,7 @@ impl Default for MdkSettings {
 pub struct MdkManager {
     inner: Arc<RwLock<Option<MdkInner>>>,
     settings: Arc<RwLock<MdkSettings>>,
+    db_path: Arc<RwLock<Option<std::path::PathBuf>>>,
 }
 
 struct MdkInner {
@@ -59,6 +60,10 @@ pub struct CalendarEventRequest {
     pub calendar_id: Option<String>,
     pub color: Option<String>,
     pub p_tags: Option<Vec<String>>,
+    pub freq: Option<String>,
+    pub until: Option<i64>,
+    pub start_tzid: Option<String>,
+    pub end_tzid: Option<String>,
 }
 
 impl MdkManager {
@@ -66,6 +71,7 @@ impl MdkManager {
         Self {
             inner: Arc::new(RwLock::new(None)),
             settings: Arc::new(RwLock::new(MdkSettings::default())),
+            db_path: Arc::new(RwLock::new(None)),
         }
     }
 
@@ -73,6 +79,11 @@ impl MdkManager {
         let app_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
         let db_path = app_dir.join("mdk_mls.db");
         let keys_path = app_dir.join("mdk_keys.json");
+
+        {
+            let mut db_path_guard = self.db_path.write().await;
+            *db_path_guard = Some(db_path.clone());
+        }
 
         if !app_dir.exists() {
             std::fs::create_dir_all(&app_dir).map_err(|e| e.to_string())?;
@@ -164,32 +175,6 @@ impl MdkManager {
             .create_group(&inner.app_keys.public_key(), vec![user_kp_event], config)
             .map_err(|e| format!("Create group failed: {}", e))?;
 
-        let welcome_rumor = result.welcome_rumors.first().ok_or("No welcome rumor")?;
-        inner
-            .mdk
-            .process_welcome(&EventId::all_zeros(), welcome_rumor)
-            .map_err(|e| format!("Process welcome failed: {}", e))?;
-
-        let welcomes = inner
-            .mdk
-            .get_pending_welcomes(None)
-            .map_err(|e| format!("Get pending welcomes failed: {}", e))?;
-        let welcome = welcomes
-            .iter()
-            .find(|w| w.group_name == month)
-            .ok_or_else(|| {
-                let available: Vec<String> =
-                    welcomes.iter().map(|w| w.group_name.clone()).collect();
-                format!(
-                    "Welcome for month {} not found. Available welcomes: {:?}",
-                    month, available
-                )
-            })?;
-        inner
-            .mdk
-            .accept_welcome(welcome)
-            .map_err(|e| format!("Accept welcome failed: {}", e))?;
-
         let group_data = GroupData {
             mls_group_id: result.group.mls_group_id,
             nostr_group_id: result.group.nostr_group_id.to_vec(),
@@ -253,6 +238,42 @@ impl MdkManager {
             ));
         }
 
+        if let Some(freq) = req.freq {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("freq")),
+                vec![freq],
+            ));
+        }
+
+        if let Some(until) = req.until {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("until")),
+                vec![until.to_string()],
+            ));
+        }
+
+        if let Some(tzid) = req.start_tzid {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("start_tzid")),
+                vec![tzid],
+            ));
+        }
+
+        if let Some(tzid) = req.end_tzid {
+            tags.push(Tag::custom(
+                TagKind::Custom(Cow::Borrowed("end_tzid")),
+                vec![tzid],
+            ));
+        }
+
+        if let Some(p_tags) = req.p_tags {
+            for p in p_tags {
+                if let Ok(pk) = nostr::PublicKey::from_hex(&p) {
+                    tags.push(Tag::public_key(pk));
+                }
+            }
+        }
+
         let event = EventBuilder::new(kind, "")
             .tags(tags)
             .build(inner.user_keys.public_key());
@@ -261,6 +282,9 @@ impl MdkManager {
             .mdk
             .create_message(&group.mls_group_id, event)
             .map_err(|e| e.to_string())?;
+
+        // Automatically publish to the MDK relay
+        let _ = self.publish_mdk_event(message_event.clone()).await;
 
         Ok(message_event)
     }
@@ -276,6 +300,56 @@ impl MdkManager {
         Ok(())
     }
 
+    pub async fn delete_invisible_event(
+        &self,
+        month: &str,
+        identifier: &str,
+    ) -> Result<(), String> {
+        let group = self.ensure_monthly_group(month).await?;
+
+        let mut inner_guard = self.inner.write().await;
+        let inner = inner_guard.as_mut().ok_or("MDK not initialized")?;
+
+        // Try to find the event to get its kind
+        let messages = inner
+            .mdk
+            .get_messages(&group.mls_group_id, None)
+            .map_err(|e| e.to_string())?;
+
+        let msg = messages
+            .iter()
+            .find(|m| {
+                m.tags
+                    .iter()
+                    .any(|t| t.kind() == TagKind::d() && t.content() == Some(identifier))
+            })
+            .ok_or("Event not found")?;
+
+        let coordinate = format!(
+            "{}:{}:{}",
+            msg.kind.as_u16(),
+            msg.pubkey.to_hex(),
+            identifier
+        );
+
+        let tags = vec![Tag::parse(["a", &coordinate]).map_err(|e| e.to_string())?];
+
+        let event = EventBuilder::new(Kind::EventDeletion, "Deleting invisible event")
+            .tags(tags)
+            .build(inner.user_keys.public_key());
+
+        println!("{:?}", event);
+        let message_event = inner
+            .mdk
+            .create_message(&group.mls_group_id, event)
+            .map_err(|e| e.to_string())?;
+
+        // Automatically publish the deletion message to the MDK relay
+        let _ = self.publish_mdk_event(message_event).await;
+
+        Ok(())
+    }
+
     pub async fn fetch_invisible_events(&self, month: &str) -> Result<Vec<Event>, String> {
         let group = self.ensure_monthly_group(month).await?;
 
@@ -288,7 +362,45 @@ impl MdkManager {
             .map_err(|e| e.to_string())?;
 
         let mut events = Vec::new();
+        let mut deleted_coordinates = std::collections::HashSet::new();
+
+        // Pass 1: Find all deletion events (Kind 5)
+        for msg in &messages {
+            if msg.kind == Kind::EventDeletion {
+                for tag in msg.tags.iter() {
+                    if let Some(coordinate) = tag.content() {
+                        deleted_coordinates.insert(coordinate.to_string());
+                    }
+                }
+            }
+        }
+
+        // Pass 2: Build final list, excluding events that match a deleted coordinate
         for msg in messages {
+            if msg.kind == Kind::EventDeletion {
+                println!("{:?}", msg);
+                continue;
+            }
+
+            // Construct this event's coordinate
+            let identifier = msg
+                .tags
+                .iter()
+                .find(|t| t.kind() == TagKind::d())
+                .and_then(|t| t.content())
+                .unwrap_or_default();
+
+            let coordinate = format!(
+                "{}:{}:{}",
+                msg.kind.as_u16(),
+                msg.pubkey.to_hex(),
+                identifier
+            );
+
+            if deleted_coordinates.contains(&coordinate) {
+                continue;
+            }
+
             let event = EventBuilder::new(msg.kind, msg.content)
                 .tags(msg.tags)
                 .custom_created_at(msg.created_at)
@@ -300,5 +412,18 @@ impl MdkManager {
         }
 
         Ok(events)
+    }
+
+    async fn publish_mdk_event(&self, event: Event) -> Result<(), String> {
+        let settings = self.get_settings().await;
+        let client = nostr_sdk::Client::new(Keys::generate());
+        client
+            .add_relay(settings.relay_url)
+            .await
+            .map_err(|e| e.to_string())?;
+        client.connect().await;
+        client.send_event(&event).await.map_err(|e| e.to_string())?;
+        let _ = client.disconnect().await;
+        Ok(())
     }
 }

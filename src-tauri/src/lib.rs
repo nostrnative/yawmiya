@@ -118,6 +118,15 @@ fn get_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+#[tauri::command]
+async fn delete_invisible_event(
+    month: String,
+    identifier: String,
+    manager: tauri::State<'_, MdkManager>,
+) -> Result<(), String> {
+    manager.delete_invisible_event(&month, &identifier).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let reminder_manager = ReminderManager::new();
@@ -221,6 +230,7 @@ pub fn run() {
             update_mdk_settings,
             send_invisible_event,
             fetch_invisible_events,
+            delete_invisible_event,
             process_mdk_event,
         ])
         .run(tauri::generate_context!())

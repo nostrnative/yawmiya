@@ -905,50 +905,48 @@ export default function EditEventModal({
               />
             </div>
 
-            {isEdit && (
-              <div className='grid gap-2'>
-                <Label
-                  htmlFor='type'
-                  className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'
+            <div className='grid gap-2'>
+              <Label
+                htmlFor='type'
+                className='text-xs font-semibold tracking-wider text-zinc-500 uppercase'
+              >
+                Type
+              </Label>
+              <div className='flex w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
+                <button
+                  type='button'
+                  disabled={isSubmitting}
+                  onClick={() => setEventType('date')}
+                  className={cn(
+                    'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                    eventType === 'date'
+                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                    isSubmitting && 'cursor-not-allowed opacity-50'
+                  )}
                 >
-                  Type
-                </Label>
-                <div className='flex w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900'>
-                  <button
-                    type='button'
-                    disabled={isSubmitting}
-                    onClick={() => setEventType('date')}
-                    className={cn(
-                      'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
-                      eventType === 'date'
-                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
-                      isSubmitting && 'cursor-not-allowed opacity-50'
-                    )}
-                  >
-                    All Day
-                  </button>
-                  <button
-                    type='button'
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      setEventType('time');
-                      if (!startTimeStr) setStartTimeStr('09:00');
-                      if (!endTimeStr) setEndTimeStr('10:00');
-                    }}
-                    className={cn(
-                      'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
-                      eventType === 'time'
-                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                        : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
-                      isSubmitting && 'cursor-not-allowed opacity-50'
-                    )}
-                  >
-                    At Time
-                  </button>
-                </div>
+                  All Day
+                </button>
+                <button
+                  type='button'
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setEventType('time');
+                    if (!startTimeStr) setStartTimeStr('09:00');
+                    if (!endTimeStr) setEndTimeStr('10:00');
+                  }}
+                  className={cn(
+                    'flex-1 rounded-lg py-2 text-sm font-semibold transition-all',
+                    eventType === 'time'
+                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300',
+                    isSubmitting && 'cursor-not-allowed opacity-50'
+                  )}
+                >
+                  At Time
+                </button>
               </div>
-            )}
+            </div>
 
             <div className='grid grid-cols-2 gap-4'>
               <div className='grid gap-2'>
