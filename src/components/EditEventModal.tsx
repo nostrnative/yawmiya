@@ -626,11 +626,15 @@ export default function EditEventModal({
         is_all_day: isAllDay,
         color,
         identifier:
-          initialEvent && iterations === 0
+          initialEvent && iterations === 0 && !isInvisible
             ? initialEvent.identifier
             : crypto.randomUUID(),
         old_event_id:
           initialEvent && iterations === 0 ? initialEvent.id : undefined,
+        old_identifier:
+          initialEvent && iterations === 0 && isInvisible
+            ? initialEvent.identifier
+            : undefined,
         calendar_id:
           calendarId === 'personal-placeholder-internal-id' ? '' : calendarId,
         p_tags: isPrivate ? [] : hexInvitees,

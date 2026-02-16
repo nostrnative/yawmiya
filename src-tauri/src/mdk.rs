@@ -350,6 +350,18 @@ impl MdkManager {
         Ok(())
     }
 
+    pub async fn update_invisible_event(
+        &self,
+        month: &str,
+        old_identifier: &str,
+        req: CalendarEventRequest,
+    ) -> Result<Event, String> {
+        // Delete the old event first
+        self.delete_invisible_event(month, old_identifier).await?;
+        // Send the new event
+        self.send_invisible_event(month, req).await
+    }
+
     pub async fn fetch_invisible_events(&self, month: &str) -> Result<Vec<Event>, String> {
         let group = self.ensure_monthly_group(month).await?;
 

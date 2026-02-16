@@ -12,6 +12,7 @@ export interface CalendarEventRequest {
   reminder_minutes?: number;
   is_all_day: boolean;
   old_event_id?: string;
+  old_identifier?: string;
   calendar_id?: string;
   color?: string;
   p_tags?: string[];
@@ -416,6 +417,18 @@ export const nostrApi = {
     event: CalendarEventRequest
   ): Promise<NostrEvent> => {
     return await invoke('send_invisible_event', { month, event });
+  },
+
+  updateInvisibleEvent: async (
+    month: string,
+    oldIdentifier: string,
+    event: CalendarEventRequest
+  ): Promise<NostrEvent> => {
+    return await invoke('update_invisible_event', {
+      month,
+      oldIdentifier,
+      event,
+    });
   },
 
   fetchInvisibleEvents: async (month: string): Promise<NostrEvent[]> => {

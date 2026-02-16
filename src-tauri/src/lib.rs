@@ -51,6 +51,16 @@ async fn send_invisible_event(
 }
 
 #[tauri::command]
+async fn update_invisible_event(
+    month: String,
+    old_identifier: String,
+    event: mdk::CalendarEventRequest,
+    manager: tauri::State<'_, MdkManager>,
+) -> Result<nostr::Event, String> {
+    manager.update_invisible_event(&month, &old_identifier, event).await
+}
+
+#[tauri::command]
 async fn fetch_invisible_events(
     month: String,
     manager: tauri::State<'_, MdkManager>,
@@ -229,6 +239,7 @@ pub fn run() {
             get_mdk_settings,
             update_mdk_settings,
             send_invisible_event,
+            update_invisible_event,
             fetch_invisible_events,
             delete_invisible_event,
             process_mdk_event,

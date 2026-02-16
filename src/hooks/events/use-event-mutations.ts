@@ -71,7 +71,16 @@ export function useEventMutations() {
       for (const e of eventsWithTimestamp) {
         if (e.is_invisible) {
           const month = new Date(e.start * 1000).toISOString().slice(0, 7);
-          const result = await nostrApi.sendInvisibleEvent(month, e);
+          let result;
+          if (e.old_identifier) {
+            result = await nostrApi.updateInvisibleEvent(
+              month,
+              e.old_identifier,
+              e
+            );
+          } else {
+            result = await nostrApi.sendInvisibleEvent(month, e);
+          }
           results.push(result);
         } else {
           // Keep placeholder to maintain order
@@ -101,6 +110,14 @@ export function useEventMutations() {
     onMutate: async (newEvents) => {
       await cancelAllEvents(queryClient);
       const previousEvents = snapshotAllEvents(queryClient);
+
+      // Remove old invisible events from Zustand cache immediately
+      const oldInvisibleIds = newEvents
+        .filter((e) => e.is_invisible && e.old_identifier)
+        .map((e) => e.old_identifier!);
+      if (oldInvisibleIds.length > 0) {
+        removeCachedEvents(oldInvisibleIds);
+      }
 
       // Persist to store immediately so they survive a crash/refresh
       for (const event of newEvents) {
@@ -133,7 +150,8 @@ export function useEventMutations() {
           updated = updated.filter(
             (e) =>
               e.id !== req.old_event_id &&
-              !(e.identifier === req.identifier && e.pubkey === pubkey)
+              !(e.identifier === req.identifier && e.pubkey === pubkey) &&
+              !(req.old_identifier && e.identifier === req.old_identifier)
           );
 
           updated.push({
@@ -153,6 +171,7 @@ export function useEventMutations() {
             pubkey: pubkey!,
             invitees: req.p_tags || [],
             isPrivate: req.is_private || false,
+            is_invisible: req.is_invisible || false,
             rawTags: [],
           });
         }
@@ -180,6 +199,24 @@ export function useEventMutations() {
         if (publishedId) removePendingEvent(publishedId);
       }
 
+      // Remove old invisible events from cache before adding updated ones
+      const oldIdentifiersToRemove: string[] = [];
+      for (const req of variables) {
+        if (req.is_invisible && req.old_identifier) {
+          oldIdentifiersToRemove.push(req.old_identifier);
+        }
+      }
+      if (oldIdentifiersToRemove.length > 0) {
+        removeCachedEvents(oldIdentifiersToRemove);
+        // Also remove from TanStack Query cache
+        const idSet = new Set(oldIdentifiersToRemove);
+        optimisticUpdateAllEvents(
+          queryClient,
+          (old: ParsedEvent[] | undefined) =>
+            old?.filter((e) => !idSet.has(e.identifier)) || []
+        );
+      }
+
       // If any of the events were invisible, we should manually add them to the cache
       // because they might not be immediately available in the next fetch
       const parsedInvisible: ParsedEvent[] = [];
@@ -197,10 +234,27 @@ export function useEventMutations() {
 
       if (parsedInvisible.length > 0) {
         setCachedEvents(parsedInvisible);
+
+        // Replace optimistic entries in TanStack Query cache with real data
+        optimisticUpdateAllEvents(
+          queryClient,
+          (old: ParsedEvent[] | undefined) => {
+            if (!old) return parsedInvisible;
+            const newById = new Map(
+              parsedInvisible.map((e) => [e.identifier, e])
+            );
+            // Replace temp entries that match by identifier, and also
+            // remove any lingering old entries by old_identifier
+            const oldIdSet = new Set(oldIdentifiersToRemove);
+            return old
+              .map((e) => newById.get(e.identifier) || e)
+              .filter((e) => !oldIdSet.has(e.identifier));
+          }
+        );
       }
     },
     onSettled: async () => {
-      // Small delay to allow relays to process the deletion
+      // Small delay to allow relays/MLS to process
       await new Promise((resolve) => setTimeout(resolve, 500));
       invalidateAllEvents(queryClient);
       await queryClient.refetchQueries({ queryKey: ['events-view'] });
