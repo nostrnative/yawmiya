@@ -114,6 +114,7 @@ export default function WeekView({
   events,
   onEventClick,
   onDateClick,
+  onViewSwitch,
   onSelectionChange,
 }: ViewProps) {
   const { activePubkey, accounts, weekStartsOn, userTimezone } = useAppStore();
@@ -530,23 +531,27 @@ export default function WeekView({
               formatInTimeZone(day, tz, 'yyyy-MM-dd') ===
               formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
             return (
-              <div key={day.toString()} className='py-3 text-center sm:py-2'>
+              <div
+                key={day.toString()}
+                className='group cursor-pointer touch-manipulation py-3 text-center transition-colors hover:bg-zinc-100/30 active:bg-zinc-100/50 sm:py-2 dark:hover:bg-zinc-800/30 dark:active:bg-zinc-800/50'
+                onClick={() => onViewSwitch?.('day', day)}
+              >
                 <div
                   className={cn(
-                    'text-xs font-semibold uppercase',
+                    'text-xs font-semibold uppercase transition-colors',
                     isTzToday
                       ? 'text-indigo-600 dark:text-indigo-400'
-                      : 'text-zinc-500'
+                      : 'text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-300'
                   )}
                 >
                   {formatInTimeZone(day, tz, 'EEE')}
                 </div>
                 <div
                   className={cn(
-                    'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium',
+                    'mx-auto mt-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium transition-all group-hover:scale-110 group-active:scale-90',
                     isTzToday
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-zinc-900 dark:text-zinc-100'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-zinc-100/50 text-zinc-900 ring-1 ring-zinc-200/50 group-hover:bg-zinc-200 dark:bg-zinc-800/50 dark:text-zinc-100 dark:ring-zinc-700/50 dark:group-hover:bg-zinc-800'
                   )}
                 >
                   {formatInTimeZone(day, tz, 'd')}
