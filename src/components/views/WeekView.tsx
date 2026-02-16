@@ -559,7 +559,7 @@ export default function WeekView({
 
       {/* Scrollable Time Grid */}
       <div
-        className='flex flex-1 overflow-y-auto py-1 select-none'
+        className='flex flex-1 overflow-y-auto select-none'
         ref={containerRef}
       >
         <div
@@ -572,8 +572,10 @@ export default function WeekView({
           <div className='flex w-10 flex-shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/50 text-[10px] text-zinc-400 dark:border-zinc-700/60 dark:bg-zinc-900/50 dark:text-zinc-500'>
             {hours.map((hour) => (
               <div key={hour} className='relative flex-1 pr-1.5 text-right'>
-                <span className='absolute -top-[7px] right-1.5 leading-none'>
-                  {hour === 0 ? '' : hour.toString().padStart(2, '0')}
+                <span className='absolute -top-[7px] right-1.5 leading-none whitespace-nowrap'>
+                  {hour === 0
+                    ? ''
+                    : `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`}
                 </span>
               </div>
             ))}
@@ -1037,7 +1039,7 @@ export default function WeekView({
                             onEventClick(event);
                           }}
                           className={cn(
-                            'group/event absolute z-20 cursor-pointer touch-none rounded-md border text-[10px] shadow-sm transition-all duration-200 hover:z-50 hover:scale-[1.02] hover:shadow-md sm:text-xs',
+                            'group/event absolute z-20 cursor-pointer touch-none rounded-md border text-[10px] shadow-sm transition-all duration-200 sm:text-xs',
                             isBeingResized
                               ? 'overflow-visible'
                               : 'overflow-hidden',
@@ -1090,7 +1092,7 @@ export default function WeekView({
                           <div className='flex h-full min-h-0 flex-col items-start overflow-hidden pl-1'>
                             <div
                               className={cn(
-                                'flex min-w-0 max-w-full flex-row items-center gap-1 overflow-hidden',
+                                'flex max-w-full min-w-0 flex-row items-center gap-1 overflow-hidden',
                                 width < 25 && 'h-full w-full'
                               )}
                             >
@@ -1113,13 +1115,13 @@ export default function WeekView({
                               {event.isPending && (
                                 <Clock className='h-3 w-3 flex-shrink-0 animate-pulse' />
                               )}
-                              {event.invitees.length > 0 && width >= 15 && (
-                                event.pubkey === pubkey ? (
+                              {event.invitees.length > 0 &&
+                                width >= 15 &&
+                                (event.pubkey === pubkey ? (
                                   <PersonStanding className='h-3 w-3 flex-shrink-0' />
                                 ) : (
                                   <Users className='h-3 w-3 flex-shrink-0' />
-                                )
-                              )}
+                                ))}
                             </div>
                             {width >= 25 && (
                               <span className='max-w-full truncate opacity-80'>

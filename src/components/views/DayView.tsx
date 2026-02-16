@@ -240,7 +240,8 @@ export default function DayView({
 
     if (!selection) return;
 
-    let { startMin, endMin, day } = selection;
+    let { startMin, endMin } = selection;
+    const { day } = selection;
     if (startMin > endMin) {
       const temp = startMin;
       startMin = endMin;
@@ -463,7 +464,7 @@ export default function DayView({
       </div>
 
       {/* Grid */}
-      <div className='flex flex-1 overflow-y-auto py-1 pe-2' ref={containerRef}>
+      <div className='flex flex-1 overflow-y-auto pe-2' ref={containerRef}>
         <div
           className='relative flex w-full'
           style={{
@@ -474,8 +475,10 @@ export default function DayView({
           <div className='flex w-10 flex-shrink-0 flex-col border-r border-zinc-200 bg-zinc-50/50 text-[10px] text-zinc-400 dark:border-zinc-700/60 dark:bg-zinc-900/50 dark:text-zinc-500'>
             {hours.map((hour) => (
               <div key={hour} className='relative flex-1 pr-1.5 text-right'>
-                <span className='absolute -top-[7px] right-1.5 leading-none'>
-                  {hour === 0 ? '' : hour.toString().padStart(2, '0')}
+                <span className='absolute -top-[7px] right-1.5 leading-none whitespace-nowrap'>
+                  {hour === 0
+                    ? ''
+                    : `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`}
                 </span>
               </div>
             ))}
@@ -915,7 +918,8 @@ export default function DayView({
                             }
                             if (!selection) return;
 
-                            let { startMin, endMin, day } = selection;
+                            let { startMin, endMin } = selection;
+                            const { day } = selection;
                             if (startMin > endMin) {
                               const temp = startMin;
                               startMin = endMin;
