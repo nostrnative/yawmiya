@@ -1087,18 +1087,18 @@ export default function WeekView({
                             }
                           />
 
-                          <div className='flex flex-col items-start justify-between gap-1 overflow-hidden pl-1'>
+                          <div className='flex h-full min-h-0 flex-col items-start overflow-hidden pl-1'>
                             <div
                               className={cn(
-                                'flex flex-row gap-1 overflow-hidden',
-                                width < 25 && 'w-full'
+                                'flex min-w-0 max-w-full flex-row items-center gap-1 overflow-hidden',
+                                width < 25 && 'h-full w-full'
                               )}
                             >
                               <span
                                 className={cn(
-                                  'leading-tight font-bold',
+                                  'min-w-0 leading-tight font-bold',
                                   width < 25
-                                    ? 'max-h-full py-1 [writing-mode:vertical-lr]'
+                                    ? 'overflow-hidden py-1 [writing-mode:vertical-lr]'
                                     : 'truncate'
                                 )}
                               >
@@ -1113,22 +1113,20 @@ export default function WeekView({
                               {event.isPending && (
                                 <Clock className='h-3 w-3 flex-shrink-0 animate-pulse' />
                               )}
+                              {event.invitees.length > 0 && width >= 15 && (
+                                event.pubkey === pubkey ? (
+                                  <PersonStanding className='h-3 w-3 flex-shrink-0' />
+                                ) : (
+                                  <Users className='h-3 w-3 flex-shrink-0' />
+                                )
+                              )}
                             </div>
                             {width >= 25 && (
-                              <span className='truncate opacity-80'>
+                              <span className='max-w-full truncate opacity-80'>
                                 {formattedTime}
                               </span>
                             )}
                           </div>
-                          {event.invitees.length > 0 && width >= 15 && (
-                            <div className='flex-shrink-0 pt-0.5'>
-                              {event.pubkey === pubkey ? (
-                                <PersonStanding className='h-3 w-3' />
-                              ) : (
-                                <Users className='h-3 w-3' />
-                              )}
-                            </div>
-                          )}
 
                           {/* Resize handles (long-press activated) */}
                           {isBeingResized && (
