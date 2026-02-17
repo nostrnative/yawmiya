@@ -244,6 +244,7 @@ export default function EditEventModal({
     repeatFreq,
     repeatUntil,
     isPrivate,
+    isInvisible,
     eventType,
     startDateStr,
     startTimeStr,
