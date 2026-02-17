@@ -23,6 +23,9 @@ async fn init_mdk(
     manager: tauri::State<'_, MdkManager>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
+    if nsec.starts_with("bunker://") {
+        return Ok(());
+    }
     let keys = nostr::Keys::parse(&nsec).map_err(|e| e.to_string())?;
     manager.init(&app, keys).await
 }

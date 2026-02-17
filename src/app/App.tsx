@@ -167,7 +167,7 @@ function AppContent() {
   ]);
 
   useEffect(() => {
-    if (nsec) {
+    if (nsec && !nsec.startsWith('bunker://')) {
       nostrApi.initMdk(nsec).catch(console.error);
     }
   }, [nsec]);
