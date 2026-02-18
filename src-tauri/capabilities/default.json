@@ -29,6 +29,7 @@
     "nostrnative:allow-delete-calendar",
     "nostrnative:allow-fetch-calendar-contact-lists",
     "nostrnative:allow-publish-calendar-contact-list",
+    "nostrnative:allow-decrypt-private-events",
     "nostrnative:allow-fetch-rsvps",
     "nostrnative:allow-fetch-user-rsvps",
     "nostrnative:allow-fetch-received-rsvps",

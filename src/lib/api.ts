@@ -74,8 +74,8 @@ export interface UserProfile {
 }
 
 export const nostrApi = {
-  verifyNsec: async (nsec: string): Promise<string> => {
-    return await nostr.verifyNsec(nsec.trim());
+  verifyNsec: async (nsec: string, clientNsec?: string): Promise<string> => {
+    return await nostr.verifyNsec(nsec.trim(), { clientNsec });
   },
 
   parsePubkey: async (pubkey: string): Promise<string> => {
@@ -215,6 +215,33 @@ export const nostrApi = {
 
   isSubscriptionRunning: async (): Promise<boolean> => {
     return await invoke('is_subscription_running');
+  },
+
+  decryptPrivateEvents: async (
+    nsec: string,
+    relays: string[],
+    events: Array<{
+      id: string;
+      pubkey: string;
+      encrypted_title?: string;
+      encrypted_content?: string;
+      encrypted_location?: string;
+    }>,
+    clientNsec?: string
+  ): Promise<
+    Array<{
+      id: string;
+      title?: string;
+      description?: string;
+      location?: string;
+    }>
+  > => {
+    return await invoke('plugin:nostrnative|decrypt_private_events', {
+      nsec,
+      relays,
+      events,
+      clientNsec,
+    });
   },
 
   fetchCalendars: async (

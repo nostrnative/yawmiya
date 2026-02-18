@@ -29,7 +29,10 @@ export default function LoginForm({
       if (keyToVerify.trim().startsWith('bunker://')) {
         currentClientNsec = await nostrApi.generateNsec();
       }
-      const verifiedPubkey = await nostrApi.verifyNsec(keyToVerify.trim());
+      const verifiedPubkey = await nostrApi.verifyNsec(
+        keyToVerify.trim(),
+        currentClientNsec
+      );
       addAccount(
         keyToVerify.trim(),
         verifiedPubkey,

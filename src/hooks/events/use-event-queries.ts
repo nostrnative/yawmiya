@@ -1,10 +1,10 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useRef } from 'react';
 import {
   useQuery,
   useQueryClient,
   keepPreviousData,
 } from '@tanstack/react-query';
-import { nostrApi } from '@/lib/api';
+import { nostrApi, NostrEvent } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 import { getViewFetchParams, FetchParams } from './fetch-params';
@@ -17,6 +17,9 @@ type ViewType = 'year' | 'month' | 'week' | 'day';
  * Fetches events matching the current view (year/month/week/day).
  * When the user navigates (changes date or switches view), a new query
  * fires with the appropriate filter for that time range.
+ *
+ * Private events are fetched without decryption (fast), then decrypted
+ * asynchronously in a separate query to avoid bunker signer timeouts.
  *
  * Results are merged into the Zustand `cachedEvents` store (additive),
  * so events from previously visited ranges remain available.
@@ -51,6 +54,9 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     [activeAccount?.privateContactPubkeys]
   );
 
+  // Store raw private events from the last fetch for the decrypt query
+  const privateRawEventsRef = useRef<NostrEvent[]>([]);
+
   const fetchEvents = useCallback(
     async (params: FetchParams): Promise<ParsedEvent[]> => {
       if (!pubkey) return [];
@@ -73,35 +79,22 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
         clientNsec || undefined,
       ] as const;
 
-      // Fetch each kind separately for better relay compatibility
-      const calendarFilter = selectedCalendarId
-        ? [
-            {
-              kinds: [31922, 31923],
-              '#a': [`31924:${pubkey}:${selectedCalendarId}`],
-            },
-          ]
-        : [];
+      // Build all filters for a single consolidated fetch
+      const allFilters: Record<string, unknown>[] = [
+        { kinds: [31923], authors, '#D': dTags },
+        { kinds: [31922], authors, '#start': isoDates },
+        { kinds: [31922, 31923], '#p': [pubkey] },
+      ];
 
-      const [
-        timedEvents,
-        allDayEvents,
-        participantEvents,
-        calEvents,
-        mdkEvents,
-      ] = await Promise.all([
-        nostrApi.fetchEvents(...commonArgs, [
-          { kinds: [31923], authors, '#D': dTags },
-        ]),
-        nostrApi.fetchEvents(...commonArgs, [
-          { kinds: [31922], authors, '#start': isoDates },
-        ]),
-        nostrApi.fetchEvents(...commonArgs, [
-          { kinds: [31922, 31923], '#p': [pubkey] },
-        ]),
-        calendarFilter.length > 0
-          ? nostrApi.fetchEvents(...commonArgs, calendarFilter)
-          : Promise.resolve([]),
+      if (selectedCalendarId) {
+        allFilters.push({
+          kinds: [31922, 31923],
+          '#a': [`31924:${pubkey}:${selectedCalendarId}`],
+        });
+      }
+
+      const [relayEvents, mdkEvents] = await Promise.all([
+        nostrApi.fetchEvents(...commonArgs, allFilters),
         mdkSettings.enabled
           ? (async () => {
               const startMonth = new Date(rangeStart * 1000)
@@ -123,13 +116,86 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
           : Promise.resolve([]),
       ]);
 
-      const rawEvents = [
-        ...timedEvents,
-        ...allDayEvents,
-        ...participantEvents,
-        ...calEvents,
-        ...mdkEvents,
-      ];
+      const rawEvents = [...relayEvents, ...mdkEvents];
+      console.log('[useEventQueries] Total raw events:', rawEvents.length);
+
+      // Store private events for reference
+      const freshPrivateEvents = rawEvents.filter((e) => e.is_private);
+      console.log(
+        '[useEventQueries] Private events found:',
+        freshPrivateEvents.length
+      );
+
+      if (freshPrivateEvents.length > 0) {
+        privateRawEventsRef.current = freshPrivateEvents;
+
+        // Decrypt immediately after receiving
+        if (nsec) {
+          const requests = freshPrivateEvents.map((e) => ({
+            id: e.id,
+            pubkey: e.pubkey,
+            encrypted_title: e.tags.find((t) => t[0] === 'title')?.[1],
+            encrypted_content: e.content || undefined,
+            encrypted_location: e.tags.find(
+              (t) => t[0] === 'location' && t[1]
+            )?.[1],
+          }));
+
+          console.log('[useEventQueries] Decrypting requests:', requests);
+
+          try {
+            const results = await nostrApi.decryptPrivateEvents(
+              nsec,
+              relays,
+              requests,
+              clientNsec || undefined
+            );
+
+            console.log('[useEventQueries] Decryption results:', results);
+
+            // Create a map for easy lookup during parsing
+            const decryptMap = new Map(results.map((r) => [r.id, r]));
+
+            // Update rawEvents with decrypted fields where available
+            rawEvents.forEach((e) => {
+              if (e.is_private) {
+                const decrypted = decryptMap.get(e.id);
+                if (decrypted) {
+                  if (decrypted.title) {
+                    console.log(
+                      '[useEventQueries] Decrypting with nsec:',
+                      nsec.substring(0, 10) + '...',
+                      'and relays:',
+                      relays
+                    );
+                    console.log(
+                      '[useEventQueries] Decrypting requests:',
+                      requests
+                    );
+                    e.tags = e.tags.filter((t) => t[0] !== 'title');
+                    e.tags.push(['title', decrypted.title]);
+                  }
+                  if (decrypted.description) {
+                    e.content = decrypted.description;
+                  }
+                  if (decrypted.location) {
+                    e.tags = e.tags.filter((t) => t[0] !== 'location');
+                    e.tags.push(['location', decrypted.location]);
+                  }
+                }
+              }
+            });
+          } catch (error) {
+            console.error(
+              '[useEventQueries] Immediate decryption failed:',
+              error
+            );
+          }
+        } else {
+          console.warn('[useEventQueries] No nsec available for decryption');
+        }
+      }
+
       const parsed = rawEvents.map(parseNostrEvent);
 
       // Deduplicate by identifier, keeping the most recent version
@@ -229,9 +295,9 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     ],
     queryFn: () => fetchEvents(viewParams),
     enabled: !!pubkey,
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
     gcTime: 1000 * 60 * 60 * 24,
-    refetchInterval: 60_000,
+    refetchInterval: 5 * 60_000,
     ...(useBackgroundFetch && { placeholderData: keepPreviousData }),
   });
 
