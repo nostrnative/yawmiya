@@ -24,6 +24,9 @@ jobs:
           - platform: 'ubuntu-22.04'
             args: ''
             target: 'x86_64-unknown-linux-gnu'
+          - platform: 'ubuntu-22.04'
+            args: '--target arm-unknown-linux-gnueabihf'
+            target: 'arm-unknown-linux-gnueabihf'
           - platform: 'windows-latest'
             args: ''
             target: 'x86_64-pc-windows-msvc'
@@ -37,11 +40,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install dependencies (ubuntu only)
-        if: runner.os == 'Linux'
+      - name: Install dependencies (ubuntu x86_64)
+        if: runner.os == 'Linux' && matrix.target != 'arm-unknown-linux-gnueabihf' && matrix.mobile != 'android'
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev libglib2.0-dev patchelf
+
+      - name: Install dependencies (armhf cross-compilation)
+        if: matrix.target == 'arm-unknown-linux-gnueabihf'
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config-arm-linux-gnueabihf patchelf
+          sudo apt-get install -y libgtk-3-dev:armhf libwebkit2gtk-4.1-dev:armhf libappindicator3-dev:armhf librsvg2-dev:armhf libjavascriptcoregtk-4.1-dev:armhf libsoup-3.0-dev:armhf libglib2.0-dev:armhf
+          mkdir -p ~/.cargo
+          cat >> ~/.cargo/config.toml <<'EOF'
+          [target.arm-unknown-linux-gnueabihf]
+          linker = "arm-linux-gnueabihf-gcc"
+          EOF
 
       - name: setup java
         if: matrix.mobile == 'android'
@@ -77,6 +93,9 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PKG_CONFIG_PATH: ${{ matrix.target == 'arm-unknown-linux-gnueabihf' && '/usr/lib/arm-linux-gnueabihf/pkgconfig' || '' }}
+          PKG_CONFIG_ALLOW_CROSS: ${{ matrix.target == 'arm-unknown-linux-gnueabihf' && '1' || '' }}
+          PKG_CONFIG_SYSROOT_DIR: ${{ matrix.target == 'arm-unknown-linux-gnueabihf' && '/' || '' }}
         with:
           tagName: v__VERSION__
           releaseName: 'Yawmiya v__VERSION__'
