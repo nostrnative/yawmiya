@@ -106,13 +106,19 @@ export const nostrApi = {
     filters?: any[]
   ): Promise<NostrEvent[]> => {
     return await nostr.fetchCalendarEvents(pubkey, relays, {
-      nsec,
+      key: nsec,
       rangeStart,
       rangeEnd,
       authors,
       clientNsec,
       filters,
     });
+  },
+
+  deriveCalendarKeys: async (
+    deviceKeyHex: string
+  ): Promise<{ public_key: string; secret_key: string }> => {
+    return await nostr.deriveCalendarKeys(deviceKeyHex);
   },
 
   publishEvent: async (
@@ -276,7 +282,7 @@ export const nostrApi = {
     clientNsec?: string
   ): Promise<NostrEvent[]> => {
     return await nostr.fetchCalendarContactLists(pubkey, relays, {
-      nsec,
+      key: nsec,
       clientNsec,
     });
   },
