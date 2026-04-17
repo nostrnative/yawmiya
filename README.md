@@ -16,6 +16,10 @@
   <img src="https://img.shields.io/badge/Tailwind-v4-38B2AC?logo=tailwind-css&logoColor=white" alt="Tailwind">
 </p>
 
+<p align="center">
+  <strong>CI:</strong> <a href="../../actions">Gitea Actions</a> runs lint, typecheck, prettier, and <code>cargo fmt/clippy/test</code> on every push and PR.
+</p>
+
 ---
 
 **Yawmiya** (Arabic for _Daily_ or _Journal_) is a next-generation decentralized calendar built with **Tauri v2**, **React 19**, and the **Nostr protocol**. It reclaims your schedule from centralized providers, offering a sovereign, private, and cross-platform experience.
