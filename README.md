@@ -63,6 +63,13 @@ Yawmiya delivers a unified experience across Desktop, Web, and Mobile.
 
 ## 🛠️ Getting Started
 
+### Architecture Decision Records
+
+Key design decisions are documented in [`docs/adr/`](./docs/adr/):
+
+- [ADR-0001: Foundations — Stack and Repo Layout](./docs/adr/0001-foundations.md)
+- [ADR-0002: Nostr Library — nostr-sdk (Rust) + tauri-plugin-nostrnative](./docs/adr/0002-nostr-library.md)
+
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) (Latest LTS)
