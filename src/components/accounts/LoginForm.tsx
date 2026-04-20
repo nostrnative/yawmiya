@@ -73,14 +73,17 @@ export default function LoginForm({
       <div className='space-y-6'>
         <div>
           <label className='mb-1.5 block text-xs font-bold tracking-widest text-zinc-400 uppercase'>
-            Private Key or Bunker
+            Private Key or Bunker{' '}
+            <span className='ml-1 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold tracking-widest text-amber-600 normal-case dark:bg-amber-900/30 dark:text-amber-400'>
+              beta
+            </span>
           </label>
           <input
             type='password'
             value={inputNsec}
             onChange={(e) => setInputNsec(e.target.value)}
             className='w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900'
-            placeholder='nsec1... or bunker://...'
+            placeholder='nsec1... or bunker://... (beta)'
           />
         </div>
         <button
