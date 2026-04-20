@@ -6133,8 +6133,10 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-nostrnative"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
+ "hex",
+ "hkdf",
  "nostr",
  "nostr-connect",
  "nostr-database",
@@ -6144,6 +6146,7 @@ dependencies = [
  "once_cell",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-plugin",
  "tokio",

@@ -242,12 +242,7 @@ export const nostrApi = {
       location?: string;
     }>
   > => {
-    return await invoke('plugin:nostrnative|decrypt_private_events', {
-      nsec,
-      relays,
-      events,
-      clientNsec,
-    });
+    return await nostr.decryptPrivateEvents(nsec, relays, events, clientNsec);
   },
 
   fetchCalendars: async (
