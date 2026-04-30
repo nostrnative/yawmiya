@@ -49,6 +49,16 @@ jobs:
           distribution: zulu
           java-version: '17'
 
+      - name: Setup Android SDK
+        if: matrix.target == 'android'
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        if: matrix.target == 'android'
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> $GITHUB_ENV
+
       - name: Setup Rust (desktop)
         if: matrix.target != 'android'
         uses: dtolnay/rust-toolchain@stable
