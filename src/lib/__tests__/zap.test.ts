@@ -98,7 +98,9 @@ describe('verifyZapReceipt', () => {
   it('returns false when expectedReceiptPubkey is empty (null-pubkey bypass guard)', () => {
     // Simulates the case where nostrPubkey was absent from the LNURL endpoint — an empty
     // string must never match a real receipt pubkey, preventing silent success.
-    expect(verifyZapReceipt(makeReceipt(), SIGNED_ZAP_REQUEST_JSON, BOLT11, '')).toBe(false);
+    expect(
+      verifyZapReceipt(makeReceipt(), SIGNED_ZAP_REQUEST_JSON, BOLT11, '')
+    ).toBe(false);
   });
 });
 
