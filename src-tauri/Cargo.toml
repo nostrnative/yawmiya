@@ -26,7 +26,7 @@ anyhow = "1"
 lettre = { version = "0.11", default-features = false, features = ["tokio1-rustls-tls", "builder", "smtp-transport"] }
 tokio = { version = "1.48.0", features = ["full"] }
 nostr-sdk = { version = "0.44" }
-nostr = "0.44"
+nostr = { version = "0.44", features = ["nip57"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 mdk-core = { git = "https://github.com/marmot-protocol/mdk", package = "mdk-core" }
 mdk-sqlite-storage = { git = "https://github.com/marmot-protocol/mdk", package = "mdk-sqlite-storage" }
