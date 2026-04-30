@@ -17,6 +17,7 @@ import {
   Users,
   Database,
   Lock,
+  Zap,
 } from 'lucide-react';
 
 import { SettingItem } from './settings/shared';
@@ -181,6 +182,12 @@ export default function Settings() {
               description='Control your visibility and filtering.'
               icon={Shield}
               onClick={() => navigate('/settings/privacy')}
+            />
+            <SettingItem
+              label='Zap & Lightning'
+              description='Creator lightning address for NIP-57 zaps.'
+              icon={Zap}
+              onClick={() => navigate('/settings/zap')}
             />
             <SettingItem
               label='Email Integration'

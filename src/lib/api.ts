@@ -445,4 +445,25 @@ export const nostrApi = {
   processMdkEvent: async (event: NostrEvent): Promise<void> => {
     return await invoke('process_mdk_event', { event });
   },
+
+  signZapRequest: async (
+    nsec: string,
+    params: {
+      recipient_pubkey: string;
+      relays: string[];
+      amount_msats?: number;
+      lnurl?: string;
+      message?: string;
+      event_id?: string;
+    }
+  ): Promise<string> => {
+    return await invoke('sign_zap_request', { nsec, params });
+  },
+
+  fetchZapReceipt: async (
+    eventId: string,
+    relays: string[]
+  ): Promise<string | null> => {
+    return await invoke('fetch_zap_receipt', { eventId, relays });
+  },
 };

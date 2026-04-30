@@ -68,6 +68,10 @@ interface AppState {
     publicEmails: string[];
     privateEmails: string[];
   };
+  zapSettings: {
+    creatorLightningAddress: string;
+    creatorPubkey: string;
+  };
 
   // Actions
   addAccount: (nsec: string, pubkey: string, clientNsec?: string) => void;
@@ -115,6 +119,7 @@ interface AppState {
   setPublicContactPubkeys: (pubkeys: string[]) => void;
   setPrivateContactPubkeys: (pubkeys: string[]) => void;
   setEmailSettings: (settings: Partial<AppState['emailSettings']>) => void;
+  setZapSettings: (settings: Partial<AppState['zapSettings']>) => void;
   setStatusFilters: (filters: UserAccount['statusFilters']) => void;
   getAllRelays: () => string[];
   logout: () => void;
@@ -197,6 +202,10 @@ export const useAppStore = create<AppState>()(
         },
         publicEmails: [],
         privateEmails: [],
+      },
+      zapSettings: {
+        creatorLightningAddress: '',
+        creatorPubkey: '',
       },
 
       // Actions
@@ -420,6 +429,11 @@ export const useAppStore = create<AppState>()(
           emailSettings: { ...state.emailSettings, ...settings },
         })),
 
+      setZapSettings: (settings) =>
+        set((state) => ({
+          zapSettings: { ...state.zapSettings, ...settings },
+        })),
+
       getAllRelays: () => {
         const state = get();
         const { accounts, activePubkey, localRelay, syncEnabled } = state;
@@ -442,7 +456,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'calendar-storage',
-      version: 2, // Increment version for migration
+      version: 3,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy migration handles arbitrary persisted shapes
       migrate: (persistedState: any, version: number) => {
         if (version === 0 || version === 1) {
@@ -488,6 +502,14 @@ export const useAppStore = create<AppState>()(
               selectedCalendarId: undefined,
               statusFilters: undefined,
             };
+          }
+        }
+        // v2 → v3: add zapSettings with empty defaults
+        if (version < 3) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const s = persistedState as any;
+          if (!s.zapSettings) {
+            s.zapSettings = { creatorLightningAddress: '', creatorPubkey: '' };
           }
         }
         return persistedState;
