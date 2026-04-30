@@ -16,14 +16,14 @@ Yawmiya is a **Tauri v2** application. The Rust backend is the source of truth f
 
 ## Evaluation
 
-| Axis | nostr-sdk (Rust) | JS nostr-tools / NDK |
-|---|---|---|
+| Axis                  | nostr-sdk (Rust)                                          | JS nostr-tools / NDK                                  |
+| --------------------- | --------------------------------------------------------- | ----------------------------------------------------- |
 | Protocol completeness | Full — NIP-01 through NIP-52, NIP-44, relay pool, signing | Partial — NIP-52 requires hand-rolled parsers in both |
-| Performance | Native Rust async (tokio), minimal overhead | Interpreted JS, larger bundle, no native threading |
-| Security surface | Keys stay in Rust process, never touch webview | Keys in JS context, more exposure surface |
-| Tauri integration | `tauri-plugin-nostrnative` provides typed Tauri commands | Would require custom IPC bridge — extra complexity |
-| Lock-in | Low for protocol ops; plugin bridges via typed commands | Medium — JS object model leaks into UI |
-| Already in codebase | Yes — `nostr-sdk 0.44` in `src-tauri/Cargo.toml` | No |
+| Performance           | Native Rust async (tokio), minimal overhead               | Interpreted JS, larger bundle, no native threading    |
+| Security surface      | Keys stay in Rust process, never touch webview            | Keys in JS context, more exposure surface             |
+| Tauri integration     | `tauri-plugin-nostrnative` provides typed Tauri commands  | Would require custom IPC bridge — extra complexity    |
+| Lock-in               | Low for protocol ops; plugin bridges via typed commands   | Medium — JS object model leaks into UI                |
+| Already in codebase   | Yes — `nostr-sdk 0.44` in `src-tauri/Cargo.toml`          | No                                                    |
 
 ## Why nostr-sdk + tauri-plugin-nostrnative
 

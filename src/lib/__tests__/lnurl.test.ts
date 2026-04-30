@@ -9,7 +9,8 @@ const LNURL_PAY_FIXTURE = {
   metadata: '[["text/plain","Pay creator"]]',
   commentAllowed: 255,
   allowsNostr: true,
-  nostrPubkey: 'aabbcc1122334455aabbcc1122334455aabbcc1122334455aabbcc1122334455',
+  nostrPubkey:
+    'aabbcc1122334455aabbcc1122334455aabbcc1122334455aabbcc1122334455',
 };
 
 beforeEach(() => {
@@ -37,7 +38,9 @@ describe('resolveLightningAddress', () => {
 
     // Verify the correct well-known URL was fetched
     const fetchMock = vi.mocked(fetch);
-    expect(fetchMock).toHaveBeenCalledWith('https://example.com/.well-known/lnurlp/creator');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://example.com/.well-known/lnurlp/creator'
+    );
   });
 
   it('throws on invalid lightning address format', async () => {
@@ -52,7 +55,9 @@ describe('resolveLightningAddress', () => {
       vi.fn().mockResolvedValue({ ok: false, status: 404 })
     );
 
-    await expect(resolveLightningAddress('creator@example.com')).rejects.toThrow('404');
+    await expect(
+      resolveLightningAddress('creator@example.com')
+    ).rejects.toThrow('404');
   });
 
   it('throws when response is not a payRequest', async () => {
@@ -64,9 +69,9 @@ describe('resolveLightningAddress', () => {
       })
     );
 
-    await expect(resolveLightningAddress('creator@example.com')).rejects.toThrow(
-      'Not a LNURL-pay endpoint'
-    );
+    await expect(
+      resolveLightningAddress('creator@example.com')
+    ).rejects.toThrow('Not a LNURL-pay endpoint');
   });
 });
 
@@ -82,11 +87,14 @@ describe('fetchInvoice', () => {
       })
     );
 
-    const result = await fetchInvoice('https://example.com/lnurlp/callback', 21_000);
+    const result = await fetchInvoice(
+      'https://example.com/lnurlp/callback',
+      21_000
+    );
     expect(result).toBe(BOLT11);
 
     const fetchMock = vi.mocked(fetch);
-    const calledUrl = new URL((fetchMock.mock.calls[0][0] as string));
+    const calledUrl = new URL(fetchMock.mock.calls[0][0] as string);
     expect(calledUrl.searchParams.get('amount')).toBe('21000');
     expect(calledUrl.searchParams.has('nostr')).toBe(false);
   });
@@ -104,7 +112,7 @@ describe('fetchInvoice', () => {
     await fetchInvoice('https://example.com/lnurlp/callback', 21_000, zapJson);
 
     const fetchMock = vi.mocked(fetch);
-    const calledUrl = new URL((fetchMock.mock.calls[0][0] as string));
+    const calledUrl = new URL(fetchMock.mock.calls[0][0] as string);
     expect(calledUrl.searchParams.get('nostr')).toBe(zapJson);
   });
 
@@ -117,8 +125,8 @@ describe('fetchInvoice', () => {
       })
     );
 
-    await expect(fetchInvoice('https://example.com/lnurlp/callback', 1)).rejects.toThrow(
-      'amount too low'
-    );
+    await expect(
+      fetchInvoice('https://example.com/lnurlp/callback', 1)
+    ).rejects.toThrow('amount too low');
   });
 });

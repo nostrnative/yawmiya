@@ -14,14 +14,11 @@ pub struct ZapRequestParams {
 }
 
 #[tauri::command]
-pub async fn sign_zap_request(
-    nsec: String,
-    params: ZapRequestParams,
-) -> Result<String, String> {
+pub async fn sign_zap_request(nsec: String, params: ZapRequestParams) -> Result<String, String> {
     let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
 
-    let recipient_pubkey = nostr::PublicKey::from_hex(&params.recipient_pubkey)
-        .map_err(|e| e.to_string())?;
+    let recipient_pubkey =
+        nostr::PublicKey::from_hex(&params.recipient_pubkey).map_err(|e| e.to_string())?;
 
     let relay_urls: Vec<RelayUrl> = params
         .relays
@@ -68,9 +65,7 @@ pub async fn fetch_zap_receipt(
 
     client.connect().await;
 
-    let filter = Filter::new()
-        .kind(Kind::ZapReceipt)
-        .event(eid);
+    let filter = Filter::new().kind(Kind::ZapReceipt).event(eid);
 
     let timeout = Duration::from_secs(60);
     let events = client

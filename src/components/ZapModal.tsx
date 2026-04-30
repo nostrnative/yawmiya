@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Zap, Copy, Check, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  X,
+  Zap,
+  Copy,
+  Check,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { nostrApi } from '@/lib/api';
-import { resolveLightningAddress, fetchInvoice, LnurlPayParams } from '@/lib/lnurl';
+import {
+  resolveLightningAddress,
+  fetchInvoice,
+  LnurlPayParams,
+} from '@/lib/lnurl';
 import { buildZapRequestParams, verifyZapReceipt } from '@/lib/zap';
 import { cn } from '@/lib/utils';
 import { open as openShell } from '@tauri-apps/plugin-shell';
@@ -12,8 +24,18 @@ const PRESET_AMOUNTS = [21, 100, 500, 2100];
 type ZapPath = 'zap' | 'lightning';
 type ModalState =
   | { phase: 'amount' }
-  | { phase: 'paying'; bolt11: string; signedZapRequestJson: string | null; zapReceiptPubkey: string | null }
-  | { phase: 'polling'; bolt11: string; signedZapRequestJson: string; zapReceiptPubkey: string | null }
+  | {
+      phase: 'paying';
+      bolt11: string;
+      signedZapRequestJson: string | null;
+      zapReceiptPubkey: string | null;
+    }
+  | {
+      phase: 'polling';
+      bolt11: string;
+      signedZapRequestJson: string;
+      zapReceiptPubkey: string | null;
+    }
   | { phase: 'success' }
   | { phase: 'error'; message: string };
 
@@ -23,7 +45,7 @@ interface Props {
 
 export default function ZapModal({ onClose }: Props) {
   const { accounts, activePubkey, zapSettings, getAllRelays } = useAppStore();
-  const nsec = activePubkey ? accounts[activePubkey]?.nsec ?? null : null;
+  const nsec = activePubkey ? (accounts[activePubkey]?.nsec ?? null) : null;
   const relays = getAllRelays();
 
   const [amount, setAmount] = useState<number>(21);
@@ -49,7 +71,9 @@ export default function ZapModal({ onClose }: Props) {
       setLoadingParams(true);
       setParamsError(null);
       try {
-        const params = await resolveLightningAddress(zapSettings.creatorLightningAddress);
+        const params = await resolveLightningAddress(
+          zapSettings.creatorLightningAddress
+        );
         if (!cancelled) setLnurlParams(params);
         if (!params.allowsNostr) {
           if (!cancelled) setZapPath('lightning');
@@ -72,7 +96,9 @@ export default function ZapModal({ onClose }: Props) {
     };
 
     init();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [zapSettings.creatorLightningAddress]);
 
   useEffect(() => {
@@ -94,11 +120,17 @@ export default function ZapModal({ onClose }: Props) {
     const max = lnurlParams.maxSendable;
 
     if (amountMsats < min) {
-      setModalState({ phase: 'error', message: `Minimum amount is ${min / 1000} sats` });
+      setModalState({
+        phase: 'error',
+        message: `Minimum amount is ${min / 1000} sats`,
+      });
       return;
     }
     if (amountMsats > max) {
-      setModalState({ phase: 'error', message: `Maximum amount is ${max / 1000} sats` });
+      setModalState({
+        phase: 'error',
+        message: `Maximum amount is ${max / 1000} sats`,
+      });
       return;
     }
 
@@ -107,7 +139,12 @@ export default function ZapModal({ onClose }: Props) {
 
       let zapReceiptPubkey: string | null = null;
 
-      if (zapPath === 'zap' && nsec && zapSettings.creatorPubkey && lnurlParams.allowsNostr) {
+      if (
+        zapPath === 'zap' &&
+        nsec &&
+        zapSettings.creatorPubkey &&
+        lnurlParams.allowsNostr
+      ) {
         const params = buildZapRequestParams(
           zapSettings.creatorPubkey,
           relays,
@@ -128,7 +165,12 @@ export default function ZapModal({ onClose }: Props) {
         zapPath === 'lightning' && comment ? comment : undefined
       );
 
-      setModalState({ phase: 'paying', bolt11, signedZapRequestJson, zapReceiptPubkey });
+      setModalState({
+        phase: 'paying',
+        bolt11,
+        signedZapRequestJson,
+        zapReceiptPubkey,
+      });
 
       await openShell(`lightning:${bolt11}`);
     } catch (e) {
@@ -141,13 +183,21 @@ export default function ZapModal({ onClose }: Props) {
     if (state.phase !== 'paying') return;
 
     if (state.signedZapRequestJson) {
-      startPolling(state.bolt11, state.signedZapRequestJson, state.zapReceiptPubkey);
+      startPolling(
+        state.bolt11,
+        state.signedZapRequestJson,
+        state.zapReceiptPubkey
+      );
     } else {
       setModalState({ phase: 'success' });
     }
   };
 
-  const startPolling = (bolt11: string, signedZapRequestJson: string, receiptPubkey: string | null) => {
+  const startPolling = (
+    bolt11: string,
+    signedZapRequestJson: string,
+    receiptPubkey: string | null
+  ) => {
     pollAbortRef.current = false;
 
     let zapRequestEvent: { id: string } | null = null;
@@ -163,7 +213,12 @@ export default function ZapModal({ onClose }: Props) {
       return;
     }
 
-    setModalState({ phase: 'polling', bolt11, signedZapRequestJson, zapReceiptPubkey: receiptPubkey });
+    setModalState({
+      phase: 'polling',
+      bolt11,
+      signedZapRequestJson,
+      zapReceiptPubkey: receiptPubkey,
+    });
 
     const eventId = zapRequestEvent.id;
 
@@ -177,8 +232,17 @@ export default function ZapModal({ onClose }: Props) {
 
         if (receiptJson && receiptPubkey) {
           const receipt = JSON.parse(receiptJson);
-          const valid = verifyZapReceipt(receipt, signedZapRequestJson, bolt11, receiptPubkey);
-          setModalState(valid ? { phase: 'success' } : { phase: 'error', message: 'Zap receipt verification failed' });
+          const valid = verifyZapReceipt(
+            receipt,
+            signedZapRequestJson,
+            bolt11,
+            receiptPubkey
+          );
+          setModalState(
+            valid
+              ? { phase: 'success' }
+              : { phase: 'error', message: 'Zap receipt verification failed' }
+          );
           return;
         }
       } catch {
@@ -207,7 +271,8 @@ export default function ZapModal({ onClose }: Props) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const canZap = lnurlParams?.allowsNostr && !!zapSettings.creatorPubkey && !!nsec;
+  const canZap =
+    lnurlParams?.allowsNostr && !!zapSettings.creatorPubkey && !!nsec;
   const commentMax = lnurlParams?.commentAllowed ?? 0;
 
   return (
@@ -252,8 +317,12 @@ export default function ZapModal({ onClose }: Props) {
         {modalState.phase === 'success' && (
           <div className='flex flex-col items-center gap-4 py-8'>
             <CheckCircle2 className='h-12 w-12 text-emerald-500' />
-            <p className='text-lg font-bold text-zinc-900 dark:text-zinc-50'>Zap sent!</p>
-            <p className='text-sm text-zinc-500'>Thank you for supporting the creator.</p>
+            <p className='text-lg font-bold text-zinc-900 dark:text-zinc-50'>
+              Zap sent!
+            </p>
+            <p className='text-sm text-zinc-500'>
+              Thank you for supporting the creator.
+            </p>
             <button
               onClick={onClose}
               className='mt-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-700'
@@ -267,8 +336,12 @@ export default function ZapModal({ onClose }: Props) {
         {modalState.phase === 'error' && (
           <div className='flex flex-col items-center gap-4 py-6'>
             <AlertCircle className='h-10 w-10 text-red-500' />
-            <p className='text-sm font-bold text-zinc-900 dark:text-zinc-50'>Payment failed</p>
-            <p className='text-center text-xs text-zinc-500'>{modalState.message}</p>
+            <p className='text-sm font-bold text-zinc-900 dark:text-zinc-50'>
+              Payment failed
+            </p>
+            <p className='text-center text-xs text-zinc-500'>
+              {modalState.message}
+            </p>
             <button
               onClick={() => setModalState({ phase: 'amount' })}
               className='mt-2 rounded-xl bg-zinc-100 px-6 py-2.5 text-sm font-bold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
@@ -305,7 +378,8 @@ export default function ZapModal({ onClose }: Props) {
               Lightning invoice opened
             </p>
             <p className='text-center text-xs text-zinc-500'>
-              Your wallet app should open automatically. If not, copy the invoice below.
+              Your wallet app should open automatically. If not, copy the
+              invoice below.
             </p>
             <button
               onClick={handleCopyBolt11}
@@ -361,7 +435,10 @@ export default function ZapModal({ onClose }: Props) {
               {PRESET_AMOUNTS.map((sats) => (
                 <button
                   key={sats}
-                  onClick={() => { setAmount(sats); setCustomAmount(''); }}
+                  onClick={() => {
+                    setAmount(sats);
+                    setCustomAmount('');
+                  }}
                   className={cn(
                     'flex flex-col items-center rounded-xl border py-3 transition-all',
                     !customAmount && amount === sats
@@ -369,10 +446,14 @@ export default function ZapModal({ onClose }: Props) {
                       : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700'
                   )}
                 >
-                  <span className='text-sm font-bold'>{sats.toLocaleString()}</span>
+                  <span className='text-sm font-bold'>
+                    {sats.toLocaleString()}
+                  </span>
                   <span className='text-[9px] text-zinc-400'>sats</span>
                   {btcUsd && (
-                    <span className='mt-0.5 text-[9px] text-zinc-400'>{fiatLabel(sats)}</span>
+                    <span className='mt-0.5 text-[9px] text-zinc-400'>
+                      {fiatLabel(sats)}
+                    </span>
                   )}
                 </button>
               ))}
@@ -380,7 +461,7 @@ export default function ZapModal({ onClose }: Props) {
 
             {/* Custom amount */}
             <div className='mb-4'>
-              <label className='mb-1.5 block text-[10px] font-black uppercase text-zinc-400'>
+              <label className='mb-1.5 block text-[10px] font-black text-zinc-400 uppercase'>
                 Custom amount (sats)
               </label>
               <input
@@ -401,12 +482,14 @@ export default function ZapModal({ onClose }: Props) {
             {/* Comment */}
             {commentMax > 0 && (
               <div className='mb-5'>
-                <label className='mb-1.5 block text-[10px] font-black uppercase text-zinc-400'>
+                <label className='mb-1.5 block text-[10px] font-black text-zinc-400 uppercase'>
                   Message (optional)
                 </label>
                 <textarea
                   value={comment}
-                  onChange={(e) => setComment(e.target.value.slice(0, commentMax))}
+                  onChange={(e) =>
+                    setComment(e.target.value.slice(0, commentMax))
+                  }
                   rows={2}
                   placeholder='Say something nice…'
                   className='w-full resize-none rounded-xl bg-zinc-100 px-4 py-2.5 text-sm dark:bg-zinc-800'

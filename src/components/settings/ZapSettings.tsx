@@ -22,7 +22,9 @@ export function ZapSettings({ onBack }: { onBack: () => void }) {
     setTesting(true);
     setTestResult(null);
     try {
-      const params = await resolveLightningAddress(zapSettings.creatorLightningAddress);
+      const params = await resolveLightningAddress(
+        zapSettings.creatorLightningAddress
+      );
       setTestResult({
         ok: true,
         nostrPubkey: params.nostrPubkey,
@@ -51,7 +53,8 @@ export function ZapSettings({ onBack }: { onBack: () => void }) {
               Creator Lightning Address
             </h4>
             <p className='text-xs text-zinc-500'>
-              Where zap payments are sent. Leave empty to disable the Zap button.
+              Where zap payments are sent. Leave empty to disable the Zap
+              button.
             </p>
           </div>
         </div>
@@ -60,14 +63,16 @@ export function ZapSettings({ onBack }: { onBack: () => void }) {
           <div className='space-y-4'>
             {/* Lightning address */}
             <div className='space-y-1.5'>
-              <label className='text-[10px] font-black uppercase text-zinc-400'>
+              <label className='text-[10px] font-black text-zinc-400 uppercase'>
                 Lightning Address
               </label>
               <input
                 type='text'
                 value={zapSettings.creatorLightningAddress}
                 onChange={(e) =>
-                  setZapSettings({ creatorLightningAddress: e.target.value.trim() })
+                  setZapSettings({
+                    creatorLightningAddress: e.target.value.trim(),
+                  })
                 }
                 placeholder='creator@domain.com'
                 className='w-full rounded-lg bg-zinc-100 px-3 py-2 text-sm dark:bg-zinc-800'
@@ -76,7 +81,7 @@ export function ZapSettings({ onBack }: { onBack: () => void }) {
 
             {/* Creator nostr pubkey */}
             <div className='space-y-1.5'>
-              <label className='text-[10px] font-black uppercase text-zinc-400'>
+              <label className='text-[10px] font-black text-zinc-400 uppercase'>
                 Creator Nostr Public Key (hex)
               </label>
               <input
@@ -89,7 +94,8 @@ export function ZapSettings({ onBack }: { onBack: () => void }) {
                 className='w-full rounded-lg bg-zinc-100 px-3 py-2 font-mono text-xs dark:bg-zinc-800'
               />
               <p className='text-[10px] text-zinc-400'>
-                Required for NIP-57 zaps. Without it only plain lightning payments are possible.
+                Required for NIP-57 zaps. Without it only plain lightning
+                payments are possible.
               </p>
             </div>
 
@@ -145,7 +151,7 @@ export function ZapSettings({ onBack }: { onBack: () => void }) {
                   {testResult.nostrPubkey && (
                     <div className='flex flex-col gap-1'>
                       <span className='text-zinc-400'>Wallet nostrPubkey</span>
-                      <span className='break-all font-mono text-[9px] text-zinc-600 dark:text-zinc-300'>
+                      <span className='font-mono text-[9px] break-all text-zinc-600 dark:text-zinc-300'>
                         {testResult.nostrPubkey}
                       </span>
                     </div>
@@ -155,7 +161,9 @@ export function ZapSettings({ onBack }: { onBack: () => void }) {
             )}
 
             {testResult?.ok === false && (
-              <p className='text-xs text-red-600 dark:text-red-400'>{testResult.message}</p>
+              <p className='text-xs text-red-600 dark:text-red-400'>
+                {testResult.message}
+              </p>
             )}
           </div>
         </div>
