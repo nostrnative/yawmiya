@@ -415,7 +415,7 @@ export default function ZapModal({ onClose }: Props) {
           <div className='flex flex-col items-center gap-4 py-4'>
             <div className='rounded-2xl bg-white p-3 shadow-sm dark:bg-zinc-100'>
               <QRCodeSVG
-                value={`lightning:${modalState.bolt11}`}
+                value={`LIGHTNING:${modalState.bolt11.toUpperCase()}`}
                 size={200}
                 level='M'
               />

@@ -20,7 +20,9 @@ export interface ZapRequestParams {
 // Minimal bech32 encoder for LNURL (LUD-01). No external dep: bech32 is a small
 // deterministic algorithm and TextEncoder is available in all modern runtimes.
 const _BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
-const _BECH32_GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+const _BECH32_GEN = [
+  0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3,
+];
 
 function _polymod(values: number[]): number {
   let chk = 1;
@@ -48,12 +50,16 @@ function _checksum(hrp: string, data: number[]): number[] {
 }
 
 function _bits8to5(bytes: Uint8Array): number[] {
-  let acc = 0, bits = 0;
+  let acc = 0,
+    bits = 0;
   const out: number[] = [];
   for (const b of bytes) {
     acc = ((acc << 8) | b) >>> 0;
     bits += 8;
-    while (bits >= 5) { bits -= 5; out.push((acc >> bits) & 31); }
+    while (bits >= 5) {
+      bits -= 5;
+      out.push((acc >> bits) & 31);
+    }
   }
   if (bits > 0) out.push((acc << (5 - bits)) & 31);
   return out;
@@ -61,7 +67,12 @@ function _bits8to5(bytes: Uint8Array): number[] {
 
 export function encodeLnurl(url: string): string {
   const data = _bits8to5(new TextEncoder().encode(url));
-  return 'lnurl1' + [...data, ..._checksum('lnurl', data)].map(v => _BECH32_CHARSET[v]).join('');
+  return (
+    'lnurl1' +
+    [...data, ..._checksum('lnurl', data)]
+      .map((v) => _BECH32_CHARSET[v])
+      .join('')
+  );
 }
 
 export interface ZapReceiptEvent {
