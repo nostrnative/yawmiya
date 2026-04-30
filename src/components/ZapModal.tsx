@@ -15,7 +15,7 @@ import {
   fetchInvoice,
   LnurlPayParams,
 } from '@/lib/lnurl';
-import { buildZapRequestParams, verifyZapReceipt } from '@/lib/zap';
+import { buildZapRequestParams, encodeLnurl, verifyZapReceipt } from '@/lib/zap';
 import { cn } from '@/lib/utils';
 import { open as openShell } from '@tauri-apps/plugin-shell';
 
@@ -75,7 +75,7 @@ export default function ZapModal({ onClose }: Props) {
           zapSettings.creatorLightningAddress
         );
         if (!cancelled) setLnurlParams(params);
-        if (!params.allowsNostr) {
+        if (!params.allowsNostr || !params.nostrPubkey) {
           if (!cancelled) setZapPath('lightning');
         }
       } catch (e) {
@@ -134,25 +134,31 @@ export default function ZapModal({ onClose }: Props) {
       return;
     }
 
+    if (zapPath === 'zap' && lnurlParams.allowsNostr && !lnurlParams.nostrPubkey) {
+      setModalState({ phase: 'error', message: 'Zap unavailable: LNURL endpoint did not provide a nostrPubkey' });
+      return;
+    }
+
     try {
       let signedZapRequestJson: string | null = null;
 
       let zapReceiptPubkey: string | null = null;
 
-      if (
-        zapPath === 'zap' &&
-        nsec &&
-        zapSettings.creatorPubkey &&
-        lnurlParams.allowsNostr
-      ) {
+      if (zapPath === 'zap' && nsec && zapSettings.creatorPubkey && lnurlParams.allowsNostr && lnurlParams.nostrPubkey) {
+        const [username, domain] = zapSettings.creatorLightningAddress.split('@');
+        const lnurl = username && domain
+          ? encodeLnurl(`https://${domain}/.well-known/lnurlp/${username}`)
+          : undefined;
         const params = buildZapRequestParams(
           zapSettings.creatorPubkey,
           relays,
           amountMsats,
-          comment || undefined
+          comment || undefined,
+          undefined,
+          lnurl
         );
         signedZapRequestJson = await nostrApi.signZapRequest(nsec, params);
-        zapReceiptPubkey = lnurlParams.nostrPubkey ?? null;
+        zapReceiptPubkey = lnurlParams.nostrPubkey;
       }
 
       const bolt11 = await fetchInvoice(
@@ -230,7 +236,12 @@ export default function ZapModal({ onClose }: Props) {
         const receiptJson = await nostrApi.fetchZapReceipt(eventId, relays);
         if (pollAbortRef.current) return;
 
-        if (receiptJson && receiptPubkey) {
+        if (receiptJson) {
+          if (!receiptPubkey) {
+            // Receipt arrived but no key to verify against — fail safe rather than silently succeed
+            setModalState({ phase: 'error', message: 'Zap receipt unverifiable: LNURL endpoint missing nostrPubkey' });
+            return;
+          }
           const receipt = JSON.parse(receiptJson);
           const valid = verifyZapReceipt(
             receipt,
@@ -271,8 +282,7 @@ export default function ZapModal({ onClose }: Props) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const canZap =
-    lnurlParams?.allowsNostr && !!zapSettings.creatorPubkey && !!nsec;
+  const canZap = lnurlParams?.allowsNostr && !!lnurlParams?.nostrPubkey && !!zapSettings.creatorPubkey && !!nsec;
   const commentMax = lnurlParams?.commentAllowed ?? 0;
 
   return (

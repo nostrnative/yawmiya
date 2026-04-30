@@ -11,6 +11,8 @@ pub struct ZapRequestParams {
     pub amount_msats: Option<u64>,
     pub message: Option<String>,
     pub event_id: Option<String>,
+    /// NIP-57 optional lnurl tag — bech32-encoded LNURL of the recipient endpoint (LUD-01)
+    pub lnurl: Option<String>,
 }
 
 #[tauri::command]
@@ -39,6 +41,10 @@ pub async fn sign_zap_request(nsec: String, params: ZapRequestParams) -> Result<
     if let Some(eid_hex) = params.event_id {
         let eid = EventId::from_hex(&eid_hex).map_err(|e| e.to_string())?;
         data = data.event_id(eid);
+    }
+
+    if let Some(lnurl) = params.lnurl {
+        data = data.lnurl(lnurl);
     }
 
     let event = EventBuilder::public_zap_request(data)

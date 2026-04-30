@@ -13,6 +13,55 @@ export interface ZapRequestParams {
   amount_msats: number;
   message?: string;
   event_id?: string;
+  // NIP-57 optional lnurl tag — bech32-encoded LNURL of the recipient endpoint (LUD-01)
+  lnurl?: string;
+}
+
+// Minimal bech32 encoder for LNURL (LUD-01). No external dep: bech32 is a small
+// deterministic algorithm and TextEncoder is available in all modern runtimes.
+const _BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const _BECH32_GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+
+function _polymod(values: number[]): number {
+  let chk = 1;
+  for (const v of values) {
+    const top = chk >> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ v;
+    for (let i = 0; i < 5; i++) {
+      if ((top >> i) & 1) chk ^= _BECH32_GEN[i];
+    }
+  }
+  return chk;
+}
+
+function _hrpExpand(hrp: string): number[] {
+  const r: number[] = [];
+  for (const c of hrp) r.push(c.charCodeAt(0) >> 5);
+  r.push(0);
+  for (const c of hrp) r.push(c.charCodeAt(0) & 31);
+  return r;
+}
+
+function _checksum(hrp: string, data: number[]): number[] {
+  const pm = _polymod([..._hrpExpand(hrp), ...data, 0, 0, 0, 0, 0, 0]) ^ 1;
+  return Array.from({ length: 6 }, (_, i) => (pm >> (5 * (5 - i))) & 31);
+}
+
+function _bits8to5(bytes: Uint8Array): number[] {
+  let acc = 0, bits = 0;
+  const out: number[] = [];
+  for (const b of bytes) {
+    acc = ((acc << 8) | b) >>> 0;
+    bits += 8;
+    while (bits >= 5) { bits -= 5; out.push((acc >> bits) & 31); }
+  }
+  if (bits > 0) out.push((acc << (5 - bits)) & 31);
+  return out;
+}
+
+export function encodeLnurl(url: string): string {
+  const data = _bits8to5(new TextEncoder().encode(url));
+  return 'lnurl1' + [...data, ..._checksum('lnurl', data)].map(v => _BECH32_CHARSET[v]).join('');
 }
 
 export interface ZapReceiptEvent {
@@ -32,7 +81,8 @@ export function buildZapRequestParams(
   relays: string[],
   amountMsats: number,
   message?: string,
-  eventId?: string
+  eventId?: string,
+  lnurl?: string
 ): ZapRequestParams {
   return {
     recipient_pubkey: recipientPubkey,
@@ -40,6 +90,7 @@ export function buildZapRequestParams(
     amount_msats: amountMsats,
     message,
     event_id: eventId,
+    lnurl,
   };
 }
 
