@@ -11,7 +11,6 @@ export interface ZapRequestParams {
   recipient_pubkey: string;
   relays: string[];
   amount_msats: number;
-  lnurl?: string;
   message?: string;
   event_id?: string;
 }
@@ -32,7 +31,6 @@ export function buildZapRequestParams(
   recipientPubkey: string,
   relays: string[],
   amountMsats: number,
-  lnurl?: string,
   message?: string,
   eventId?: string
 ): ZapRequestParams {
@@ -40,7 +38,6 @@ export function buildZapRequestParams(
     recipient_pubkey: recipientPubkey,
     relays,
     amount_msats: amountMsats,
-    lnurl,
     message,
     event_id: eventId,
   };
@@ -48,38 +45,27 @@ export function buildZapRequestParams(
 
 // verifyZapReceipt checks that a kind:9735 receipt is valid for the original zap request.
 // Returns true if:
-//   - the `description` tag SHA-256 matches the signed zap request JSON
+//   - receipt.pubkey matches the LNURL endpoint's nostrPubkey (NIP-57 §Receipt Validation)
+//   - the `description` tag contains the original signed zap request JSON
 //   - the `bolt11` tag matches the expected invoice
-export async function verifyZapReceipt(
+export function verifyZapReceipt(
   receipt: ZapReceiptEvent,
   signedZapRequestJson: string,
-  expectedBolt11: string
-): Promise<boolean> {
+  expectedBolt11: string,
+  expectedReceiptPubkey: string
+): boolean {
   try {
     const descTag = receipt.tags.find(([k]) => k === 'description');
     const bolt11Tag = receipt.tags.find(([k]) => k === 'bolt11');
 
     if (!descTag || !bolt11Tag) return false;
 
-    // Verify bolt11 matches
+    // NIP-57: receipt pubkey MUST match the LNURL endpoint's nostrPubkey
+    if (receipt.pubkey !== expectedReceiptPubkey) return false;
+
     if (bolt11Tag[1] !== expectedBolt11) return false;
 
-    // Verify SHA-256 of the description equals the zap request
-    const encoder = new TextEncoder();
-    const data = encoder.encode(descTag[1]);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashHex = Array.from(new Uint8Array(hashBuffer))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-
-    // The description tag should contain the signed zap request JSON itself,
-    // and the zap request id in the `e` tag on the receipt should match.
-    // We validate description content matches what we sent.
-    const descContent = descTag[1];
-    if (descContent !== signedZapRequestJson) return false;
-
-    // Suppress unused variable warning — hashHex computed for future use
-    void hashHex;
+    if (descTag[1] !== signedZapRequestJson) return false;
 
     return true;
   } catch {

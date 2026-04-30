@@ -12,8 +12,8 @@ const PRESET_AMOUNTS = [21, 100, 500, 2100];
 type ZapPath = 'zap' | 'lightning';
 type ModalState =
   | { phase: 'amount' }
-  | { phase: 'paying'; bolt11: string; signedZapRequestJson: string | null }
-  | { phase: 'polling'; bolt11: string; signedZapRequestJson: string }
+  | { phase: 'paying'; bolt11: string; signedZapRequestJson: string | null; zapReceiptPubkey: string | null }
+  | { phase: 'polling'; bolt11: string; signedZapRequestJson: string; zapReceiptPubkey: string | null }
   | { phase: 'success' }
   | { phase: 'error'; message: string };
 
@@ -37,7 +37,6 @@ export default function ZapModal({ onClose }: Props) {
   const [copied, setCopied] = useState(false);
   const [modalState, setModalState] = useState<ModalState>({ phase: 'amount' });
 
-  const abortRef = useRef<AbortController | null>(null);
   const pollAbortRef = useRef<boolean>(false);
 
   const effectiveAmount = customAmount ? parseInt(customAmount, 10) : amount;
@@ -106,25 +105,30 @@ export default function ZapModal({ onClose }: Props) {
     try {
       let signedZapRequestJson: string | null = null;
 
+      let zapReceiptPubkey: string | null = null;
+
       if (zapPath === 'zap' && nsec && zapSettings.creatorPubkey && lnurlParams.allowsNostr) {
         const params = buildZapRequestParams(
           zapSettings.creatorPubkey,
           relays,
           amountMsats,
-          zapSettings.creatorLightningAddress,
           comment || undefined
         );
         signedZapRequestJson = await nostrApi.signZapRequest(nsec, params);
+        zapReceiptPubkey = lnurlParams.nostrPubkey ?? null;
       }
 
       const bolt11 = await fetchInvoice(
         lnurlParams.callback,
         amountMsats,
         signedZapRequestJson ?? undefined,
+        // commentAllowed is a LUD-12 cap on the LNURL comment param; for zaps the
+        // user text travels in the kind:9734 `message` field, so this cap is a
+        // reasonable bound but not strictly the same field.
         zapPath === 'lightning' && comment ? comment : undefined
       );
 
-      setModalState({ phase: 'paying', bolt11, signedZapRequestJson });
+      setModalState({ phase: 'paying', bolt11, signedZapRequestJson, zapReceiptPubkey });
 
       await openShell(`lightning:${bolt11}`);
     } catch (e) {
@@ -137,14 +141,13 @@ export default function ZapModal({ onClose }: Props) {
     if (state.phase !== 'paying') return;
 
     if (state.signedZapRequestJson) {
-      // Try to get zap receipt
-      startPolling(state.bolt11, state.signedZapRequestJson);
+      startPolling(state.bolt11, state.signedZapRequestJson, state.zapReceiptPubkey);
     } else {
       setModalState({ phase: 'success' });
     }
   };
 
-  const startPolling = (bolt11: string, signedZapRequestJson: string) => {
+  const startPolling = (bolt11: string, signedZapRequestJson: string, receiptPubkey: string | null) => {
     pollAbortRef.current = false;
 
     let zapRequestEvent: { id: string } | null = null;
@@ -160,39 +163,35 @@ export default function ZapModal({ onClose }: Props) {
       return;
     }
 
-    setModalState({ phase: 'polling', bolt11, signedZapRequestJson });
+    setModalState({ phase: 'polling', bolt11, signedZapRequestJson, zapReceiptPubkey: receiptPubkey });
 
     const eventId = zapRequestEvent.id;
-    const deadline = Date.now() + 60_000;
 
-    const poll = async () => {
-      while (Date.now() < deadline && !pollAbortRef.current) {
-        try {
-          const receiptJson = await nostrApi.fetchZapReceipt(eventId, relays);
-          if (pollAbortRef.current) return;
+    // Single call — the Rust side waits up to 60s on the relay subscription.
+    // Cancel only short-circuits the result; the in-flight Tauri call cannot be
+    // cancelled from JS and will run to completion in the background.
+    const run = async () => {
+      try {
+        const receiptJson = await nostrApi.fetchZapReceipt(eventId, relays);
+        if (pollAbortRef.current) return;
 
-          if (receiptJson) {
-            const receipt = JSON.parse(receiptJson);
-            const valid = await verifyZapReceipt(receipt, signedZapRequestJson, bolt11);
-            if (!pollAbortRef.current) {
-              setModalState(valid ? { phase: 'success' } : { phase: 'error', message: 'Zap receipt verification failed' });
-            }
-            return;
-          }
-        } catch {
-          // keep polling
+        if (receiptJson && receiptPubkey) {
+          const receipt = JSON.parse(receiptJson);
+          const valid = verifyZapReceipt(receipt, signedZapRequestJson, bolt11, receiptPubkey);
+          setModalState(valid ? { phase: 'success' } : { phase: 'error', message: 'Zap receipt verification failed' });
+          return;
         }
-
-        await new Promise((r) => setTimeout(r, 3000));
+      } catch {
+        // fall through to success — user already paid
       }
 
       if (!pollAbortRef.current) {
-        // Timeout — treat as success since user already opened wallet
+        // No receipt found within timeout — treat as success
         setModalState({ phase: 'success' });
       }
     };
 
-    poll();
+    run();
   };
 
   const handleCancelPolling = () => {

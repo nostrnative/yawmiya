@@ -9,7 +9,6 @@ pub struct ZapRequestParams {
     pub recipient_pubkey: String,
     pub relays: Vec<String>,
     pub amount_msats: Option<u64>,
-    pub lnurl: Option<String>,
     pub message: Option<String>,
     pub event_id: Option<String>,
 }
@@ -38,10 +37,6 @@ pub async fn sign_zap_request(
 
     if let Some(msats) = params.amount_msats {
         data = data.amount(msats);
-    }
-
-    if let Some(lnurl) = params.lnurl {
-        data = data.lnurl(lnurl);
     }
 
     if let Some(eid_hex) = params.event_id {
@@ -77,7 +72,7 @@ pub async fn fetch_zap_receipt(
         .kind(Kind::ZapReceipt)
         .event(eid);
 
-    let timeout = Duration::from_secs(10);
+    let timeout = Duration::from_secs(60);
     let events = client
         .fetch_events(filter, timeout)
         .await
