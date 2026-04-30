@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useAppStore } from '@/lib/store';
 import { nostrApi } from '@/lib/api';
 import {
@@ -15,7 +16,11 @@ import {
   fetchInvoice,
   LnurlPayParams,
 } from '@/lib/lnurl';
-import { buildZapRequestParams, encodeLnurl, verifyZapReceipt } from '@/lib/zap';
+import {
+  buildZapRequestParams,
+  encodeLnurl,
+  verifyZapReceipt,
+} from '@/lib/zap';
 import { cn } from '@/lib/utils';
 import { open as openShell } from '@tauri-apps/plugin-shell';
 
@@ -134,8 +139,16 @@ export default function ZapModal({ onClose }: Props) {
       return;
     }
 
-    if (zapPath === 'zap' && lnurlParams.allowsNostr && !lnurlParams.nostrPubkey) {
-      setModalState({ phase: 'error', message: 'Zap unavailable: LNURL endpoint did not provide a nostrPubkey' });
+    if (
+      zapPath === 'zap' &&
+      lnurlParams.allowsNostr &&
+      !lnurlParams.nostrPubkey
+    ) {
+      setModalState({
+        phase: 'error',
+        message:
+          'Zap unavailable: LNURL endpoint did not provide a nostrPubkey',
+      });
       return;
     }
 
@@ -144,11 +157,19 @@ export default function ZapModal({ onClose }: Props) {
 
       let zapReceiptPubkey: string | null = null;
 
-      if (zapPath === 'zap' && nsec && zapSettings.creatorPubkey && lnurlParams.allowsNostr && lnurlParams.nostrPubkey) {
-        const [username, domain] = zapSettings.creatorLightningAddress.split('@');
-        const lnurl = username && domain
-          ? encodeLnurl(`https://${domain}/.well-known/lnurlp/${username}`)
-          : undefined;
+      if (
+        zapPath === 'zap' &&
+        nsec &&
+        zapSettings.creatorPubkey &&
+        lnurlParams.allowsNostr &&
+        lnurlParams.nostrPubkey
+      ) {
+        const [username, domain] =
+          zapSettings.creatorLightningAddress.split('@');
+        const lnurl =
+          username && domain
+            ? encodeLnurl(`https://${domain}/.well-known/lnurlp/${username}`)
+            : undefined;
         const params = buildZapRequestParams(
           zapSettings.creatorPubkey,
           relays,
@@ -178,7 +199,8 @@ export default function ZapModal({ onClose }: Props) {
         zapReceiptPubkey,
       });
 
-      await openShell(`lightning:${bolt11}`);
+      // Best-effort: open the user's Lightning wallet. Not fatal if no handler is registered.
+      openShell(`lightning:${bolt11}`).catch(() => {});
     } catch (e) {
       setModalState({ phase: 'error', message: (e as Error).message });
     }
@@ -239,7 +261,11 @@ export default function ZapModal({ onClose }: Props) {
         if (receiptJson) {
           if (!receiptPubkey) {
             // Receipt arrived but no key to verify against — fail safe rather than silently succeed
-            setModalState({ phase: 'error', message: 'Zap receipt unverifiable: LNURL endpoint missing nostrPubkey' });
+            setModalState({
+              phase: 'error',
+              message:
+                'Zap receipt unverifiable: LNURL endpoint missing nostrPubkey',
+            });
             return;
           }
           const receipt = JSON.parse(receiptJson);
@@ -282,7 +308,11 @@ export default function ZapModal({ onClose }: Props) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const canZap = lnurlParams?.allowsNostr && !!lnurlParams?.nostrPubkey && !!zapSettings.creatorPubkey && !!nsec;
+  const canZap =
+    lnurlParams?.allowsNostr &&
+    !!lnurlParams?.nostrPubkey &&
+    !!zapSettings.creatorPubkey &&
+    !!nsec;
   const commentMax = lnurlParams?.commentAllowed ?? 0;
 
   return (
@@ -380,31 +410,45 @@ export default function ZapModal({ onClose }: Props) {
           </div>
         )}
 
-        {/* Paying state — deeplink opened */}
+        {/* Paying state — QR + deeplink */}
         {modalState.phase === 'paying' && (
           <div className='flex flex-col items-center gap-4 py-4'>
-            <Zap className='h-10 w-10 text-amber-500' />
-            <p className='text-sm font-bold text-zinc-900 dark:text-zinc-50'>
-              Lightning invoice opened
-            </p>
+            <div className='rounded-2xl bg-white p-3 shadow-sm dark:bg-zinc-100'>
+              <QRCodeSVG
+                value={`lightning:${modalState.bolt11}`}
+                size={200}
+                level='M'
+              />
+            </div>
             <p className='text-center text-xs text-zinc-500'>
-              Your wallet app should open automatically. If not, copy the
-              invoice below.
+              Scan with any Lightning wallet, or tap &quot;Open Wallet&quot; to
+              launch an installed app.
             </p>
-            <button
-              onClick={handleCopyBolt11}
-              className='flex items-center gap-2 rounded-xl bg-zinc-100 px-5 py-2.5 text-sm font-bold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
-            >
-              {copied ? (
-                <Check className='h-4 w-4 text-emerald-500' />
-              ) : (
-                <Copy className='h-4 w-4' />
-              )}
-              {copied ? 'Copied!' : 'Copy Invoice'}
-            </button>
+            <div className='flex w-full gap-2'>
+              <button
+                onClick={() =>
+                  openShell(`lightning:${modalState.bolt11}`).catch(() => {})
+                }
+                className='flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-amber-600'
+              >
+                <Zap className='h-4 w-4' />
+                Open Wallet
+              </button>
+              <button
+                onClick={handleCopyBolt11}
+                className='flex items-center gap-2 rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-bold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
+              >
+                {copied ? (
+                  <Check className='h-4 w-4 text-emerald-500' />
+                ) : (
+                  <Copy className='h-4 w-4' />
+                )}
+                {copied ? 'Copied!' : 'Copy'}
+              </button>
+            </div>
             <button
               onClick={handleIPayd}
-              className='mt-2 w-full rounded-xl bg-amber-500 py-3 text-sm font-bold text-white hover:bg-amber-600'
+              className='w-full rounded-xl bg-zinc-100 py-3 text-sm font-bold text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700'
             >
               I paid ⚡
             </button>
