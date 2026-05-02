@@ -1,4 +1,4 @@
-use nostr::nip57::ZapRequestData;
+use nostr::nips::nip57::ZapRequestData;
 use nostr::{EventBuilder, EventId, Filter, JsonUtil, Keys, Kind, RelayUrl};
 use nostr_sdk::Client;
 use serde::Deserialize;
@@ -51,7 +51,7 @@ pub async fn sign_zap_request(nsec: String, params: ZapRequestParams) -> Result<
         .sign_with_keys(&keys)
         .map_err(|e| e.to_string())?;
 
-    event.as_json().map_err(|e| e.to_string())
+    Ok(event.as_json())
 }
 
 #[tauri::command]
@@ -83,7 +83,7 @@ pub async fn fetch_zap_receipt(
 
     let receipt = events.into_iter().next();
     match receipt {
-        Some(e) => Ok(Some(e.as_json().map_err(|e| e.to_string())?)),
+        Some(e) => Ok(Some(e.as_json())),
         None => Ok(None),
     }
 }
