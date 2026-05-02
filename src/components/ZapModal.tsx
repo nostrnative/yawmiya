@@ -66,6 +66,12 @@ export default function ZapModal({ onClose }: Props) {
 
   const pollAbortRef = useRef<boolean>(false);
 
+  const payingBolt11 = modalState.phase === 'paying' ? modalState.bolt11 : null;
+  const payingSignedZapRequestJson =
+    modalState.phase === 'paying' ? modalState.signedZapRequestJson : null;
+  const payingZapReceiptPubkey =
+    modalState.phase === 'paying' ? modalState.zapReceiptPubkey : null;
+
   const effectiveAmount = customAmount ? parseInt(customAmount, 10) : amount;
   const amountMsats = effectiveAmount * 1000;
 
@@ -111,6 +117,79 @@ export default function ZapModal({ onClose }: Props) {
       pollAbortRef.current = true;
     };
   }, []);
+
+  // Background receipt poll while the paying phase QR is shown.
+  // Fires only on the zap path (signedZapRequestJson present).
+  // Stops automatically when the phase changes or the modal unmounts.
+  useEffect(() => {
+    if (!payingBolt11 || !payingSignedZapRequestJson) return;
+    const bolt11 = payingBolt11;
+    const signedZapRequestJson = payingSignedZapRequestJson;
+    const zapReceiptPubkey = payingZapReceiptPubkey;
+
+    let zapRequestEvent: { id: string } | null = null;
+    try {
+      zapRequestEvent = JSON.parse(signedZapRequestJson);
+    } catch {
+      return;
+    }
+    if (!zapRequestEvent?.id) return;
+
+    const eventId = zapRequestEvent.id;
+    let alive = true;
+
+    const poll = async () => {
+      while (alive) {
+        try {
+          const receiptJson = await nostrApi.fetchZapReceipt(
+            eventId,
+            getAllRelays()
+          );
+          if (!alive) return;
+          if (receiptJson) {
+            if (!zapReceiptPubkey) {
+              setModalState({
+                phase: 'error',
+                message:
+                  'Zap receipt unverifiable: LNURL endpoint missing nostrPubkey',
+              });
+              return;
+            }
+            const receipt = JSON.parse(receiptJson);
+            const valid = verifyZapReceipt(
+              receipt,
+              signedZapRequestJson,
+              bolt11,
+              zapReceiptPubkey
+            );
+            setModalState(
+              valid
+                ? { phase: 'success' }
+                : {
+                    phase: 'error',
+                    message: 'Zap receipt verification failed',
+                  }
+            );
+            return;
+          }
+          // No receipt yet — fetchZapReceipt waited ~60s; loop and try again.
+        } catch {
+          if (!alive) return;
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
+    };
+
+    poll();
+    return () => {
+      alive = false;
+    };
+  }, [
+    payingBolt11,
+    payingSignedZapRequestJson,
+    payingZapReceiptPubkey,
+    getAllRelays,
+  ]);
 
   const fiatLabel = (sats: number) => {
     if (!btcUsd) return null;
@@ -452,6 +531,12 @@ export default function ZapModal({ onClose }: Props) {
             >
               I paid ⚡
             </button>
+            {modalState.signedZapRequestJson && (
+              <p className='flex items-center gap-1.5 text-xs text-zinc-400'>
+                <Loader2 className='h-3 w-3 animate-spin' />
+                Checking for payment…
+              </p>
+            )}
             <button
               onClick={onClose}
               className='text-xs text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
