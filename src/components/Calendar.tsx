@@ -33,7 +33,6 @@ import { useCalendars } from '@/hooks/useCalendars';
 import { useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
 import CalendarSwitcher from './CalendarSwitcher';
-import ZapButton from './ZapButton';
 import EditEventModal from './EditEventModal';
 import ViewEventModal from './ViewEventModal';
 import MonthView from './views/MonthView';
@@ -297,7 +296,6 @@ export default function Calendar() {
                     <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
                   )}
                 </button>
-                <ZapButton />
                 <button
                   onClick={() => navigate('/settings')}
                   className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -386,7 +384,7 @@ export default function Calendar() {
                 ))}
               </div>
 
-              {/* Desktop Only: Notifications, Zap & Settings */}
+              {/* Desktop Only: Notifications & Settings */}
               <div className='hidden items-center gap-2 xl:flex'>
                 <button
                   onClick={() => navigate('/notifications')}
@@ -397,7 +395,6 @@ export default function Calendar() {
                     <span className='absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500' />
                   )}
                 </button>
-                <ZapButton />
                 <button
                   onClick={() => navigate('/settings')}
                   className='rounded-md p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'

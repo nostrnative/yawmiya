@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 
 import { SettingItem } from './settings/shared';
+import ZapButton from './ZapButton';
 import LoginForm from './accounts/LoginForm';
 
 export default function Settings() {
@@ -93,6 +94,9 @@ export default function Settings() {
             <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
               Settings
             </h2>
+            <div className='ml-auto'>
+              <ZapButton />
+            </div>
           </div>
         </div>
       </div>
