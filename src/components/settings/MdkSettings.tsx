@@ -23,20 +23,24 @@ export function MdkSettings({ onBack }: MdkSettingsProps) {
   };
 
   return (
-    <div className='flex h-full flex-col bg-zinc-50 dark:bg-zinc-950'>
-      <div className='sticky top-0 z-10 flex items-center gap-4 border-b border-zinc-100 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900'>
-        <button
-          onClick={onBack}
-          className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
-        >
-          <ChevronLeft className='h-6 w-6' />
-        </button>
-        <h2 className='text-xl font-bold text-zinc-900 dark:text-zinc-50'>
-          Invisible Events
-        </h2>
+    <div className='h-full overflow-y-auto'>
+      <div className='sticky top-0 z-20 bg-zinc-50 dark:bg-zinc-900'>
+        <div className='mx-auto max-w-3xl px-4'>
+          <div className='flex items-center gap-4 py-4'>
+            <button
+              onClick={onBack}
+              className='rounded-full p-2 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            >
+              <ChevronLeft className='h-6 w-6' />
+            </button>
+            <h2 className='text-2xl font-bold text-zinc-900 dark:text-zinc-50'>
+              Invisible Events
+            </h2>
+          </div>
+        </div>
       </div>
 
-      <div className='flex-1 space-y-6 overflow-y-auto p-4'>
+      <div className='mx-auto max-w-3xl space-y-6 px-4 pb-10'>
         <div className='rounded-2xl border border-zinc-100 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900'>
           <div className='mb-4 flex items-center justify-between'>
             <div className='flex items-center gap-3'>

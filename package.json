@@ -47,7 +47,7 @@
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^2.0.0",
     "tailwindcss-animate": "^1.0.7",
-    "tauri-plugin-nostrnative": "^0.1.6",
+    "tauri-plugin-nostrnative": "file:../nostrnative",
     "zod": "^3.23.0",
     "zustand": "^4.5.0"
   },

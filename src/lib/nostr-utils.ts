@@ -29,6 +29,7 @@ export interface ParsedEvent {
   isPending?: boolean;
   oldEventId?: string;
   is_invisible?: boolean;
+  needsDecryption?: boolean;
 }
 
 export interface ParsedCalendar {
@@ -126,9 +127,17 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     }
   }
 
-  // For non-private events, use content as description (standard Nostr behavior).
-  // For private events, content is NIP-04 encrypted — use the description tag instead.
-  if (!event.is_private && !description) {
+  // For private events, tags contain encrypted ciphertext — use placeholders.
+  // Decryption happens asynchronously via a separate decrypt query.
+  // We only use the placeholder if the title hasn't been decrypted yet.
+  const needsDecryption =
+    event.is_private && (!title || title === 'Private Event');
+  if (event.is_private && needsDecryption) {
+    title = 'Private Event';
+    description = '';
+    location = '';
+  } else if (!description && !event.is_private) {
+    // For non-private events, use content as description (standard Nostr behavior).
     description = event.content;
   }
 
@@ -161,6 +170,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     emailServicePayment,
     rawTags: event.tags,
     is_invisible: event.is_invisible,
+    needsDecryption,
   };
 }
 

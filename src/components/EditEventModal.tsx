@@ -244,6 +244,7 @@ export default function EditEventModal({
     repeatFreq,
     repeatUntil,
     isPrivate,
+    isInvisible,
     eventType,
     startDateStr,
     startTimeStr,
@@ -774,8 +775,13 @@ export default function EditEventModal({
                     <Ghost className='h-4 w-4' />
                   </div>
                   <div className='flex flex-col'>
-                    <span className='text-sm font-semibold'>
+                    <span className='flex items-center gap-1.5 text-sm font-semibold'>
                       {isInvisible ? 'Invisible Event' : 'Visible Event'}
+                      {isInvisible && (
+                        <span className='rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold tracking-widest text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'>
+                          beta
+                        </span>
+                      )}
                     </span>
                     <span className='text-xs text-zinc-500'>
                       {isEdit

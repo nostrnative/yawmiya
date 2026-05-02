@@ -97,7 +97,10 @@ function toNostrEvent(data: EventData) {
   // Add a placeholder title tag so parseNostrEvent has something to display,
   // and clear the encrypted content so it doesn't leak into the description.
   const tags = isPrivate
-    ? [...(data.tags || []), ['title', 'Private Event']]
+    ? [
+        ...(data.tags || []).filter((t) => t[0] !== 'title'),
+        ['title', 'Private Event'],
+      ]
     : data.tags;
 
   return {

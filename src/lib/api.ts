@@ -74,8 +74,8 @@ export interface UserProfile {
 }
 
 export const nostrApi = {
-  verifyNsec: async (nsec: string): Promise<string> => {
-    return await nostr.verifyNsec(nsec.trim());
+  verifyNsec: async (nsec: string, clientNsec?: string): Promise<string> => {
+    return await nostr.verifyNsec(nsec.trim(), { clientNsec });
   },
 
   parsePubkey: async (pubkey: string): Promise<string> => {
@@ -106,13 +106,19 @@ export const nostrApi = {
     filters?: any[]
   ): Promise<NostrEvent[]> => {
     return await nostr.fetchCalendarEvents(pubkey, relays, {
-      nsec,
+      key: nsec,
       rangeStart,
       rangeEnd,
       authors,
       clientNsec,
       filters,
     });
+  },
+
+  deriveCalendarKeys: async (
+    deviceKeyHex: string
+  ): Promise<{ public_key: string; secret_key: string }> => {
+    return await nostr.deriveCalendarKeys(deviceKeyHex);
   },
 
   publishEvent: async (
@@ -217,6 +223,28 @@ export const nostrApi = {
     return await invoke('is_subscription_running');
   },
 
+  decryptPrivateEvents: async (
+    nsec: string,
+    relays: string[],
+    events: Array<{
+      id: string;
+      pubkey: string;
+      encrypted_title?: string;
+      encrypted_content?: string;
+      encrypted_location?: string;
+    }>,
+    clientNsec?: string
+  ): Promise<
+    Array<{
+      id: string;
+      title?: string;
+      description?: string;
+      location?: string;
+    }>
+  > => {
+    return await nostr.decryptPrivateEvents(nsec, relays, events, clientNsec);
+  },
+
   fetchCalendars: async (
     pubkey: string,
     relays: string[]
@@ -249,7 +277,7 @@ export const nostrApi = {
     clientNsec?: string
   ): Promise<NostrEvent[]> => {
     return await nostr.fetchCalendarContactLists(pubkey, relays, {
-      nsec,
+      key: nsec,
       clientNsec,
     });
   },
