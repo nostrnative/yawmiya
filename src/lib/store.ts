@@ -3,6 +3,9 @@ import { persist } from 'zustand/middleware';
 import { CalendarEventRequest } from './api';
 import { ParsedEvent } from './nostr-utils';
 
+export const DEFAULT_CREATOR_LIGHTNING_ADDRESS =
+  'gnarlyfinder777@walletofsatoshi.com';
+
 interface UserAccount {
   nsec: string | null;
   clientNsec: string | null;
@@ -204,7 +207,7 @@ export const useAppStore = create<AppState>()(
         privateEmails: [],
       },
       zapSettings: {
-        creatorLightningAddress: '',
+        creatorLightningAddress: DEFAULT_CREATOR_LIGHTNING_ADDRESS,
         creatorPubkey: '',
       },
 
@@ -456,7 +459,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'calendar-storage',
-      version: 3,
+      version: 4,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy migration handles arbitrary persisted shapes
       migrate: (persistedState: any, version: number) => {
         if (version === 0 || version === 1) {
@@ -509,7 +512,25 @@ export const useAppStore = create<AppState>()(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const s = persistedState as any;
           if (!s.zapSettings) {
-            s.zapSettings = { creatorLightningAddress: '', creatorPubkey: '' };
+            s.zapSettings = {
+              creatorLightningAddress: DEFAULT_CREATOR_LIGHTNING_ADDRESS,
+              creatorPubkey: '',
+            };
+          }
+        }
+        // v3 → v4: backfill the default creator lightning address for users
+        // who upgraded with an empty value.
+        if (version < 4) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const s = persistedState as any;
+          if (!s.zapSettings) {
+            s.zapSettings = {
+              creatorLightningAddress: DEFAULT_CREATOR_LIGHTNING_ADDRESS,
+              creatorPubkey: '',
+            };
+          } else if (!s.zapSettings.creatorLightningAddress) {
+            s.zapSettings.creatorLightningAddress =
+              DEFAULT_CREATOR_LIGHTNING_ADDRESS;
           }
         }
         return persistedState;

@@ -10,6 +10,15 @@ export interface LnurlPayParams {
 
 export interface LnurlInvoice {
   pr: string;
+  verify?: string;
+}
+
+export interface LnurlVerifyResponse {
+  status: 'OK' | 'ERROR';
+  settled: boolean;
+  preimage?: string | null;
+  pr?: string;
+  reason?: string;
 }
 
 export async function resolveLightningAddress(
@@ -47,7 +56,7 @@ export async function fetchInvoice(
   amountMsats: number,
   zapRequestJson?: string,
   comment?: string
-): Promise<string> {
+): Promise<LnurlInvoice> {
   const url = new URL(callbackUrl);
   url.searchParams.set('amount', String(amountMsats));
 
@@ -69,5 +78,19 @@ export async function fetchInvoice(
     throw new Error(data.reason || 'No bolt11 invoice in response');
   }
 
-  return data.pr as string;
+  return {
+    pr: data.pr as string,
+    verify: typeof data.verify === 'string' ? data.verify : undefined,
+  };
+}
+
+// LUD-21: poll the invoice's verify URL to learn whether it has been settled.
+// Returns true once the LNURL provider reports settled=true.
+export async function checkInvoicePaid(verifyUrl: string): Promise<boolean> {
+  const res = await fetch(verifyUrl);
+  if (!res.ok) {
+    throw new Error(`Verify endpoint returned ${res.status}`);
+  }
+  const data = (await res.json()) as LnurlVerifyResponse;
+  return data.status === 'OK' && data.settled === true;
 }

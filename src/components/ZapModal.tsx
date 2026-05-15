@@ -9,11 +9,12 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useAppStore } from '@/lib/store';
+import { useAppStore, DEFAULT_CREATOR_LIGHTNING_ADDRESS } from '@/lib/store';
 import { nostrApi } from '@/lib/api';
 import {
   resolveLightningAddress,
   fetchInvoice,
+  checkInvoicePaid,
   LnurlPayParams,
 } from '@/lib/lnurl';
 import {
@@ -32,6 +33,7 @@ type ModalState =
   | {
       phase: 'paying';
       bolt11: string;
+      verifyUrl: string | null;
       signedZapRequestJson: string | null;
       zapReceiptPubkey: string | null;
     }
@@ -67,6 +69,8 @@ export default function ZapModal({ onClose }: Props) {
   const pollAbortRef = useRef<boolean>(false);
 
   const payingBolt11 = modalState.phase === 'paying' ? modalState.bolt11 : null;
+  const payingVerifyUrl =
+    modalState.phase === 'paying' ? modalState.verifyUrl : null;
   const payingSignedZapRequestJson =
     modalState.phase === 'paying' ? modalState.signedZapRequestJson : null;
   const payingZapReceiptPubkey =
@@ -83,7 +87,8 @@ export default function ZapModal({ onClose }: Props) {
       setParamsError(null);
       try {
         const params = await resolveLightningAddress(
-          zapSettings.creatorLightningAddress
+          zapSettings.creatorLightningAddress ||
+            DEFAULT_CREATOR_LIGHTNING_ADDRESS
         );
         if (!cancelled) setLnurlParams(params);
         if (!params.allowsNostr || !params.nostrPubkey) {
@@ -191,6 +196,38 @@ export default function ZapModal({ onClose }: Props) {
     getAllRelays,
   ]);
 
+  // Background invoice poll for the lightning path via LUD-21 verify URL.
+  // Fires only when there is no zap request (zap path uses the receipt poll above)
+  // and the LNURL provider returned a verify URL with the invoice.
+  useEffect(() => {
+    if (!payingBolt11 || payingSignedZapRequestJson) return;
+    if (!payingVerifyUrl) return;
+
+    const verifyUrl = payingVerifyUrl;
+    let alive = true;
+
+    const poll = async () => {
+      while (alive) {
+        try {
+          const settled = await checkInvoicePaid(verifyUrl);
+          if (!alive) return;
+          if (settled) {
+            setModalState({ phase: 'success' });
+            return;
+          }
+        } catch {
+          if (!alive) return;
+        }
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    };
+
+    poll();
+    return () => {
+      alive = false;
+    };
+  }, [payingBolt11, payingSignedZapRequestJson, payingVerifyUrl]);
+
   const fiatLabel = (sats: number) => {
     if (!btcUsd) return null;
     const usd = (sats / 100_000_000) * btcUsd;
@@ -243,8 +280,10 @@ export default function ZapModal({ onClose }: Props) {
         lnurlParams.allowsNostr &&
         lnurlParams.nostrPubkey
       ) {
-        const [username, domain] =
-          zapSettings.creatorLightningAddress.split('@');
+        const [username, domain] = (
+          zapSettings.creatorLightningAddress ||
+          DEFAULT_CREATOR_LIGHTNING_ADDRESS
+        ).split('@');
         const lnurl =
           username && domain
             ? encodeLnurl(`https://${domain}/.well-known/lnurlp/${username}`)
@@ -261,7 +300,7 @@ export default function ZapModal({ onClose }: Props) {
         zapReceiptPubkey = lnurlParams.nostrPubkey;
       }
 
-      const bolt11 = await fetchInvoice(
+      const invoice = await fetchInvoice(
         lnurlParams.callback,
         amountMsats,
         signedZapRequestJson ?? undefined,
@@ -273,13 +312,14 @@ export default function ZapModal({ onClose }: Props) {
 
       setModalState({
         phase: 'paying',
-        bolt11,
+        bolt11: invoice.pr,
+        verifyUrl: invoice.verify ?? null,
         signedZapRequestJson,
         zapReceiptPubkey,
       });
 
       // Best-effort: open the user's Lightning wallet. Not fatal if no handler is registered.
-      openShell(`lightning:${bolt11}`).catch(() => {});
+      openShell(`lightning:${invoice.pr}`).catch(() => {});
     } catch (e) {
       setModalState({ phase: 'error', message: (e as Error).message });
     }
@@ -531,7 +571,7 @@ export default function ZapModal({ onClose }: Props) {
             >
               I paid ⚡
             </button>
-            {modalState.signedZapRequestJson && (
+            {(modalState.signedZapRequestJson || modalState.verifyUrl) && (
               <p className='flex items-center gap-1.5 text-xs text-zinc-400'>
                 <Loader2 className='h-3 w-3 animate-spin' />
                 Checking for payment…
