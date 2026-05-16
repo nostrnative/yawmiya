@@ -9,11 +9,7 @@ if [ ! -f "package.json" ]; then
     exit 1
 fi
 
-case "$(uname -s)" in
-    Darwin*) HOST_TAG="darwin-x86_64" ;;
-    *)       HOST_TAG="linux-x86_64" ;;
-esac
-TOOLCHAIN="${NDK_HOME}/toolchains/llvm/prebuilt/${HOST_TAG}"
+TOOLCHAIN="${NDK_HOME}/toolchains/llvm/prebuilt/darwin-x86_64"
 
 # Export RANLIB to fix OpenSSL build issue
 export RANLIB="${TOOLCHAIN}/bin/llvm-ranlib"
