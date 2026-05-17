@@ -2,6 +2,7 @@ mod email;
 mod mdk;
 mod reminders;
 mod subscription_service;
+mod zap;
 
 use mdk::{MdkManager, MdkSettings};
 use reminders::{ReminderManager, ReminderSettings};
@@ -240,6 +241,8 @@ pub fn run() {
             email::send_email,
             email::send_email_via_llm,
             email::send_email_via_service,
+            zap::sign_zap_request,
+            zap::fetch_zap_receipt,
             init_mdk,
             get_mdk_settings,
             update_mdk_settings,

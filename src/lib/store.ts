@@ -3,6 +3,9 @@ import { persist } from 'zustand/middleware';
 import { CalendarEventRequest } from './api';
 import { ParsedEvent } from './nostr-utils';
 
+export const DEFAULT_CREATOR_LIGHTNING_ADDRESS =
+  'gnarlyfinder777@walletofsatoshi.com';
+
 interface UserAccount {
   nsec: string | null;
   clientNsec: string | null;
@@ -68,6 +71,10 @@ interface AppState {
     publicEmails: string[];
     privateEmails: string[];
   };
+  zapSettings: {
+    creatorLightningAddress: string;
+    creatorPubkey: string;
+  };
 
   // Actions
   addAccount: (nsec: string, pubkey: string, clientNsec?: string) => void;
@@ -115,6 +122,7 @@ interface AppState {
   setPublicContactPubkeys: (pubkeys: string[]) => void;
   setPrivateContactPubkeys: (pubkeys: string[]) => void;
   setEmailSettings: (settings: Partial<AppState['emailSettings']>) => void;
+  setZapSettings: (settings: Partial<AppState['zapSettings']>) => void;
   setStatusFilters: (filters: UserAccount['statusFilters']) => void;
   getAllRelays: () => string[];
   logout: () => void;
@@ -197,6 +205,10 @@ export const useAppStore = create<AppState>()(
         },
         publicEmails: [],
         privateEmails: [],
+      },
+      zapSettings: {
+        creatorLightningAddress: DEFAULT_CREATOR_LIGHTNING_ADDRESS,
+        creatorPubkey: '',
       },
 
       // Actions
@@ -420,6 +432,11 @@ export const useAppStore = create<AppState>()(
           emailSettings: { ...state.emailSettings, ...settings },
         })),
 
+      setZapSettings: (settings) =>
+        set((state) => ({
+          zapSettings: { ...state.zapSettings, ...settings },
+        })),
+
       getAllRelays: () => {
         const state = get();
         const { accounts, activePubkey, localRelay, syncEnabled } = state;
@@ -442,7 +459,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'calendar-storage',
-      version: 2, // Increment version for migration
+      version: 4,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy migration handles arbitrary persisted shapes
       migrate: (persistedState: any, version: number) => {
         if (version === 0 || version === 1) {
@@ -488,6 +505,32 @@ export const useAppStore = create<AppState>()(
               selectedCalendarId: undefined,
               statusFilters: undefined,
             };
+          }
+        }
+        // v2 → v3: add zapSettings with empty defaults
+        if (version < 3) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const s = persistedState as any;
+          if (!s.zapSettings) {
+            s.zapSettings = {
+              creatorLightningAddress: DEFAULT_CREATOR_LIGHTNING_ADDRESS,
+              creatorPubkey: '',
+            };
+          }
+        }
+        // v3 → v4: backfill the default creator lightning address for users
+        // who upgraded with an empty value.
+        if (version < 4) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const s = persistedState as any;
+          if (!s.zapSettings) {
+            s.zapSettings = {
+              creatorLightningAddress: DEFAULT_CREATOR_LIGHTNING_ADDRESS,
+              creatorPubkey: '',
+            };
+          } else if (!s.zapSettings.creatorLightningAddress) {
+            s.zapSettings.creatorLightningAddress =
+              DEFAULT_CREATOR_LIGHTNING_ADDRESS;
           }
         }
         return persistedState;

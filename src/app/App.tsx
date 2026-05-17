@@ -25,6 +25,7 @@ import { EmailSettings } from '@/components/settings/EmailSettings';
 import { DataMigrationSettings } from '@/components/settings/DataMigrationSettings';
 import { AccountSettings } from '@/components/settings/AccountSettings';
 import { MdkSettings } from '@/components/settings/MdkSettings';
+import { ZapSettings } from '@/components/settings/ZapSettings';
 import { useCalendars } from '@/hooks/useCalendars';
 import ConfirmationModal from '@/components/shared/ConfirmationModal';
 
@@ -209,6 +210,7 @@ function AppContent() {
           <Route path='/settings/email' element={<EmailWrapper />} />
           <Route path='/settings/migration' element={<MigrationWrapper />} />
           <Route path='/settings/mdk' element={<MdkWrapper />} />
+          <Route path='/settings/zap' element={<ZapWrapper />} />
           <Route path='*' element={<Navigate to='/' replace />} />
         </Routes>
       </div>
@@ -478,6 +480,14 @@ function MdkWrapper() {
   return (
     <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
       <MdkSettings onBack={() => window.history.back()} />
+    </div>
+  );
+}
+
+function ZapWrapper() {
+  return (
+    <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
+      <ZapSettings onBack={() => window.history.back()} />
     </div>
   );
 }
