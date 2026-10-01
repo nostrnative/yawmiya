@@ -5,23 +5,23 @@ and a prototype NIP-46 signer (`../nostrnative/examples/dev_signer.rs`).
 
 ## What it covers
 
-| Scenario | Checks |
-| --- | --- |
-| `bunker_login` | Paste a `bunker://` URI, one `connect` with the secret, client authorized |
-| `identity_page` | Remote-signer badge, npub matches the signer, secret never rendered |
-| `local_relays` | Relay settings: add the test relay, remove public relays |
-| `create_public` / `create_private` | Signing and NIP-44 encryption go through the signer |
-| `views` | Week, Day, Year, Month render and show the event |
-| `restart_reconnect` | Force-stop + relaunch reconnects **without** the secret, decrypts private events, no repeated decrypt requests |
-| `cold_start_cycles` | Five force-stop + launch cycles with zero app crashes (guards the boot-receiver crash) |
-| `edit_event` / `delete_event` | Update and delete, deletion survives restart |
-| `slow_signer` | 6 s per request still completes |
-| `offline_signer` | Signer down: UI stays responsive, "queued" notice shown, event published once the signer is back |
-| `signer_denies` | User rejects in the signer: sticky "not saved" notice, event dropped, no crash |
-| `revoked_client` | Signer revokes the app: public data loads, private stays locked (no plaintext on disk), no crash |
-| `qr_pairing` | `nostrconnect://` QR decoded from the screen, signer pairs over public relays |
-| `local_key_account` | Generated nsec account works next to remote-signer accounts |
-| `switch_accounts` / `remove_accounts` | Switching and removing every account, state survives restart |
+| Scenario                              | Checks                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `bunker_login`                        | Paste a `bunker://` URI, one `connect` with the secret, client authorized                                      |
+| `identity_page`                       | Remote-signer badge, npub matches the signer, secret never rendered                                            |
+| `local_relays`                        | Relay settings: add the test relay, remove public relays                                                       |
+| `create_public` / `create_private`    | Signing and NIP-44 encryption go through the signer                                                            |
+| `views`                               | Week, Day, Year, Month render and show the event                                                               |
+| `restart_reconnect`                   | Force-stop + relaunch reconnects **without** the secret, decrypts private events, no repeated decrypt requests |
+| `cold_start_cycles`                   | Five force-stop + launch cycles with zero app crashes (guards the boot-receiver crash)                         |
+| `edit_event` / `delete_event`         | Update and delete, deletion survives restart                                                                   |
+| `slow_signer`                         | 6 s per request still completes                                                                                |
+| `offline_signer`                      | Signer down: UI stays responsive, "queued" notice shown, event published once the signer is back               |
+| `signer_denies`                       | User rejects in the signer: sticky "not saved" notice, event dropped, no crash                                 |
+| `revoked_client`                      | Signer revokes the app: public data loads, private stays locked (no plaintext on disk), no crash               |
+| `qr_pairing`                          | `nostrconnect://` QR decoded from the screen, signer pairs over public relays                                  |
+| `local_key_account`                   | Generated nsec account works next to remote-signer accounts                                                    |
+| `switch_accounts` / `remove_accounts` | Switching and removing every account, state survives restart                                                   |
 
 ## Running
 
