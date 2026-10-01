@@ -67,105 +67,102 @@ impl ReminderManager {
                 interval.tick().await;
             }
 
-            if let Ok(public_key) = PublicKey::from_hex(&pubkey_str) {
-                if let Ok(client) = self.get_client(&relays).await {
-                    let owned_filter = Filter::new()
-                        .authors(vec![public_key])
-                        .kinds([Kind::from(31922), Kind::from(31923)]);
+            if let Ok(public_key) = PublicKey::from_hex(&pubkey_str)
+                && let Ok(client) = self.get_client(&relays).await
+            {
+                let owned_filter = Filter::new()
+                    .authors(vec![public_key])
+                    .kinds([Kind::from(31922), Kind::from(31923)]);
 
-                    let invite_filter = Filter::new()
-                        .kinds([Kind::from(31922), Kind::from(31923)])
-                        .pubkey(public_key);
+                let invite_filter = Filter::new()
+                    .kinds([Kind::from(31922), Kind::from(31923)])
+                    .pubkey(public_key);
 
-                    let mut events: Vec<Event> = client
-                        .fetch_events(owned_filter, Duration::from_secs(10))
+                let mut events: Vec<Event> = client
+                    .fetch_events(owned_filter, Duration::from_secs(10))
+                    .await
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect();
+
+                if let Ok(invites) = client
+                    .fetch_events(invite_filter, Duration::from_secs(10))
+                    .await
+                {
+                    events.extend(invites);
+                }
+
+                if current_settings.only_contacts {
+                    let mut contact_pks = HashSet::new();
+                    contact_pks.insert(public_key);
+
+                    // Fetch contact list to filter invitations
+                    let contact_list_filter = Filter::new()
+                        .author(public_key)
+                        .kind(Kind::ContactList)
+                        .limit(1);
+
+                    if let Ok(contacts) = client
+                        .fetch_events(contact_list_filter, Duration::from_secs(5))
                         .await
-                        .unwrap_or_default()
-                        .into_iter()
-                        .collect();
-
-                    if let Ok(invites) = client
-                        .fetch_events(invite_filter, Duration::from_secs(10))
-                        .await
+                        && let Some(contact_event) = contacts.first()
                     {
-                        events.extend(invites);
+                        for tag in contact_event.tags.iter() {
+                            let t = tag.clone().to_vec();
+                            if t.len() >= 2
+                                && t[0] == "p"
+                                && let Ok(pk) = PublicKey::from_hex(&t[1])
+                            {
+                                contact_pks.insert(pk);
+                            }
+                        }
                     }
 
-                    if current_settings.only_contacts {
-                        let mut contact_pks = HashSet::new();
-                        contact_pks.insert(public_key);
+                    events.retain(|e| {
+                        if e.pubkey == public_key {
+                            return true;
+                        }
+                        contact_pks.contains(&e.pubkey)
+                    });
+                }
 
-                        // Fetch contact list to filter invitations
-                        let contact_list_filter = Filter::new()
-                            .author(public_key)
-                            .kind(Kind::ContactList)
-                            .limit(1);
+                if !events.is_empty() {
+                    let now = Timestamp::now().as_secs();
+                    let mut notified = self.notified_events.write().await;
 
-                        if let Ok(contacts) = client
-                            .fetch_events(contact_list_filter, Duration::from_secs(5))
-                            .await
-                        {
-                            if let Some(contact_event) = contacts.first() {
-                                for tag in contact_event.tags.iter() {
-                                    let t = tag.clone().to_vec();
-                                    if t.len() >= 2 && t[0] == "p" {
-                                        if let Ok(pk) = PublicKey::from_hex(&t[1]) {
-                                            contact_pks.insert(pk);
-                                        }
-                                    }
+                    for event in events {
+                        let mut start_time: Option<u64> = None;
+                        let mut reminder_minutes: Option<u64> = None;
+                        let mut title = "Untitled Event".to_string();
+
+                        for tag in event.tags.iter() {
+                            let t = tag.clone().to_vec();
+                            if t.len() >= 2 {
+                                match t[0].as_str() {
+                                    "start" => start_time = t[1].parse().ok(),
+                                    "reminder" => reminder_minutes = t[1].parse().ok(),
+                                    "title" => title = t[1].clone(),
+                                    _ => {}
                                 }
                             }
                         }
 
-                        events.retain(|e| {
-                            if e.pubkey == public_key {
-                                return true;
-                            }
-                            contact_pks.contains(&e.pubkey)
-                        });
-                    }
+                        if let (Some(start), Some(reminder)) = (start_time, reminder_minutes) {
+                            let reminder_time = start.saturating_sub(reminder * 60);
+                            let event_id = event.id.to_hex();
 
-                    if !events.is_empty() {
-                        let now = Timestamp::now().as_secs();
-                        let mut notified = self.notified_events.write().await;
+                            if now >= reminder_time
+                                && now < start + 300
+                                && !notified.contains(&event_id)
+                            {
+                                let _ = app
+                                    .notification()
+                                    .builder()
+                                    .title("Event Reminder")
+                                    .body(format!("'{}' starts in {} minutes!", title, reminder))
+                                    .show();
 
-                        for event in events {
-                            let mut start_time: Option<u64> = None;
-                            let mut reminder_minutes: Option<u64> = None;
-                            let mut title = "Untitled Event".to_string();
-
-                            for tag in event.tags.iter() {
-                                let t = tag.clone().to_vec();
-                                if t.len() >= 2 {
-                                    match t[0].as_str() {
-                                        "start" => start_time = t[1].parse().ok(),
-                                        "reminder" => reminder_minutes = t[1].parse().ok(),
-                                        "title" => title = t[1].clone(),
-                                        _ => {}
-                                    }
-                                }
-                            }
-
-                            if let (Some(start), Some(reminder)) = (start_time, reminder_minutes) {
-                                let reminder_time = start.saturating_sub(reminder * 60);
-                                let event_id = event.id.to_hex();
-
-                                if now >= reminder_time
-                                    && now < start + 300
-                                    && !notified.contains(&event_id)
-                                {
-                                    let _ = app
-                                        .notification()
-                                        .builder()
-                                        .title("Event Reminder")
-                                        .body(format!(
-                                            "'{}' starts in {} minutes!",
-                                            title, reminder
-                                        ))
-                                        .show();
-
-                                    notified.insert(event_id);
-                                }
+                                notified.insert(event_id);
                             }
                         }
                     }

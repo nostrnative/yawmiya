@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useAppStore } from '@/lib/store';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { nostrApi, UserProfile } from '@/lib/api';
+import { isRemoteSigner } from '@/lib/signer';
+import { clearDecryptCache } from '@/hooks/events/decrypt-private';
 import { User, Trash2, CheckCircle2, Plus, X } from 'lucide-react';
 import { SettingPage } from './shared';
 import ConfirmationModal from '../shared/ConfirmationModal';
@@ -42,6 +44,14 @@ export function AccountSettings({ onBack }: AccountSettingsProps) {
 
   const handleConfirmDelete = () => {
     if (confirmDelete) {
+      const removed = accounts[confirmDelete];
+      if (removed?.nsec && isRemoteSigner(removed.nsec)) {
+        // Best effort: drop the cached NIP-46 session for this signer.
+        nostrApi
+          .bunkerDisconnect(removed.nsec, removed.clientNsec ?? undefined)
+          .catch(() => undefined);
+      }
+      clearDecryptCache(confirmDelete);
       removeAccount(confirmDelete);
       queryClient.clear();
       setConfirmDelete(null);

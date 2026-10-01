@@ -635,10 +635,9 @@ export default function MonthView({
                         <div className='flex min-w-0 flex-1 items-center gap-0.5 truncate font-medium sm:gap-1'>
                           {(isStartDay || !isMultiDay) && (
                             <>
-                              {event.reminderMinutes &&
-                                event.reminderMinutes > 0 && (
-                                  <Bell className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />
-                                )}
+                              {(event.reminderMinutes ?? 0) > 0 && (
+                                <Bell className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />
+                              )}
                               <span className='truncate'>{event.title}</span>
                               {event.parent && (
                                 <Repeat className='h-2.5 w-2.5 flex-shrink-0 opacity-70' />

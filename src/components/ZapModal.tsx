@@ -53,6 +53,9 @@ interface Props {
 export default function ZapModal({ onClose }: Props) {
   const { accounts, activePubkey, zapSettings, getAllRelays } = useAppStore();
   const nsec = activePubkey ? (accounts[activePubkey]?.nsec ?? null) : null;
+  const clientNsec = activePubkey
+    ? (accounts[activePubkey]?.clientNsec ?? undefined)
+    : undefined;
   const relays = getAllRelays();
 
   const [amount, setAmount] = useState<number>(21);
@@ -296,7 +299,11 @@ export default function ZapModal({ onClose }: Props) {
           undefined,
           lnurl
         );
-        signedZapRequestJson = await nostrApi.signZapRequest(nsec, params);
+        signedZapRequestJson = await nostrApi.signZapRequest(
+          nsec,
+          params,
+          clientNsec
+        );
         zapReceiptPubkey = lnurlParams.nostrPubkey;
       }
 

@@ -48,7 +48,7 @@ class YawmiyaService : Service() {
         Log.d(TAG, "Service onCreate")
 
         createNotificationChannel()
-        startForeground()
+        if (!startForeground()) return
 
         handler = Handler(Looper.getMainLooper())
 
@@ -180,9 +180,28 @@ class YawmiyaService : Service() {
         }
     }
     
-    private fun startForeground() {
+    /** Returns false when the system refused foreground promotion. */
+    private fun startForeground(): Boolean {
         val notification = createNotification()
-        startForeground(1, notification)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    1,
+                    notification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING
+                )
+            } else {
+                startForeground(1, notification)
+            }
+            true
+        } catch (e: Exception) {
+            // Promotion refused (background start restrictions, missing
+            // notification permission, ...). Stop instead of letting the
+            // system kill the process for not calling startForeground in time.
+            Log.w(TAG, "Could not enter foreground, stopping service: ${e.message}")
+            stopSelf()
+            false
+        }
     }
 
     private fun createNotification(): Notification {

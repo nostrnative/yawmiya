@@ -1,7 +1,7 @@
+use ::nostr::event::builder::EventBuilder;
+use ::nostr::{Event, Keys, Kind, RelayUrl, Tag, TagKind};
 use mdk_core::prelude::*;
 use mdk_sqlite_storage::MdkSqliteStorage;
-use nostr::event::builder::EventBuilder;
-use nostr::{Event, Keys, Kind, RelayUrl, Tag, TagKind};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -268,7 +268,7 @@ impl MdkManager {
 
         if let Some(p_tags) = req.p_tags {
             for p in p_tags {
-                if let Ok(pk) = nostr::PublicKey::from_hex(&p) {
+                if let Ok(pk) = ::nostr::PublicKey::from_hex(&p) {
                     tags.push(Tag::public_key(pk));
                 }
             }

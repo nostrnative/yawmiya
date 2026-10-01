@@ -10,6 +10,7 @@ import { useAppStore } from '@/lib/store';
 import Settings from '@/components/Settings';
 import Calendar from '@/components/Calendar';
 import { nostrApi } from '@/lib/api';
+import { isRemoteSigner } from '@/lib/signer';
 import { useBackgroundSubscription } from '@/hooks/useBackgroundSubscription';
 import RealtimeNotifications from '@/components/RealtimeNotifications';
 
@@ -168,7 +169,7 @@ function AppContent() {
   ]);
 
   useEffect(() => {
-    if (nsec && !nsec.startsWith('bunker://')) {
+    if (nsec && !isRemoteSigner(nsec)) {
       nostrApi.initMdk(nsec).catch(console.error);
     }
   }, [nsec]);

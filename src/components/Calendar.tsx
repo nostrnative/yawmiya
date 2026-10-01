@@ -29,6 +29,7 @@ import { useAppStore } from '@/lib/store';
 import { ParsedEvent } from '@/lib/nostr-utils';
 import { useEvents } from '@/hooks/events';
 import { CalendarEventRequest } from '@/lib/api';
+import { classifySignerError } from '@/lib/signer';
 import { useCalendars } from '@/hooks/useCalendars';
 import { useNotifications } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
@@ -134,20 +135,45 @@ export default function Calendar() {
     setShowCreateModal(true);
   };
 
+  const [publishNotice, setPublishNotice] = useState<{
+    text: string;
+    sticky: boolean;
+  } | null>(null);
+  const removePendingEvent = useAppStore((s) => s.removePendingEvent);
+
+  useEffect(() => {
+    // Errors the user must act on stay until dismissed.
+    if (!publishNotice || publishNotice.sticky) return;
+    const t = setTimeout(() => setPublishNotice(null), 20_000);
+    return () => clearTimeout(t);
+  }, [publishNotice]);
+
   const handleEventPublished = async (
     eventsToPublish: CalendarEventRequest[]
   ) => {
-    // Publish all events
-    try {
-      // Close modal immediately for optimistic UI
-      setShowCreateModal(false);
-      // Then trigger background publish
-      publishEvents(eventsToPublish).catch((e: Error) => {
-        console.error('Background publish failed (will retry):', e);
-      });
-    } catch (e) {
-      console.error('Failed to initiate publish', e);
-    }
+    // Close modal immediately for optimistic UI, publish in the background.
+    setShowCreateModal(false);
+    publishEvents(eventsToPublish).catch((e: unknown) => {
+      const label =
+        eventsToPublish.length === 1
+          ? `"${eventsToPublish[0].title}"`
+          : `${eventsToPublish.length} events`;
+      if (classifySignerError(e) === 'rejected') {
+        // The signer said no: retrying would only ask again.
+        for (const ev of eventsToPublish) {
+          if (ev.identifier) removePendingEvent(ev.identifier);
+        }
+        setPublishNotice({
+          text: `${label} was not saved: your signer rejected the request.`,
+          sticky: true,
+        });
+      } else {
+        setPublishNotice({
+          text: `${label} is saved on this device and will be published when your signer is reachable.`,
+          sticky: false,
+        });
+      }
+    });
   };
 
   const handleEventDeleted = async (id: string | string[]) => {
@@ -199,6 +225,22 @@ export default function Calendar() {
 
   return (
     <div className='flex h-full w-full bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50'>
+      {publishNotice && (
+        <div
+          role='alert'
+          className='fixed inset-x-4 bottom-6 z-[60] mx-auto flex max-w-md items-start gap-3 rounded-2xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-2xl dark:bg-zinc-100 dark:text-zinc-900'
+        >
+          <span className='flex-1'>{publishNotice.text}</span>
+          <button
+            type='button'
+            aria-label='Dismiss'
+            onClick={() => setPublishNotice(null)}
+            className='font-bold opacity-70 hover:opacity-100'
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {/* Desktop Sidebar */}
       {!isSidebarCollapsed && (
         <div className='hidden w-64 flex-col border-r border-zinc-200 lg:flex dark:border-zinc-800'>

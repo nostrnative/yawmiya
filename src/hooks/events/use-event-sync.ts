@@ -15,7 +15,10 @@ export function useEventSync(
   pubkey: string | null,
   selectedContactPubkeys: string[],
   pendingEvents: CalendarEventRequest[],
-  publishMutation: { mutate: (events: CalendarEventRequest[]) => void },
+  publishMutation: {
+    mutate: (events: CalendarEventRequest[]) => void;
+    isPending: boolean;
+  },
   nsec: string | null
 ) {
   const queryClient = useQueryClient();
@@ -60,10 +63,15 @@ export function useEventSync(
 
   // Retry pending events
   useEffect(() => {
-    if (pendingEvents.length === 0 || !nsec) return;
+    // Never retry while a publish is in flight: a remote signer can take
+    // longer than the retry delay to approve, and a second request would
+    // prompt the user twice for the same event.
+    if (pendingEvents.length === 0 || !nsec || publishMutation.isPending) {
+      return;
+    }
 
     const timer = setTimeout(() => {
-      publishMutation.mutate(pendingEvents);
+      if (!publishMutation.isPending) publishMutation.mutate(pendingEvents);
     }, PENDING_RETRY_DELAY_MS);
 
     return () => clearTimeout(timer);

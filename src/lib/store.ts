@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CalendarEventRequest } from './api';
-import { ParsedEvent } from './nostr-utils';
+import { ParsedEvent, redactPrivateEvent } from './nostr-utils';
 
 export const DEFAULT_CREATOR_LIGHTNING_ADDRESS =
   'gnarlyfinder777@walletofsatoshi.com';
@@ -460,6 +460,20 @@ export const useAppStore = create<AppState>()(
     {
       name: 'calendar-storage',
       version: 4,
+      // Never write decrypted private-event plaintext to disk: it is
+      // re-decrypted (with the key or remote signer) after a restart.
+      partialize: (state) => ({
+        ...state,
+        accounts: Object.fromEntries(
+          Object.entries(state.accounts).map(([pk, account]) => [
+            pk,
+            {
+              ...account,
+              cachedEvents: account.cachedEvents.map(redactPrivateEvent),
+            },
+          ])
+        ),
+      }),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy migration handles arbitrary persisted shapes
       migrate: (persistedState: any, version: number) => {
         if (version === 0 || version === 1) {

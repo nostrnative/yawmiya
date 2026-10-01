@@ -144,11 +144,10 @@ impl SubscriptionService {
                 !is_running || client_guard.is_none()
             };
 
-            if needs_restart {
-                if let Err(_e) = self.start_subscription(app.clone(), &settings).await {
-                    // Wait longer before retrying on error
-                    tokio::time::sleep(Duration::from_secs(30)).await;
-                }
+            if needs_restart && let Err(_e) = self.start_subscription(app.clone(), &settings).await
+            {
+                // Wait longer before retrying on error
+                tokio::time::sleep(Duration::from_secs(30)).await;
             }
         }
     }
@@ -310,12 +309,12 @@ impl SubscriptionService {
                                     // For replaceable events, skip if we already notified
                                     // for a newer version of the same event address
                                     if let Some(ref addr) = address_key {
-                                        if let Some(&prev_ts) = processed.get(addr) {
-                                            if created_at <= prev_ts {
-                                                // Older or same version, skip
-                                                processed.insert(event_id.clone(), created_at);
-                                                continue;
-                                            }
+                                        if let Some(&prev_ts) = processed.get(addr)
+                                            && created_at <= prev_ts
+                                        {
+                                            // Older or same version, skip
+                                            processed.insert(event_id.clone(), created_at);
+                                            continue;
                                         }
                                         processed.insert(addr.clone(), created_at);
                                     }
@@ -336,12 +335,11 @@ impl SubscriptionService {
                                     }
                                 }
 
-                                if event.kind.as_u16() == 1059 {
-                                    if let Some(mdk_manager) =
+                                if event.kind.as_u16() == 1059
+                                    && let Some(mdk_manager) =
                                         app.try_state::<crate::mdk::MdkManager>()
-                                    {
-                                        let _ = mdk_manager.process_received_event(&event).await;
-                                    }
+                                {
+                                    let _ = mdk_manager.process_received_event(&event).await;
                                 }
 
                                 if let Some(calendar_notification) =
@@ -353,10 +351,9 @@ impl SubscriptionService {
                                         let settings = settings_state.read().await;
                                         if let Some(last_collected) =
                                             settings.last_notification_collected_at
+                                            && event.created_at.as_secs() <= last_collected
                                         {
-                                            if event.created_at.as_secs() <= last_collected {
-                                                should_notify = false;
-                                            }
+                                            should_notify = false;
                                         }
                                     }
 

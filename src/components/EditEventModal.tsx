@@ -706,10 +706,6 @@ export default function EditEventModal({
       // However, the user's request is to "repost", so we skip deletion here.
     }
 
-    console.log(
-      '[EditEventModal] Publishing events:',
-      JSON.stringify(eventsToPublish, null, 2)
-    );
     await onEventPublished(eventsToPublish);
     setIsSubmitting(false);
     onClose();

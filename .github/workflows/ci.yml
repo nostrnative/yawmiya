@@ -30,6 +30,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unit tests
+        run: npm test
+
   rust-fmt:
     name: Rust Format
     runs-on: ubuntu-latest

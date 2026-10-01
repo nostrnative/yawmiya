@@ -57,6 +57,22 @@ Yawmiya delivers a unified experience across Desktop, Web, and Mobile.
 | **Protocol** | Nostr (NIP-52)                                |
 | **State**    | Zustand, TanStack Query                       |
 
+## 🔐 Signing in with a signer app (NIP-46)
+
+You never have to paste your `nsec` into Yawmiya. On the login screen choose:
+
+- **Private key** – a local `nsec1…` (or generate a fresh identity).
+- **Bunker URL** – paste a `bunker://…` URI from Amber, nsec.app or any NIP-46
+  signer. Yawmiya performs the handshake once, stores the secret-less bunker
+  URI plus its own client key, and reuses that session for every signature,
+  encryption and zap request.
+- **Scan QR** – Yawmiya shows a `nostrconnect://` code; scan it in your signer
+  app and approve. No typing needed.
+
+Handshakes time out after 60 s and signing requests after 90 s with a readable
+error. Removing an account disconnects its signer session. Encrypted group
+features (MLS) need the raw key and stay off for remote-signer accounts.
+
 ## 🛠️ Getting Started
 
 ### Prerequisites

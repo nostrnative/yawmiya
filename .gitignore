@@ -39,3 +39,7 @@ android-keystore/
 *.sw?
 AGENTS.md
 docs
+
+# Android E2E run output
+e2e/android/artifacts/
+__pycache__/

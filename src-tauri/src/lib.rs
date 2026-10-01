@@ -1,16 +1,17 @@
 mod email;
 mod mdk;
+pub mod nostr;
 mod reminders;
 mod subscription_service;
 mod zap;
 
+use crate::nostr::calendar::calendar_sync::{SyncManager, SyncSettings};
 use mdk::{MdkManager, MdkSettings};
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;
 use subscription_service::{SubscriptionService, SubscriptionSettings};
 #[cfg(desktop)]
 use tauri::Manager;
-use tauri_plugin_nostrnative::calendar::calendar_sync::{SyncManager, SyncSettings};
 use tokio::sync::RwLock;
 
 #[derive(Clone)]
@@ -24,10 +25,11 @@ async fn init_mdk(
     manager: tauri::State<'_, MdkManager>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    if nsec.starts_with("bunker://") {
+    if crate::nostr::bunker::is_remote_signer(&nsec) {
+        // Remote signers cannot provide the raw key MDK needs; MLS features stay off.
         return Ok(());
     }
-    let keys = nostr::Keys::parse(&nsec).map_err(|e| e.to_string())?;
+    let keys = ::nostr::Keys::parse(nsec.trim()).map_err(|e| e.to_string())?;
     manager.init(&app, keys).await
 }
 
@@ -50,7 +52,7 @@ async fn send_invisible_event(
     month: String,
     event: mdk::CalendarEventRequest,
     manager: tauri::State<'_, MdkManager>,
-) -> Result<nostr::Event, String> {
+) -> Result<::nostr::Event, String> {
     manager.send_invisible_event(&month, event).await
 }
 
@@ -60,7 +62,7 @@ async fn update_invisible_event(
     old_identifier: String,
     event: mdk::CalendarEventRequest,
     manager: tauri::State<'_, MdkManager>,
-) -> Result<nostr::Event, String> {
+) -> Result<::nostr::Event, String> {
     manager
         .update_invisible_event(&month, &old_identifier, event)
         .await
@@ -70,13 +72,13 @@ async fn update_invisible_event(
 async fn fetch_invisible_events(
     month: String,
     manager: tauri::State<'_, MdkManager>,
-) -> Result<Vec<nostr::Event>, String> {
+) -> Result<Vec<::nostr::Event>, String> {
     manager.fetch_invisible_events(&month).await
 }
 
 #[tauri::command]
 async fn process_mdk_event(
-    event: nostr::Event,
+    event: ::nostr::Event,
     manager: tauri::State<'_, MdkManager>,
 ) -> Result<(), String> {
     manager.process_received_event(&event).await
@@ -165,7 +167,6 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_nostrnative::init())
         .manage(reminder_manager)
         .manage(sync_manager)
         .manage(sync_settings_state)
@@ -251,6 +252,42 @@ pub fn run() {
             fetch_invisible_events,
             delete_invisible_event,
             process_mdk_event,
+            // nostr: keys
+            crate::nostr::hex_to_npub,
+            crate::nostr::npub_to_hex,
+            crate::nostr::nsec_to_hex,
+            crate::nostr::generate_new_nsec,
+            crate::nostr::parse_pubkey,
+            crate::nostr::verify_nsec,
+            // nostr: NIP-46 remote signer
+            crate::nostr::bunker_connect,
+            crate::nostr::bunker_disconnect,
+            crate::nostr::bunker_take_auth_urls,
+            crate::nostr::nostrconnect_start,
+            crate::nostr::nostrconnect_poll,
+            crate::nostr::nostrconnect_cancel,
+            // nostr: calendar
+            crate::nostr::derive_calendar_keys,
+            crate::nostr::fetch_calendar_events,
+            crate::nostr::publish_batch_calendar_events,
+            crate::nostr::publish_calendar_event,
+            crate::nostr::delete_calendar_event,
+            crate::nostr::fetch_calendars,
+            crate::nostr::publish_calendar,
+            crate::nostr::delete_calendar,
+            crate::nostr::fetch_calendar_contact_lists,
+            crate::nostr::publish_calendar_contact_list,
+            crate::nostr::decrypt_private_events,
+            crate::nostr::fetch_rsvps,
+            crate::nostr::fetch_user_rsvps,
+            crate::nostr::fetch_received_rsvps,
+            crate::nostr::publish_rsvp,
+            // nostr: profile
+            crate::nostr::fetch_profiles,
+            crate::nostr::fetch_contact_list,
+            crate::nostr::update_contact_list,
+            // nostr: messages
+            crate::nostr::send_direct_message,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

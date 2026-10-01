@@ -1,0 +1,179 @@
+/**
+ * Decryption of private (NIP-44 self-encrypted) calendar events with a
+ * per-account memo cache.
+ *
+ * Nostr event ids are hashes of the event content, so the plaintext for a
+ * given (viewer, event id) pair can never change. Caching it means a remote
+ * signer (Amber, nsec.app, …) is asked to decrypt each event once per app
+ * session instead of on every background refetch.
+ */
+import type { NostrEvent } from '@/lib/api';
+
+export interface DecryptRequest {
+  id: string;
+  pubkey: string;
+  encrypted_title?: string;
+  encrypted_content?: string;
+  encrypted_location?: string;
+}
+
+export interface DecryptedFields {
+  id: string;
+  title?: string;
+  description?: string;
+  location?: string;
+}
+
+export type DecryptFn = (
+  requests: DecryptRequest[]
+) => Promise<DecryptedFields[]>;
+
+const MAX_ENTRIES = 5000;
+/** Events we could not decrypt (e.g. a contact's private event) are retried after this. */
+export const FAILED_RETRY_MS = 10 * 60_000;
+
+const hits = new Map<string, DecryptedFields>();
+const misses = new Map<string, number>();
+const inflight = new Map<string, Promise<DecryptedFields | null>>();
+
+const keyOf = (viewer: string, id: string) => `${viewer}:${id}`;
+
+function remember(key: string, value: DecryptedFields): void {
+  if (hits.size >= MAX_ENTRIES) {
+    const oldest = hits.keys().next().value;
+    if (oldest !== undefined) hits.delete(oldest);
+  }
+  hits.set(key, value);
+}
+
+function rememberMiss(key: string, at: number): void {
+  if (misses.size >= MAX_ENTRIES) {
+    const oldest = misses.keys().next().value;
+    if (oldest !== undefined) misses.delete(oldest);
+  }
+  misses.set(key, at);
+}
+
+function hasPlaintext(f: DecryptedFields | undefined): f is DecryptedFields {
+  return !!f && (!!f.title || !!f.description || !!f.location);
+}
+
+export function buildDecryptRequest(e: NostrEvent): DecryptRequest {
+  return {
+    id: e.id,
+    pubkey: e.pubkey,
+    encrypted_title: e.tags.find((t) => t[0] === 'title')?.[1],
+    encrypted_content: e.content || undefined,
+    encrypted_location: e.tags.find((t) => t[0] === 'location' && t[1])?.[1],
+  };
+}
+
+/**
+ * Decrypt `requests` for `viewer`, asking `decrypt` only for events that are
+ * neither cached nor already being decrypted. Errors from `decrypt` propagate
+ * (nothing is cached), so a temporarily offline signer is retried later.
+ */
+export async function decryptWithCache(
+  viewer: string,
+  requests: DecryptRequest[],
+  decrypt: DecryptFn,
+  now: number = Date.now()
+): Promise<Map<string, DecryptedFields>> {
+  const out = new Map<string, DecryptedFields>();
+  const waiting: Promise<void>[] = [];
+  const missing: DecryptRequest[] = [];
+
+  for (const req of requests) {
+    const key = keyOf(viewer, req.id);
+    const hit = hits.get(key);
+    if (hit) {
+      out.set(req.id, hit);
+      continue;
+    }
+    const failedAt = misses.get(key);
+    if (failedAt !== undefined && now - failedAt < FAILED_RETRY_MS) continue;
+    const pending = inflight.get(key);
+    if (pending) {
+      waiting.push(
+        pending.then((v) => {
+          if (v) out.set(req.id, v);
+        })
+      );
+      continue;
+    }
+    missing.push(req);
+  }
+
+  if (missing.length > 0) {
+    const batch = decrypt(missing).then((results) => {
+      const byId = new Map(results.map((r) => [r.id, r]));
+      return byId;
+    });
+    for (const req of missing) {
+      const key = keyOf(viewer, req.id);
+      const single = batch.then(
+        (byId) => {
+          const r = byId.get(req.id);
+          if (hasPlaintext(r)) {
+            remember(key, r);
+            misses.delete(key);
+            return r;
+          }
+          rememberMiss(key, now);
+          return null;
+        },
+        () => null
+      );
+      inflight.set(key, single);
+      single.finally(() => inflight.delete(key));
+      waiting.push(
+        single.then((v) => {
+          if (v) out.set(req.id, v);
+        })
+      );
+    }
+    // Surface a failed batch to the caller (after bookkeeping above).
+    await batch;
+  }
+
+  await Promise.all(waiting);
+  return out;
+}
+
+/** Return copies of `events` with decrypted title / description / location applied. */
+export function applyDecrypted(
+  events: NostrEvent[],
+  decrypted: Map<string, DecryptedFields>
+): NostrEvent[] {
+  return events.map((e) => {
+    if (!e.is_private) return e;
+    const d = decrypted.get(e.id);
+    if (!d) {
+      // Could not decrypt: drop the ciphertext so the UI shows the
+      // "Private Event" placeholder instead of base64.
+      return {
+        ...e,
+        tags: e.tags.filter((t) => t[0] !== 'title' && t[0] !== 'location'),
+        content: '',
+      };
+    }
+    let tags = e.tags;
+    if (d.title)
+      tags = [...tags.filter((t) => t[0] !== 'title'), ['title', d.title]];
+    if (d.location)
+      tags = [
+        ...tags.filter((t) => t[0] !== 'location'),
+        ['location', d.location],
+      ];
+    return { ...e, tags, content: d.description ?? e.content };
+  });
+}
+
+/** Forget cached plaintext, for one account or everything (logout). */
+export function clearDecryptCache(viewer?: string): void {
+  for (const map of [hits, misses] as Map<string, unknown>[]) {
+    for (const key of [...map.keys()]) {
+      if (!viewer || key.startsWith(`${viewer}:`)) map.delete(key);
+    }
+  }
+}

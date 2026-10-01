@@ -1,6 +1,6 @@
 pub mod composer;
 
-use crate::email::composer::{compose_email, EmailDetails};
+use crate::email::composer::{EmailDetails, compose_email};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
 use serde::{Deserialize, Serialize};

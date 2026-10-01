@@ -1,10 +1,10 @@
-use nostr::nips::nip57::ZapRequestData;
-use nostr::{EventBuilder, EventId, Filter, JsonUtil, Keys, Kind, RelayUrl};
+use ::nostr::nips::nip57::ZapRequestData;
+use ::nostr::{Event, EventBuilder, EventId, Filter, JsonUtil, Keys, Kind, RelayUrl};
 use nostr_sdk::Client;
 use serde::Deserialize;
 use std::time::Duration;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, Clone)]
 pub struct ZapRequestParams {
     pub recipient_pubkey: String,
     pub relays: Vec<String>,
@@ -15,12 +15,9 @@ pub struct ZapRequestParams {
     pub lnurl: Option<String>,
 }
 
-#[tauri::command]
-pub async fn sign_zap_request(nsec: String, params: ZapRequestParams) -> Result<String, String> {
-    let keys = Keys::parse(&nsec).map_err(|e| e.to_string())?;
-
+fn zap_request_builder(params: ZapRequestParams) -> Result<EventBuilder, String> {
     let recipient_pubkey =
-        nostr::PublicKey::from_hex(&params.recipient_pubkey).map_err(|e| e.to_string())?;
+        ::nostr::PublicKey::from_hex(&params.recipient_pubkey).map_err(|e| e.to_string())?;
 
     let relay_urls: Vec<RelayUrl> = params
         .relays
@@ -47,10 +44,34 @@ pub async fn sign_zap_request(nsec: String, params: ZapRequestParams) -> Result<
         data = data.lnurl(lnurl);
     }
 
-    let event = EventBuilder::public_zap_request(data)
-        .sign_with_keys(&keys)
-        .map_err(|e| e.to_string())?;
+    Ok(EventBuilder::public_zap_request(data))
+}
 
+/// Sign a NIP-57 zap request with either a local key or a NIP-46 remote signer.
+pub async fn sign_zap_request_core(
+    signer: &str,
+    params: ZapRequestParams,
+    client_nsec: Option<&str>,
+) -> Result<Event, String> {
+    let builder = zap_request_builder(params)?;
+    if crate::nostr::bunker::is_remote_signer(signer) {
+        let client = crate::nostr::utils::get_client_with_signer(signer, &[], client_nsec).await?;
+        return client
+            .sign_event_builder(builder)
+            .await
+            .map_err(|e| format!("Remote signer could not sign the zap request: {e}"));
+    }
+    let keys = Keys::parse(signer.trim()).map_err(|e| format!("Invalid private key: {e}"))?;
+    builder.sign_with_keys(&keys).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn sign_zap_request(
+    nsec: String,
+    params: ZapRequestParams,
+    client_nsec: Option<String>,
+) -> Result<String, String> {
+    let event = sign_zap_request_core(&nsec, params, client_nsec.as_deref()).await?;
     Ok(event.as_json())
 }
 
@@ -85,5 +106,75 @@ pub async fn fetch_zap_receipt(
     match receipt {
         Some(e) => Ok(Some(e.as_json())),
         None => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::nostr::ToBech32;
+
+    fn params(recipient: &Keys) -> ZapRequestParams {
+        ZapRequestParams {
+            recipient_pubkey: recipient.public_key().to_hex(),
+            relays: vec!["wss://relay.example".into(), "not a relay".into()],
+            amount_msats: Some(21_000),
+            message: Some("zap!".into()),
+            event_id: None,
+            lnurl: Some("lnurl1dp68gurn8ghj7um9wfmxjcm99e3k7mf0v9cxj0m385ekvcenxc6r2c35xvukxefcv5mkvv34x5ekzd3ev56nyd3hxqurzepexejxxepnxscrvwfnv9nxzcn9xq6xyefhvgcxxcmyxymnserxfq5fns".into()),
+        }
+    }
+
+    #[tokio::test]
+    async fn signs_with_local_key() {
+        let signer = Keys::generate();
+        let recipient = Keys::generate();
+        let nsec = signer.secret_key().to_bech32().unwrap();
+        let event = sign_zap_request_core(&nsec, params(&recipient), None)
+            .await
+            .unwrap();
+        assert_eq!(event.kind, Kind::ZapRequest);
+        assert_eq!(event.pubkey, signer.public_key());
+        assert!(event.verify().is_ok());
+        let tags: Vec<Vec<String>> = event.tags.iter().map(|t| t.clone().to_vec()).collect();
+        assert!(
+            tags.iter()
+                .any(|t| t[0] == "p" && t[1] == recipient.public_key().to_hex())
+        );
+        assert!(tags.iter().any(|t| t[0] == "amount" && t[1] == "21000"));
+        assert!(
+            tags.iter()
+                .any(|t| t[0] == "relays" && t.len() == 2 && t[1] == "wss://relay.example")
+        );
+        assert!(tags.iter().any(|t| t[0] == "lnurl"));
+        assert_eq!(event.content, "zap!");
+    }
+
+    #[tokio::test]
+    async fn rejects_bad_inputs() {
+        let recipient = Keys::generate();
+        let err = sign_zap_request_core("nsec1nope", params(&recipient), None)
+            .await
+            .unwrap_err();
+        assert!(err.contains("Invalid private key"), "{err}");
+
+        let signer = Keys::generate().secret_key().to_bech32().unwrap();
+        let mut bad = params(&recipient);
+        bad.recipient_pubkey = "zz".into();
+        assert!(sign_zap_request_core(&signer, bad, None).await.is_err());
+
+        let mut bad = params(&recipient);
+        bad.event_id = Some("nothex".into());
+        assert!(sign_zap_request_core(&signer, bad, None).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn bunker_uri_without_relay_fails_fast() {
+        let recipient = Keys::generate();
+        let uri = format!("bunker://{}", Keys::generate().public_key().to_hex());
+        let err = sign_zap_request_core(&uri, params(&recipient), None)
+            .await
+            .unwrap_err();
+        assert!(err.contains("relay"), "{err}");
     }
 }

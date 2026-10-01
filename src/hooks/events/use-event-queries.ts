@@ -7,6 +7,11 @@ import {
 import { nostrApi, NostrEvent } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
+import {
+  applyDecrypted,
+  buildDecryptRequest,
+  decryptWithCache,
+} from './decrypt-private';
 import { getViewFetchParams, FetchParams } from './fetch-params';
 
 type ViewType = 'year' | 'month' | 'week' | 'day';
@@ -116,83 +121,37 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
           : Promise.resolve([]),
       ]);
 
-      const rawEvents = [...relayEvents, ...mdkEvents];
-      console.log('[useEventQueries] Total raw events:', rawEvents.length);
+      let rawEvents = [...relayEvents, ...mdkEvents];
 
-      // Store private events for reference
+      // Decrypt private events. Results are memoised per (account, event id)
+      // so a remote signer is asked once per event, not on every refetch.
       const freshPrivateEvents = rawEvents.filter((e) => e.is_private);
-      console.log(
-        '[useEventQueries] Private events found:',
-        freshPrivateEvents.length
-      );
-
       if (freshPrivateEvents.length > 0) {
         privateRawEventsRef.current = freshPrivateEvents;
-
-        // Decrypt immediately after receiving
         if (nsec) {
-          const requests = freshPrivateEvents.map((e) => ({
-            id: e.id,
-            pubkey: e.pubkey,
-            encrypted_title: e.tags.find((t) => t[0] === 'title')?.[1],
-            encrypted_content: e.content || undefined,
-            encrypted_location: e.tags.find(
-              (t) => t[0] === 'location' && t[1]
-            )?.[1],
-          }));
-
-          console.log('[useEventQueries] Decrypting requests:', requests);
-
           try {
-            const results = await nostrApi.decryptPrivateEvents(
-              nsec,
-              relays,
-              requests,
-              clientNsec || undefined
+            const decrypted = await decryptWithCache(
+              pubkey,
+              freshPrivateEvents.map(buildDecryptRequest),
+              (requests) =>
+                nostrApi.decryptPrivateEvents(
+                  nsec,
+                  relays,
+                  requests,
+                  clientNsec || undefined
+                )
             );
-
-            console.log('[useEventQueries] Decryption results:', results);
-
-            // Create a map for easy lookup during parsing
-            const decryptMap = new Map(results.map((r) => [r.id, r]));
-
-            // Update rawEvents with decrypted fields where available
-            rawEvents.forEach((e) => {
-              if (e.is_private) {
-                const decrypted = decryptMap.get(e.id);
-                if (decrypted) {
-                  if (decrypted.title) {
-                    console.log(
-                      '[useEventQueries] Decrypting with nsec:',
-                      nsec.substring(0, 10) + '...',
-                      'and relays:',
-                      relays
-                    );
-                    console.log(
-                      '[useEventQueries] Decrypting requests:',
-                      requests
-                    );
-                    e.tags = e.tags.filter((t) => t[0] !== 'title');
-                    e.tags.push(['title', decrypted.title]);
-                  }
-                  if (decrypted.description) {
-                    e.content = decrypted.description;
-                  }
-                  if (decrypted.location) {
-                    e.tags = e.tags.filter((t) => t[0] !== 'location');
-                    e.tags.push(['location', decrypted.location]);
-                  }
-                }
-              }
-            });
+            rawEvents = applyDecrypted(rawEvents, decrypted);
           } catch (error) {
             console.error(
-              '[useEventQueries] Immediate decryption failed:',
-              error
+              '[useEventQueries] Decryption failed:',
+              error instanceof Error ? error.message : String(error)
             );
+            // Never show ciphertext: fall back to the placeholder.
+            rawEvents = applyDecrypted(rawEvents, new Map());
           }
         } else {
-          console.warn('[useEventQueries] No nsec available for decryption');
+          rawEvents = applyDecrypted(rawEvents, new Map());
         }
       }
 

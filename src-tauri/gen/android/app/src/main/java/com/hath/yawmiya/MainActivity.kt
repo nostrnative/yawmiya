@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import android.util.Log
-import com.hath.yawmiya.service.YawmiyaService
+import com.hath.yawmiya.service.BootBroadcastReceiver
 
 class MainActivity : TauriActivity() {
     companion object {
@@ -33,16 +33,9 @@ class MainActivity : TauriActivity() {
     
     private fun startBackgroundService() {
         if (!isServiceStarted) {
-            val serviceIntent = Intent(this, YawmiyaService::class.java)
-            
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent)
-            } else {
-                startService(serviceIntent)
-            }
-            
+            BootBroadcastReceiver.startServiceSafely(this)
             isServiceStarted = true
-            Log.d(TAG, "Background service started")
+            Log.d(TAG, "Background service start requested")
         }
     }
 }

@@ -1,0 +1,327 @@
+//! Tauri command handlers for the inlined nostrnative plugin.
+//!
+//! Inlined from upstream `tauri-plugin-nostrnative` (calendar + profile + keys
+//! features only). To re-extract, see the note in this module's README.
+
+use crate::nostr::bunker;
+use crate::nostr::calendar;
+use crate::nostr::keys;
+use crate::nostr::messages;
+use crate::nostr::models::{
+    CalendarContactListRequest, CalendarEventRequest, CalendarEventResponse, CalendarRequest,
+    Contact, DecryptEventRequest, DecryptedEventFields, PnsDerivedKeys, UserProfile,
+};
+use crate::nostr::profile;
+
+// ---------- keys ----------
+
+#[tauri::command]
+pub async fn hex_to_npub(hex: String) -> Result<String, String> {
+    keys::hex_to_npub(&hex)
+}
+
+#[tauri::command]
+pub async fn npub_to_hex(npub: String) -> Result<String, String> {
+    keys::npub_to_hex(&npub)
+}
+
+#[tauri::command]
+pub async fn nsec_to_hex(nsec: String) -> Result<String, String> {
+    keys::nsec_to_hex(&nsec)
+}
+
+#[tauri::command]
+pub async fn generate_new_nsec() -> String {
+    keys::generate_new_nsec()
+}
+
+#[tauri::command]
+pub async fn parse_pubkey(pubkey: String) -> Result<String, String> {
+    keys::parse_pubkey(&pubkey)
+}
+
+#[tauri::command]
+pub async fn verify_nsec(nsec: String, client_nsec: Option<String>) -> Result<String, String> {
+    keys::verify_nsec(&nsec, client_nsec.as_deref()).await
+}
+
+// ---------- NIP-46 remote signer ----------
+
+#[tauri::command]
+pub async fn bunker_connect(
+    uri: String,
+    client_nsec: Option<String>,
+) -> Result<bunker::BunkerConnection, String> {
+    let session = bunker::connect(&uri, client_nsec.as_deref(), &[]).await?;
+    Ok(bunker::connection_of(&session))
+}
+
+#[tauri::command]
+pub async fn bunker_disconnect(uri: String, client_nsec: Option<String>) -> Result<bool, String> {
+    bunker::disconnect(&uri, client_nsec.as_deref()).await
+}
+
+/// Drain `auth_url` challenges for a pairing (`token`) or a bunker login
+/// (`client_nsec`). Only https URLs are returned.
+#[tauri::command]
+pub async fn bunker_take_auth_urls(
+    token: Option<String>,
+    client_nsec: Option<String>,
+) -> Result<Vec<String>, String> {
+    let key = match (token, client_nsec) {
+        (Some(t), _) => t,
+        (None, Some(nsec)) => bunker::auth_url_token_for_client(&nsec)?,
+        (None, None) => return Err("token or client_nsec is required".to_string()),
+    };
+    Ok(bunker::take_auth_urls(&key))
+}
+
+#[tauri::command]
+pub async fn nostrconnect_start(
+    relays: Vec<String>,
+    app_name: Option<String>,
+) -> Result<bunker::NostrConnectPairing, String> {
+    bunker::start_pairing(&relays, app_name.as_deref().unwrap_or("Yawmiya")).await
+}
+
+#[tauri::command]
+pub async fn nostrconnect_poll(token: String) -> bunker::PairingStatus {
+    bunker::poll_pairing(&token).await
+}
+
+#[tauri::command]
+pub async fn nostrconnect_cancel(token: String) {
+    bunker::cancel_pairing(&token).await
+}
+
+// ---------- calendar ----------
+
+#[tauri::command]
+pub async fn derive_calendar_keys(device_key_hex: String) -> Result<PnsDerivedKeys, String> {
+    calendar::derive_calendar_keys_core(&device_key_hex)
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn fetch_calendar_events(
+    pubkey: String,
+    key: Option<String>,
+    relays: Vec<String>,
+    range_start: Option<i64>,
+    range_end: Option<i64>,
+    authors: Option<Vec<String>>,
+    client_nsec: Option<String>,
+    filters: Option<Vec<serde_json::Value>>,
+) -> Result<Vec<CalendarEventResponse>, String> {
+    calendar::fetch_calendar_events_core(
+        &pubkey,
+        key.as_deref(),
+        &relays,
+        range_start,
+        range_end,
+        authors,
+        client_nsec.as_deref(),
+        filters,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn publish_batch_calendar_events(
+    key: String,
+    relays: Vec<String>,
+    events: Vec<CalendarEventRequest>,
+    client_nsec: Option<String>,
+) -> Result<Vec<String>, String> {
+    calendar::publish_batch_calendar_events_core(&key, &relays, events, client_nsec.as_deref())
+        .await
+}
+
+#[tauri::command]
+pub async fn publish_calendar_event(
+    key: String,
+    relays: Vec<String>,
+    event_data: CalendarEventRequest,
+    client_nsec: Option<String>,
+) -> Result<String, String> {
+    calendar::publish_batch_calendar_events_core(
+        &key,
+        &relays,
+        vec![event_data],
+        client_nsec.as_deref(),
+    )
+    .await
+    .map(|v| v.first().cloned().unwrap_or_default())
+}
+
+#[tauri::command]
+pub async fn delete_calendar_event(
+    key: String,
+    relays: Vec<String>,
+    event_ids: Vec<String>,
+    client_nsec: Option<String>,
+) -> Result<String, String> {
+    calendar::delete_calendar_event_core(&key, &relays, event_ids, client_nsec.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn fetch_calendars(
+    pubkey: String,
+    relays: Vec<String>,
+) -> Result<Vec<CalendarEventResponse>, String> {
+    calendar::fetch_calendars_core(&pubkey, &relays).await
+}
+
+#[tauri::command]
+pub async fn publish_calendar(
+    key: String,
+    relays: Vec<String>,
+    calendar: CalendarRequest,
+    client_nsec: Option<String>,
+) -> Result<String, String> {
+    calendar::publish_calendar_core(&key, &relays, calendar, client_nsec.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn delete_calendar(
+    key: String,
+    relays: Vec<String>,
+    identifier: String,
+    client_nsec: Option<String>,
+) -> Result<String, String> {
+    calendar::delete_calendar_core(&key, &relays, identifier, client_nsec.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn fetch_calendar_contact_lists(
+    pubkey: String,
+    key: Option<String>,
+    relays: Vec<String>,
+    client_nsec: Option<String>,
+) -> Result<Vec<CalendarEventResponse>, String> {
+    calendar::fetch_calendar_contact_lists_core(
+        &pubkey,
+        key.as_deref(),
+        &relays,
+        client_nsec.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn publish_calendar_contact_list(
+    key: String,
+    relays: Vec<String>,
+    request: CalendarContactListRequest,
+    client_nsec: Option<String>,
+) -> Result<String, String> {
+    calendar::publish_calendar_contact_list_core(&key, &relays, request, client_nsec.as_deref())
+        .await
+}
+
+#[tauri::command]
+pub async fn decrypt_private_events(
+    key: String,
+    relays: Vec<String>,
+    events: Vec<DecryptEventRequest>,
+    client_nsec: Option<String>,
+) -> Result<Vec<DecryptedEventFields>, String> {
+    calendar::decrypt_private_events_core(&key, &relays, events, client_nsec.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn fetch_rsvps(
+    event_coordinate: String,
+    relays: Vec<String>,
+) -> Result<Vec<CalendarEventResponse>, String> {
+    calendar::rsvp::fetch_rsvps_core(&event_coordinate, &relays).await
+}
+
+#[tauri::command]
+pub async fn fetch_user_rsvps(
+    pubkey: String,
+    relays: Vec<String>,
+) -> Result<Vec<CalendarEventResponse>, String> {
+    calendar::rsvp::fetch_user_rsvps_core(&pubkey, &relays).await
+}
+
+#[tauri::command]
+pub async fn fetch_received_rsvps(
+    pubkey: String,
+    relays: Vec<String>,
+) -> Result<Vec<CalendarEventResponse>, String> {
+    calendar::rsvp::fetch_received_rsvps_core(&pubkey, &relays).await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn publish_rsvp(
+    key: String,
+    relays: Vec<String>,
+    event_coordinate: String,
+    status: String,
+    event_author: Option<String>,
+    client_nsec: Option<String>,
+    fb: Option<String>,
+    content: Option<String>,
+) -> Result<String, String> {
+    calendar::rsvp::publish_rsvp_core(
+        &key,
+        &relays,
+        event_coordinate,
+        status,
+        event_author,
+        client_nsec.as_deref(),
+        fb,
+        content,
+    )
+    .await
+}
+
+// ---------- profile ----------
+
+#[tauri::command]
+pub async fn fetch_profiles(
+    pubkeys: Vec<String>,
+    relays: Vec<String>,
+) -> Result<Vec<UserProfile>, String> {
+    profile::fetch_profiles_core(pubkeys, &relays).await
+}
+
+#[tauri::command]
+pub async fn fetch_contact_list(
+    pubkey: String,
+    relays: Vec<String>,
+) -> Result<Vec<Contact>, String> {
+    profile::fetch_contact_list_core(&pubkey, &relays).await
+}
+
+#[tauri::command]
+pub async fn update_contact_list(
+    nsec: String,
+    relays: Vec<String>,
+    contacts: Vec<Contact>,
+    client_nsec: Option<String>,
+) -> Result<String, String> {
+    profile::update_contact_list_core(&nsec, &relays, contacts, client_nsec.as_deref()).await
+}
+
+// ---------- messages ----------
+
+#[tauri::command]
+pub async fn send_direct_message(
+    nsec: String,
+    receiver_pubkey: String,
+    message: String,
+    relays: Vec<String>,
+    client_nsec: Option<String>,
+) -> Result<String, String> {
+    messages::send_direct_message_core(
+        &nsec,
+        &receiver_pubkey,
+        &message,
+        &relays,
+        client_nsec.as_deref(),
+    )
+    .await
+}

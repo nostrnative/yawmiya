@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import * as nostr from 'tauri-plugin-nostrnative';
+import * as nostr from '@/lib/nostr';
 
 export interface CalendarEventRequest {
   id?: string;
@@ -73,9 +73,50 @@ export interface UserProfile {
   nip05?: string | null;
 }
 
+export type BunkerConnection = nostr.BunkerConnection;
+export type NostrConnectPairing = nostr.NostrConnectPairing;
+export type PairingStatus = nostr.PairingStatus;
+
 export const nostrApi = {
   verifyNsec: async (nsec: string, clientNsec?: string): Promise<string> => {
-    return await nostr.verifyNsec(nsec.trim(), { clientNsec });
+    return await nostr.verifyNsec(nsec.trim(), clientNsec);
+  },
+
+  /** Establish (or reuse) a NIP-46 session for a bunker:// URI. */
+  bunkerConnect: async (
+    uri: string,
+    clientNsec?: string
+  ): Promise<BunkerConnection> => {
+    return await nostr.bunkerConnect(uri.trim(), clientNsec);
+  },
+
+  bunkerDisconnect: async (
+    uri: string,
+    clientNsec?: string
+  ): Promise<boolean> => {
+    return await nostr.bunkerDisconnect(uri.trim(), clientNsec);
+  },
+
+  bunkerTakeAuthUrls: async (scope: {
+    token?: string;
+    clientNsec?: string;
+  }): Promise<string[]> => {
+    return await nostr.bunkerTakeAuthUrls(scope);
+  },
+
+  nostrConnectStart: async (
+    relays: string[],
+    appName?: string
+  ): Promise<NostrConnectPairing> => {
+    return await nostr.nostrConnectStart(relays, appName);
+  },
+
+  nostrConnectPoll: async (token: string): Promise<PairingStatus> => {
+    return await nostr.nostrConnectPoll(token);
+  },
+
+  nostrConnectCancel: async (token: string): Promise<void> => {
+    return await nostr.nostrConnectCancel(token);
   },
 
   parsePubkey: async (pubkey: string): Promise<string> => {
@@ -105,14 +146,16 @@ export const nostrApi = {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     filters?: any[]
   ): Promise<NostrEvent[]> => {
-    return await nostr.fetchCalendarEvents(pubkey, relays, {
-      key: nsec,
+    return await nostr.fetchCalendarEvents(
+      pubkey,
+      nsec,
+      relays,
       rangeStart,
       rangeEnd,
       authors,
       clientNsec,
-      filters,
-    });
+      filters
+    );
   },
 
   deriveCalendarKeys: async (
@@ -276,10 +319,12 @@ export const nostrApi = {
     nsec?: string,
     clientNsec?: string
   ): Promise<NostrEvent[]> => {
-    return await nostr.fetchCalendarContactLists(pubkey, relays, {
-      key: nsec,
-      clientNsec,
-    });
+    return await nostr.fetchCalendarContactLists(
+      pubkey,
+      nsec,
+      relays,
+      clientNsec
+    );
   },
 
   publishCalendarContactList: async (
@@ -483,9 +528,10 @@ export const nostrApi = {
       lnurl?: string;
       message?: string;
       event_id?: string;
-    }
+    },
+    clientNsec?: string
   ): Promise<string> => {
-    return await invoke('sign_zap_request', { nsec, params });
+    return await invoke('sign_zap_request', { nsec, params, clientNsec });
   },
 
   fetchZapReceipt: async (

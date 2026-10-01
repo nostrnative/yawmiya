@@ -174,6 +174,26 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   };
 }
 
+const PRIVATE_FIELD_TAGS = new Set(['title', 'location', 'description']);
+
+/**
+ * Strip decrypted plaintext from a private event so it can be persisted to
+ * disk. Public events are returned unchanged. Private events keep their
+ * schedule metadata but come back as "Private Event" until decrypted again
+ * (which needs the key or the remote signer).
+ */
+export function redactPrivateEvent(event: ParsedEvent): ParsedEvent {
+  if (!event.isPrivate) return event;
+  return {
+    ...event,
+    title: 'Private Event',
+    description: '',
+    location: '',
+    needsDecryption: true,
+    rawTags: event.rawTags.filter((t) => !PRIVATE_FIELD_TAGS.has(t[0])),
+  };
+}
+
 function isMidnight(timestamp: number): boolean {
   const date = new Date(timestamp * 1000);
   return date.getHours() === 0 && date.getMinutes() === 0;
