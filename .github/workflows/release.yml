@@ -167,6 +167,7 @@ jobs:
           npm run tauri build -- --no-bundle ${{ matrix.args }}
 
       - name: Build the app
+        if: matrix.mobile != 'android'
         uses: tauri-apps/tauri-action@ca517bcbe58fd7012408d7ddfaeff950428bdeb1
         env:
           # RELEASE_TOKEN is optional; the job's GITHUB_TOKEN can create the draft.
@@ -191,3 +192,40 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
           mobile: ${{ matrix.mobile }}
+
+      # tauri-action looks for app-universal-release.apk, but the ABI splits in
+      # app/build.gradle.kts name the APKs per ABI, so build and upload them here.
+      - name: Build Android APKs
+        if: matrix.mobile == 'android'
+        env:
+          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+          CC_aarch64_linux_android: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+        run: npm run tauri android build -- ${{ matrix.args }}
+
+      - name: Upload APKs to the draft release
+        if: matrix.mobile == 'android'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          tag="v$version"
+          out=src-tauri/gen/android/app/build/outputs/apk/universal/release
+          mkdir -p dist-apk
+          for apk in "$out"/app-universal-*-release.apk; do
+            abi=$(basename "$apk" | sed -E 's/^app-universal-(.*)-release\.apk$/\1/')
+            cp "$apk" "dist-apk/yawmiya_${version}_${abi}.apk"
+          done
+          ls -la dist-apk
+          test -n "$(ls dist-apk)"
+          # The desktop jobs create the draft; wait for it so there is only one.
+          for _ in $(seq 1 60); do
+            gh release view "$tag" >/dev/null 2>&1 && break
+            sleep 30
+          done
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --title "Yawmiya $tag" \
+              --notes 'See the assets to download this version and install.'
+          fi
+          gh release upload "$tag" dist-apk/*.apk --clobber
