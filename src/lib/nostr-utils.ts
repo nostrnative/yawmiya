@@ -29,6 +29,8 @@ export interface ParsedEvent {
   isPending?: boolean;
   oldEventId?: string;
   is_invisible?: boolean;
+  /** Private calendar (group pubkey) of an invisible event. */
+  groupPk?: string;
   needsDecryption?: boolean;
 }
 
@@ -170,6 +172,7 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     emailServicePayment,
     rawTags: event.tags,
     is_invisible: event.is_invisible,
+    ...(event.group_pk ? { groupPk: event.group_pk } : {}),
     needsDecryption,
   };
 }

@@ -25,6 +25,8 @@ pub const INNER_KINDS: [u16; 2] = [31922, 31923];
 pub enum GroupStatus {
     Active,
     Left,
+    /// Superseded by a new key after a member was removed (design §5.4).
+    Rotated,
 }
 
 /// One group as recorded in the user's index. Holds the group secret, so the
@@ -34,13 +36,25 @@ pub struct GroupEntry {
     pub group_pk: String,
     pub group_sk: String,
     pub name: String,
-    /// Pubkeys (hex) allowed to author entries in this group.
+    /// Pubkeys (hex) allowed to author entries in this group. For shared
+    /// groups this is only the bootstrap value: the synced, admin-signed
+    /// `GroupMeta` is authoritative once accepted.
     pub members: Vec<String>,
     /// The auto-created single-member group that backs "invisible events".
     pub personal: bool,
     pub status: GroupStatus,
     pub created_at_ms: u64,
     pub updated_at_ms: u64,
+    /// Key generation; bumped on every rotation.
+    #[serde(default)]
+    pub epoch: u64,
+    /// Trust anchor for the group's metadata: the first meta is accepted only
+    /// when an admin listed here signed it (the creator, or whoever sent the
+    /// key share). Empty for legacy personal groups (members are admins).
+    #[serde(default)]
+    pub admins: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invited_by: Option<String>,
 }
 
 impl GroupEntry {
@@ -55,6 +69,20 @@ impl GroupEntry {
             status: GroupStatus::Active,
             created_at_ms: now_ms,
             updated_at_ms: now_ms,
+            epoch: 0,
+            admins: vec![owner.to_hex()],
+            invited_by: None,
+        };
+        (entry, keys)
+    }
+
+    /// A named, shareable group administered by `owner`.
+    pub fn new_shared(owner: &PublicKey, name: &str, now_ms: u64) -> (Self, Keys) {
+        let (entry, keys) = Self::new_personal(owner, now_ms);
+        let entry = Self {
+            name: name.to_string(),
+            personal: false,
+            ..entry
         };
         (entry, keys)
     }
@@ -69,6 +97,23 @@ impl GroupEntry {
 
     pub fn is_member(&self, pubkey: &PublicKey) -> bool {
         self.members.contains(&pubkey.to_hex())
+    }
+
+    /// Admins that anchor meta acceptance before any meta was accepted.
+    pub fn anchor_admins(&self) -> &[String] {
+        if self.admins.is_empty() {
+            &self.members
+        } else {
+            &self.admins
+        }
+    }
+
+    pub fn with_status(&self, status: GroupStatus, now_ms: u64) -> Self {
+        Self {
+            status,
+            updated_at_ms: now_ms,
+            ..self.clone()
+        }
     }
 }
 
@@ -108,6 +153,22 @@ impl GroupIndex {
             v: INDEX_VERSION,
             groups,
         }
+    }
+
+    /// Replace one entry (matched by `group_pk`) or append it.
+    pub fn upsert(&self, entry: GroupEntry) -> GroupIndex {
+        let mut groups: Vec<GroupEntry> = self
+            .groups
+            .iter()
+            .filter(|g| g.group_pk != entry.group_pk)
+            .cloned()
+            .collect();
+        groups.push(entry);
+        GroupIndex {
+            v: INDEX_VERSION,
+            groups,
+        }
+        .merge(&GroupIndex::default())
     }
 
     /// The personal group every device converges on: the oldest active one.
@@ -162,6 +223,14 @@ impl Payload {
             updated_at_ms: now_ms,
         }
     }
+
+    /// Calendar identifier of the entry (live or tombstone).
+    pub fn entry_identifier(&self) -> Option<&str> {
+        match &self.inner {
+            Some(inner) => inner.tags.identifier(),
+            None => self.identifier.as_deref(),
+        }
+    }
 }
 
 pub fn now_ms() -> u64 {
@@ -185,6 +254,9 @@ mod tests {
             status: GroupStatus::Active,
             created_at_ms: created,
             updated_at_ms: updated,
+            epoch: 0,
+            admins: vec![],
+            invited_by: None,
         }
     }
 
@@ -228,5 +300,37 @@ mod tests {
         };
         assert_eq!(idx.personal().unwrap().group_pk, "bb");
         assert_eq!(idx.active().count(), 1);
+    }
+
+    #[test]
+    fn legacy_entries_without_sharing_fields_still_parse() {
+        let json = r#"{"group_pk":"aa","group_sk":"","name":"Personal","members":["m"],
+            "personal":true,"status":"active","created_at_ms":1,"updated_at_ms":1}"#;
+        let e: GroupEntry = serde_json::from_str(json).unwrap();
+        assert_eq!(e.epoch, 0);
+        assert_eq!(e.anchor_admins(), ["m".to_string()]);
+    }
+
+    #[test]
+    fn upsert_replaces_by_group_pk() {
+        let idx = GroupIndex {
+            v: 1,
+            groups: vec![entry("aa", 1, 1, "A"), entry("bb", 2, 2, "B")],
+        };
+        let changed = entry("aa", 1, 9, "A2").with_status(GroupStatus::Rotated, 9);
+        let out = idx.upsert(changed);
+        assert_eq!(out.groups.len(), 2);
+        assert_eq!(out.find("aa").unwrap().name, "A2");
+        assert_eq!(out.active().count(), 1);
+    }
+
+    #[test]
+    fn shared_groups_are_not_personal_and_owner_is_admin() {
+        let owner = Keys::generate().public_key();
+        let (g, keys) = GroupEntry::new_shared(&owner, "Family", 1);
+        assert!(!g.personal);
+        assert_eq!(g.name, "Family");
+        assert_eq!(g.admins, vec![owner.to_hex()]);
+        assert_eq!(g.group_pk, keys.public_key().to_hex());
     }
 }

@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { nostrApi, NostrEvent, GroupSync } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
+import { toInvisibleEvents } from '@/lib/groups';
 import { useAppStore } from '@/lib/store';
 import {
   applyDecrypted,
@@ -115,11 +116,9 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
               })
           : Promise.resolve(noGroupSync),
       ]);
-      const groupEvents = groupSync.events.map((ev) => ({
-        ...ev,
-        is_private: false,
-        is_invisible: true,
-      }));
+      // Events of shared calendars keep their author's pubkey (the member
+      // who wrote them) and carry the group they live in.
+      const groupEvents = toInvisibleEvents(groupSync);
       // Invisible events are only ever removed by an explicit tombstone: a
       // slow relay can return a partial result, which proves nothing.
       const deletedInvisible = new Set(groupSync.deleted);

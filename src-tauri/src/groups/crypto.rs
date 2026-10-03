@@ -5,17 +5,28 @@ use hmac::{Hmac, Mac};
 use nostr_sdk::prelude::*;
 use sha2::Sha256;
 
-use super::model::{APP_DATA_KIND, GroupEntry, INNER_KINDS, Payload};
+use super::model::{APP_DATA_KIND, INNER_KINDS, Payload};
+
+fn hmac_hex(group_keys: &Keys, parts: &[&[u8]]) -> String {
+    let mut mac = Hmac::<Sha256>::new_from_slice(&group_keys.secret_key().to_secret_bytes())
+        .expect("HMAC accepts any key length");
+    for part in parts {
+        mac.update(part);
+    }
+    hex::encode(mac.finalize().into_bytes())
+}
 
 /// Opaque, deterministic address for an entry: the same calendar identifier
 /// always maps to the same `d` within a group, so edits replace and devices
 /// converge, while relays and non-members learn nothing from it.
 pub fn d_tag(group_keys: &Keys, identifier: &str) -> String {
-    let mut mac = Hmac::<Sha256>::new_from_slice(&group_keys.secret_key().to_secret_bytes())
-        .expect("HMAC accepts any key length");
-    mac.update(b"ev:");
-    mac.update(identifier.as_bytes());
-    hex::encode(mac.finalize().into_bytes())
+    hmac_hex(group_keys, &[b"ev:", identifier.as_bytes()])
+}
+
+/// Address of the group's metadata event. Entry addresses always hash an
+/// `ev:` prefix, so the two can never collide.
+pub fn meta_d_tag(group_keys: &Keys) -> String {
+    hmac_hex(group_keys, &[b"meta"])
 }
 
 pub fn identifier_of(event: &Event) -> Option<&str> {
@@ -31,6 +42,16 @@ pub fn seal(
     created_at: Timestamp,
 ) -> Result<Event, String> {
     let json = serde_json::to_string(payload).map_err(|e| e.to_string())?;
+    seal_json(group_keys, d, json, created_at)
+}
+
+/// Encrypt `json` to the group key and wrap it in a group-signed event.
+pub fn seal_json(
+    group_keys: &Keys,
+    d: &str,
+    json: String,
+    created_at: Timestamp,
+) -> Result<Event, String> {
     let content = nip44::encrypt(
         group_keys.secret_key(),
         &group_keys.public_key(),
@@ -45,14 +66,8 @@ pub fn seal(
         .map_err(|e| format!("Group sign failed: {e}"))
 }
 
-/// Decrypt and validate a group event. Rejects anything a member could not
-/// legitimately have written, including a valid inner event replayed under
-/// another entry's address.
-pub fn open(
-    group: &GroupEntry,
-    group_keys: &Keys,
-    outer: &Event,
-) -> Result<(String, Payload), String> {
+/// Check the outer envelope and decrypt it: `(d, plaintext json)`.
+pub fn unseal(group_keys: &Keys, outer: &Event) -> Result<(String, String), String> {
     if outer.pubkey != group_keys.public_key() {
         return Err("author is not the group key".into());
     }
@@ -66,6 +81,21 @@ pub fn open(
         &outer.content,
     )
     .map_err(|e| format!("decrypt failed: {e}"))?;
+    Ok((d, json))
+}
+
+/// Decrypt and validate a group event. Rejects anything a member could not
+/// legitimately have written, including a valid inner event replayed under
+/// another entry's address. `authors` is the authoritative list of pubkeys
+/// (hex) allowed to have signed inner events: the synced meta's members
+/// (plus former members whose entries survived a rotation), or the index's
+/// members for groups without meta.
+pub fn open(
+    authors: &[String],
+    group_keys: &Keys,
+    outer: &Event,
+) -> Result<(String, Payload), String> {
+    let (d, json) = unseal(group_keys, outer)?;
     let payload: Payload = serde_json::from_str(&json).map_err(|e| format!("bad payload: {e}"))?;
 
     if payload.deleted {
@@ -85,7 +115,7 @@ pub fn open(
     if !INNER_KINDS.contains(&inner.kind.as_u16()) {
         return Err(format!("inner kind {} not allowed", inner.kind));
     }
-    if !group.is_member(&inner.pubkey) {
+    if !authors.contains(&inner.pubkey.to_hex()) {
         return Err("inner author is not a group member".into());
     }
     let inner_id = identifier_of(inner).ok_or("inner event without d tag")?;
@@ -124,6 +154,14 @@ mod tests {
     }
 
     #[test]
+    fn meta_address_never_collides_with_an_entry_address() {
+        let (_, _, g) = setup();
+        assert_ne!(meta_d_tag(&g), d_tag(&g, "meta"));
+        assert_ne!(meta_d_tag(&g), d_tag(&g, ""));
+        assert_eq!(meta_d_tag(&g), meta_d_tag(&g));
+    }
+
+    #[test]
     fn seal_then_open_round_trips_and_hides_content() {
         let (user, entry, gk) = setup();
         let d = d_tag(&gk, "ev-1");
@@ -136,7 +174,7 @@ mod tests {
         .unwrap();
         assert!(!outer.content.contains("Dentist"));
         assert_eq!(outer.tags.len(), 1, "only the opaque d tag is public");
-        let (got_d, payload) = open(&entry, &gk, &outer).unwrap();
+        let (got_d, payload) = open(&entry.members, &gk, &outer).unwrap();
         assert_eq!(got_d, d);
         assert_eq!(identifier_of(payload.inner.as_ref().unwrap()), Some("ev-1"));
     }
@@ -151,7 +189,7 @@ mod tests {
             Timestamp::now(),
         )
         .unwrap();
-        let (_, payload) = open(&entry, &gk, &outer).unwrap();
+        let (_, payload) = open(&entry.members, &gk, &outer).unwrap();
         assert!(payload.deleted);
         assert_eq!(payload.identifier.as_deref(), Some("x"));
     }
@@ -167,7 +205,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            open(&entry, &gk, &outer)
+            open(&entry.members, &gk, &outer)
                 .unwrap_err()
                 .contains("tombstone address")
         );
@@ -185,7 +223,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            open(&entry, &gk, &outer)
+            open(&entry.members, &gk, &outer)
                 .unwrap_err()
                 .contains("not a group member")
         );
@@ -201,7 +239,11 @@ mod tests {
             Timestamp::now(),
         )
         .unwrap();
-        assert!(open(&entry, &gk, &outer).unwrap_err().contains("address"));
+        assert!(
+            open(&entry.members, &gk, &outer)
+                .unwrap_err()
+                .contains("address")
+        );
     }
 
     #[test]
@@ -215,7 +257,7 @@ mod tests {
             Timestamp::now(),
         )
         .unwrap();
-        assert!(open(&entry, &gk, &outer).is_err());
+        assert!(open(&entry.members, &gk, &outer).is_err());
     }
 
     #[test]
@@ -232,6 +274,10 @@ mod tests {
             Timestamp::now(),
         )
         .unwrap();
-        assert!(open(&entry, &gk, &outer).unwrap_err().contains("kind"));
+        assert!(
+            open(&entry.members, &gk, &outer)
+                .unwrap_err()
+                .contains("kind")
+        );
     }
 }

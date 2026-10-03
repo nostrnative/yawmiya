@@ -4,12 +4,15 @@
 //! webview's localStorage) with owner-only permissions. It lets a cold start
 //! skip the signer round trip when the relay copy hasn't changed.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use nostr_sdk::prelude::PublicKey;
 use serde::{Deserialize, Serialize};
 
+use super::meta::SignedMeta;
 use super::model::GroupIndex;
+use super::share::PendingInvite;
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug)]
 pub struct PersistedAccount {
@@ -19,6 +22,26 @@ pub struct PersistedAccount {
     pub remote_created_at: u64,
     /// `index` has groups the relay copy lacks and must be republished.
     pub dirty: bool,
+    /// group_pk → last accepted admin-signed meta (the trust chain head).
+    #[serde(default)]
+    pub metas: HashMap<String, SignedMeta>,
+    /// Invites from others waiting for accept / decline.
+    #[serde(default)]
+    pub pending_invites: Vec<PendingInvite>,
+    /// Groups whose invites the user declined; later shares are ignored.
+    #[serde(default)]
+    pub declined_groups: Vec<String>,
+    /// Gift wrap id → its `created_at`. Every wrap is unwrapped (2 signer
+    /// decrypts) at most once; entries older than the fetch window are
+    /// pruned because relays will never return them again.
+    #[serde(default)]
+    pub processed_wraps: HashMap<String, u64>,
+    /// Gift wrap id → failed unwrap attempts (gives up after a few).
+    #[serde(default)]
+    pub wrap_failures: HashMap<String, u8>,
+    /// Start time (secs) of the last complete gift wrap fetch.
+    #[serde(default)]
+    pub wrap_cursor: u64,
 }
 
 fn path_for(dir: &Path, account: &PublicKey) -> PathBuf {
@@ -86,11 +109,14 @@ mod tests {
             remote_event_id: Some("abc".into()),
             remote_created_at: 7,
             dirty: true,
+            processed_wraps: HashMap::from([("w1".to_string(), 3)]),
+            ..PersistedAccount::default()
         };
         save(dir.path(), &a, &state).unwrap();
         let loaded = load(dir.path(), &a);
         assert_eq!(loaded.index.groups, vec![entry]);
         assert!(loaded.dirty);
+        assert_eq!(loaded.processed_wraps.get("w1"), Some(&3));
         assert!(
             load(dir.path(), &b).index.groups.is_empty(),
             "accounts are isolated"
@@ -109,6 +135,22 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn files_from_before_sharing_still_load() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = Keys::generate().public_key();
+        let p = path_for(dir.path(), &a);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(
+            &p,
+            br#"{"index":{"v":1,"groups":[]},"remote_event_id":"x","remote_created_at":4,"dirty":false}"#,
+        )
+        .unwrap();
+        let loaded = load(dir.path(), &a);
+        assert_eq!(loaded.remote_event_id.as_deref(), Some("x"));
+        assert!(loaded.processed_wraps.is_empty() && loaded.wrap_cursor == 0);
     }
 
     #[test]

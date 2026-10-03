@@ -25,6 +25,7 @@ import { EmailSettings } from '@/components/settings/EmailSettings';
 import { DataMigrationSettings } from '@/components/settings/DataMigrationSettings';
 import { AccountSettings } from '@/components/settings/AccountSettings';
 import { ZapSettings } from '@/components/settings/ZapSettings';
+import { GroupSettings } from '@/components/settings/GroupSettings';
 import { useCalendars } from '@/hooks/useCalendars';
 import ConfirmationModal from '@/components/shared/ConfirmationModal';
 
@@ -197,6 +198,10 @@ function AppContent() {
           <Route path='/settings/email' element={<EmailWrapper />} />
           <Route path='/settings/migration' element={<MigrationWrapper />} />
           <Route path='/settings/zap' element={<ZapWrapper />} />
+          <Route
+            path='/settings/private-calendars'
+            element={<PrivateCalendarsWrapper />}
+          />
           <Route path='*' element={<Navigate to='/' replace />} />
         </Routes>
       </div>
@@ -209,6 +214,14 @@ function AccountsWrapper() {
   return (
     <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
       <AccountSettings onBack={() => window.history.back()} />
+    </div>
+  );
+}
+
+function PrivateCalendarsWrapper() {
+  return (
+    <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
+      <GroupSettings onBack={() => window.history.back()} />
     </div>
   );
 }

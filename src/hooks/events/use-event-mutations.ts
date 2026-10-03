@@ -70,14 +70,18 @@ export function useEventMutations() {
 
       for (const e of eventsWithTimestamp) {
         if (e.is_invisible) {
-          // Same identifier = same group address, so edits replace in place.
+          // Same identifier = same group address, so edits replace in place
+          // and an existing entry stays in its calendar; group_pk only
+          // places new entries.
+          const published = await nostrApi.publishGroupEvent(
+            nsec,
+            getAllRelays(),
+            e,
+            clientNsec || undefined,
+            e.group_pk
+          );
           results.push(
-            await nostrApi.publishGroupEvent(
-              nsec,
-              getAllRelays(),
-              e,
-              clientNsec || undefined
-            )
+            e.group_pk ? { ...published, group_pk: e.group_pk } : published
           );
         } else {
           // Keep placeholder to maintain order
@@ -136,10 +140,15 @@ export function useEventMutations() {
         let updated = [...old];
 
         for (const req of newEvents) {
+          // A member may edit someone else's invisible event (it is
+          // re-signed by them), so match those by identifier alone.
           updated = updated.filter(
             (e) =>
               e.id !== req.old_event_id &&
-              !(e.identifier === req.identifier && e.pubkey === pubkey)
+              !(
+                e.identifier === req.identifier &&
+                (e.pubkey === pubkey || (req.is_invisible && e.is_invisible))
+              )
           );
 
           updated.push({
@@ -160,6 +169,7 @@ export function useEventMutations() {
             invitees: req.p_tags || [],
             isPrivate: req.is_private || false,
             is_invisible: req.is_invisible || false,
+            ...(req.group_pk ? { groupPk: req.group_pk } : {}),
             rawTags: [],
           });
         }

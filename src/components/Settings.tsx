@@ -17,9 +17,11 @@ import {
   Users,
   Database,
   Zap,
+  Lock,
 } from 'lucide-react';
 
 import { SettingItem } from './settings/shared';
+import { useGroupInvites } from '@/hooks/useGroups';
 import ZapButton from './ZapButton';
 import LoginForm from './accounts/LoginForm';
 
@@ -28,6 +30,7 @@ export default function Settings() {
   const nsec = pubkey ? accounts[pubkey]?.nsec : null;
 
   const navigate = useNavigate();
+  const groupInvites = useGroupInvites();
 
   const { data: userProfile } = useQuery({
     queryKey: ['userProfile', pubkey],
@@ -174,6 +177,25 @@ export default function Settings() {
               icon={CalendarIcon}
               onClick={() => navigate('/settings/calendars')}
             />
+            <SettingItem
+              label='Private Calendars'
+              description={
+                groupInvites.length > 0
+                  ? `${groupInvites.length} pending invite${groupInvites.length === 1 ? '' : 's'}`
+                  : 'Encrypted calendars you can share.'
+              }
+              icon={Lock}
+              onClick={() => navigate('/settings/private-calendars')}
+            >
+              {groupInvites.length > 0 && (
+                <span
+                  aria-label={`${groupInvites.length} pending invites`}
+                  className='rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-black text-white'
+                >
+                  {groupInvites.length}
+                </span>
+              )}
+            </SettingItem>
             <SettingItem
               label='Follow Lists'
               description="Subscribe to others' calendars."
