@@ -9,7 +9,6 @@ use crate::nostr::calendar::calendar_sync::{SyncManager, SyncSettings};
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;
 use subscription_service::{SubscriptionService, SubscriptionSettings};
-#[cfg(desktop)]
 use tauri::Manager;
 use tokio::sync::RwLock;
 
@@ -96,6 +95,9 @@ pub fn run() {
         .manage(subscription_service)
         .manage(groups::GroupsManager::new())
         .setup(|app| {
+            if let Ok(dir) = app.path().app_data_dir() {
+                groups::remove_legacy_mdk_files(&dir);
+            }
             let handle = app.handle().clone();
             let handle_clone = handle.clone();
             let handle_clone2 = handle.clone();

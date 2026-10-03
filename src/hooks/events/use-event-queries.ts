@@ -246,10 +246,14 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
   const useBackgroundFetch =
     view === 'week' || view === 'day' || view === 'month';
 
+  // Relays are part of the key so switching relays refetches immediately.
+  const relaysKey = getAllRelays().join(',');
+
   const viewQuery = useQuery({
     queryKey: [
       'events-view',
       pubkey,
+      relaysKey,
       viewParams.keyRange,
       onlyContacts,
       useDifferentTimestamp,
