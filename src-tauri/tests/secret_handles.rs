@@ -103,6 +103,7 @@ async fn bunker_handles_resolve_to_a_working_remote_signer() {
         Some(&conn.client_nsec),
         Some(&conn.user_pubkey),
     )
+    .await
     .expect("store bunker account");
     let client_ref = acct.client_ref.clone().expect("client handle");
     assert_eq!(acct.pubkey, user_pubkey);
@@ -169,10 +170,76 @@ async fn unknown_handles_fail_clearly_and_raw_keys_still_work() {
     signs_as(&client, &pk).await;
 
     // Removing the account makes its handle unusable.
-    let acct = account::store_account(store, &raw, None, None).unwrap();
+    let acct = account::store_account(store, &raw, None, None)
+        .await
+        .unwrap();
     store.delete_account(&acct.pubkey).unwrap();
     let err = get_client_with_signer(&acct.signer_ref, &[], None)
         .await
         .unwrap_err();
     assert!(err.contains("No stored secret"), "{err}");
+}
+
+/// Start an auto-approving in-process remote signer for `user`.
+async fn serve_bunker(url: &str, user: Keys) -> String {
+    let nc_keys = NostrConnectKeys {
+        signer: Keys::generate(),
+        user,
+    };
+    let remote = NostrConnectRemoteSigner::new(nc_keys, [url], None, None).expect("remote signer");
+    let uri = remote.bunker_uri().to_string();
+    tokio::spawn(async move {
+        let _ = remote.serve(AutoApprove::default()).await;
+    });
+    uri
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_a_bunker_that_signs_for_the_account_is_stored() {
+    let store = Lazy::force(&STORE);
+    let (_relay, url) = start_relay().await;
+    let victim = Keys::generate();
+    let victim_pk = victim.public_key().to_hex();
+
+    // The victim already uses a local key on this device.
+    let victim_nsec = victim.secret_key().to_bech32().unwrap();
+    account::store_account(store, &victim_nsec, None, None)
+        .await
+        .expect("victim account");
+
+    // An attacker's bunker (signing for the attacker) claimed for the victim
+    // is refused after the NIP-46 check, and nothing is overwritten.
+    let attacker_uri = serve_bunker(&url, Keys::generate()).await;
+    let client = keys::generate_new_nsec();
+    let err = account::store_account(store, &attacker_uri, Some(&client), Some(&victim_pk))
+        .await
+        .unwrap_err();
+    assert!(err.contains("signs for"), "{err}");
+    assert!(err.contains("nothing was stored"), "{err}");
+    let signer_handle = secrets::Handle::new(&victim_pk, secrets::Slot::Signer).unwrap();
+    let client_handle = secrets::Handle::new(&victim_pk, secrets::Slot::Client).unwrap();
+    assert_eq!(
+        store.get(&signer_handle).unwrap().as_deref(),
+        Some(victim_nsec.as_str())
+    );
+    assert_eq!(store.get(&client_handle).unwrap(), None);
+
+    // A bunker that really signs for the account is accepted, even though
+    // it switches the account from a local key to a remote signer.
+    let own_uri = serve_bunker(&url, victim).await;
+    let client = keys::generate_new_nsec();
+    let acct = account::store_account(store, &own_uri, Some(&client), Some(&victim_pk))
+        .await
+        .expect("own bunker accepted");
+    assert_eq!(acct.pubkey, victim_pk);
+    assert_eq!(acct.signer_type, account::SignerType::Bunker);
+    assert_eq!(
+        store.get(&signer_handle).unwrap().as_deref(),
+        Some(own_uri.as_str())
+    );
+    let client_ref = acct.client_ref.expect("client handle");
+    let signer = get_client_with_signer(&acct.signer_ref, &[url], Some(&client_ref))
+        .await
+        .expect("client from verified bunker");
+    signs_as(&signer, &victim_pk).await;
 }

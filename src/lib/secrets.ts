@@ -59,9 +59,15 @@ export const secretsApi = {
   deleteAccount: (pubkey: string): Promise<void> =>
     invoke<void>('secrets_delete_account', { pubkey }),
 
-  /** Returns the nsec after the user confirms in a native dialog. */
-  revealNsec: (pubkey: string): Promise<string> =>
-    invoke<string>('secrets_reveal_nsec', { pubkey }),
+  /**
+   * Returns the nsec after the user confirms in a native dialog, which names
+   * the account by npub and by `displayName` when given.
+   */
+  revealNsec: (pubkey: string, displayName?: string | null): Promise<string> =>
+    invoke<string>('secrets_reveal_nsec', {
+      pubkey,
+      displayName: displayName ?? null,
+    }),
 };
 
 /**

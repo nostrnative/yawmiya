@@ -46,9 +46,17 @@ const bunker: IdentityAccount = {
   remoteSignerUri: CANONICAL,
 };
 
-function renderPage(account: IdentityAccount | null) {
+function renderPage(
+  account: IdentityAccount | null,
+  displayName?: string | null
+) {
   return render(
-    <IdentitySettings userNpub={NPUB} account={account} onBack={() => {}} />
+    <IdentitySettings
+      userNpub={NPUB}
+      account={account}
+      displayName={displayName}
+      onBack={() => {}}
+    />
   );
 }
 
@@ -71,8 +79,17 @@ describe('IdentitySettings', () => {
     );
     await waitFor(() => expect(field.type).toBe('text'));
     expect(field.value).toBe('nsec1revealed');
-    expect(reveal).toHaveBeenCalledWith(PK);
+    expect(reveal).toHaveBeenCalledWith(PK, undefined);
     expect(screen.queryByText(/remote signer/i)).not.toBeInTheDocument();
+  });
+
+  it('names the account in the native reveal dialog', async () => {
+    reveal.mockResolvedValue('nsec1revealed');
+    renderPage(local, 'Alice');
+    await userEvent.click(
+      screen.getByRole('button', { name: /show private key/i })
+    );
+    await waitFor(() => expect(reveal).toHaveBeenCalledWith(PK, 'Alice'));
   });
 
   it('copies the revealed key, asking secure storage once', async () => {

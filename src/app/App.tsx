@@ -9,7 +9,7 @@ import {
 import { useAppStore } from '@/lib/store';
 import Settings from '@/components/Settings';
 import Calendar from '@/components/Calendar';
-import { nostrApi } from '@/lib/api';
+import { nostrApi, UserProfile } from '@/lib/api';
 import { useBackgroundSubscription } from '@/hooks/useBackgroundSubscription';
 import RealtimeNotifications from '@/components/RealtimeNotifications';
 
@@ -237,6 +237,11 @@ function MigrationWrapper() {
 function IdentityWrapper() {
   const { accounts, activePubkey: pubkey } = useAppStore();
   const activeAccount = pubkey ? accounts[pubkey] : null;
+  // Profile already loaded by the Settings page (no extra relay fetch).
+  const profile = useQueryClient().getQueryData<UserProfile | null>([
+    'userProfile',
+    pubkey,
+  ]);
 
   const { data: userNpub } = useQuery({
     queryKey: ['userNpub', pubkey],
@@ -253,6 +258,7 @@ function IdentityWrapper() {
       <IdentitySettings
         userNpub={userNpub || ''}
         account={activeAccount && pubkey ? { ...activeAccount, pubkey } : null}
+        displayName={profile?.display_name || profile?.name || null}
         onBack={() => window.history.back()}
       />
     </div>
