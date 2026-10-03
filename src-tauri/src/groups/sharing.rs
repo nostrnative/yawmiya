@@ -334,7 +334,7 @@ impl GroupsManager {
         let account = self.account(dir, &me).await;
         let mut acct = account.lock().await;
         // Build on the newest membership, not a stale local copy.
-        sync_entries(client, &mut acct).await?;
+        sync_entries(client, &me, &mut acct).await?;
         let g = shared_group(&acct, group_pk)?;
         require_admin(&acct, &g, &me)?;
         let current = acct.current_meta(&g);
@@ -344,8 +344,9 @@ impl GroupsManager {
             publish_meta(client, &mut acct, &g, &g.keys()?, &next).await?;
         }
         // Re-sending to an existing member is harmless (they ignore groups
-        // they hold) and recovers a lost invite.
-        share_key(client, &me, &g, None, &recipients).await?;
+        // they hold) and recovers a lost invite. Carrying the predecessor
+        // lets a member who missed a rotation's key share switch silently.
+        share_key(client, &me, &g, g.prev_group_pk.clone(), &recipients).await?;
         store::save(dir, &me, &acct.persisted)?;
         Ok(summary(&acct, &g, &me))
     }
@@ -366,7 +367,7 @@ impl GroupsManager {
         }
         let account = self.account(dir, &me).await;
         let mut acct = account.lock().await;
-        sync_entries(client, &mut acct).await?;
+        sync_entries(client, &me, &mut acct).await?;
         let old = shared_group(&acct, group_pk)?;
         require_admin(&acct, &old, &me)?;
         let current = acct.current_meta(&old);
@@ -383,10 +384,18 @@ impl GroupsManager {
                 admins: next_meta.admins(),
                 invited_by: old.invited_by.clone(),
                 created_at_ms: old.created_at_ms,
+                prev_group_pk: Some(old.group_pk.clone()),
                 ..fresh
             },
             new_keys,
-            closed_meta: current.closed(),
+            // Closed under the old key with the members who stay (no
+            // successor pointer): they learn to wait for the new key, the
+            // removed member learns only that they are out.
+            closed_meta: GroupMeta {
+                members: next_meta.members.clone(),
+                former: next_meta.former.clone(),
+                ..current.closed()
+            },
             next_meta,
             old,
         };
@@ -463,7 +472,7 @@ impl GroupsManager {
         };
         acct.upsert_group(entry.clone());
         flush(client, &me, &mut acct, dir).await?;
-        sync_entries(client, &mut acct).await?;
+        sync_entries(client, &me, &mut acct).await?;
         store::save(dir, &me, &acct.persisted)?;
         Ok(summary(&acct, &entry, &me))
     }

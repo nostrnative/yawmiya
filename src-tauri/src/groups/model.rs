@@ -55,6 +55,10 @@ pub struct GroupEntry {
     pub admins: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub invited_by: Option<String>,
+    /// The rotated group this one succeeds (set when a re-key was merged).
+    /// A rotated group with a successor in the index needs nothing more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev_group_pk: Option<String>,
 }
 
 impl GroupEntry {
@@ -72,6 +76,7 @@ impl GroupEntry {
             epoch: 0,
             admins: vec![owner.to_hex()],
             invited_by: None,
+            prev_group_pk: None,
         };
         (entry, keys)
     }
@@ -257,6 +262,7 @@ mod tests {
             epoch: 0,
             admins: vec![],
             invited_by: None,
+            prev_group_pk: None,
         }
     }
 

@@ -41,6 +41,7 @@ import WeekView from './views/WeekView';
 import DayView from './views/DayView';
 import YearView from './views/YearView';
 import { canEditEvent } from '@/lib/groups';
+import { RekeyBanner } from './RekeyBanner';
 
 import {
   Dialog,
@@ -473,6 +474,7 @@ export default function Calendar() {
             </div>
           </div>
         </header>
+        <RekeyBanner />
 
         {view === 'year' && (
           <YearView

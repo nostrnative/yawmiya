@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { nostrApi, NostrEvent, GroupSync } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
-import { toInvisibleEvents } from '@/lib/groups';
+import { rekeyPendingKey, toInvisibleEvents } from '@/lib/groups';
 import { useAppStore } from '@/lib/store';
 import {
   applyDecrypted,
@@ -61,6 +61,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
 
   // Store raw private events from the last fetch for the decrypt query
   const privateRawEventsRef = useRef<NostrEvent[]>([]);
+  const queryClient = useQueryClient();
 
   const fetchEvents = useCallback(
     async (params: FetchParams): Promise<ParsedEvent[]> => {
@@ -119,6 +120,14 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       // Events of shared calendars keep their author's pubkey (the member
       // who wrote them) and carry the group they live in.
       const groupEvents = toInvisibleEvents(groupSync);
+      // Re-keyed calendars waiting for their new key drive the banner; a
+      // failed sync proves nothing, so keep the last known state then.
+      if (groupSync !== noGroupSync) {
+        queryClient.setQueryData(
+          rekeyPendingKey(pubkey),
+          groupSync.rekey_pending ?? []
+        );
+      }
       // Invisible events are only ever removed by an explicit tombstone: a
       // slow relay can return a partial result, which proves nothing.
       const deletedInvisible = new Set(groupSync.deleted);
@@ -230,6 +239,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       selectedCalendarId,
       setCachedEvents,
       removeCachedEvents,
+      queryClient,
     ]
   );
 
@@ -294,8 +304,6 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     }
     return map;
   }, [userRSVPsQuery.data]);
-
-  const queryClient = useQueryClient();
 
   const eventsQuery = {
     data: viewQuery.data || [],
