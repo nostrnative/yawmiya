@@ -73,3 +73,9 @@ shot created
 public=$(nak req -k 31922 -k 31923 $RELAY </dev/null 2>/dev/null | wc -l | tr -d ' ')
 leaks=$(nak req -k 30078 $RELAY </dev/null 2>/dev/null | grep -cF "$NEW" || true)
 [[ $public == 0 && $leaks == 0 ]] && echo "[PASS] relay holds only ciphertext" || fail "relay leak (public=$public plaintext=$leaks)"
+
+# The synced personal calendar is listed under Settings > Private Calendars.
+ax press "" 4 >/dev/null; sleep 2
+ax press "Private Calendars" >/dev/null; sleep 5
+ax texts | grep -q "Personal" && echo "[PASS] Private Calendars lists the synced calendar" || fail "Private Calendars page"
+shot groups
