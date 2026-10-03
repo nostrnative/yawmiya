@@ -188,6 +188,7 @@ pub fn run() {
             groups::commands::remove_group_member,
             groups::commands::leave_group,
             groups::commands::list_group_invites,
+            groups::commands::check_group_invites,
             groups::commands::accept_group_invite,
             groups::commands::decline_group_invite,
             // account secrets (keychain / private files)

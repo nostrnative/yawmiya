@@ -125,6 +125,20 @@ export function useGroups(options: { enabled?: boolean } = {}) {
     onSuccess: refresh,
   });
 
+  // Explicit, batched invite discovery (bounded signer cost); the result's
+  // pending list replaces the cached one right away.
+  const check = useMutation({
+    mutationFn: () =>
+      nostrApi.checkGroupInvites(requireNsec(), getAllRelays(), clientNsec),
+    onSuccess: (result) => {
+      queryClient.setQueryData(['groupInvites', activePubkey], result.invites);
+      // Own key backups or rotations may have been merged.
+      if (result.scanned > 0) {
+        queryClient.invalidateQueries({ queryKey: ['groups', activePubkey] });
+      }
+    },
+  });
+
   const groups = useMemo(
     () => sortGroups(groupsQuery.data ?? []),
     [groupsQuery.data]
@@ -142,5 +156,6 @@ export function useGroups(options: { enabled?: boolean } = {}) {
     leave,
     accept,
     decline,
+    check,
   };
 }

@@ -20,7 +20,7 @@ mod sharing;
 mod store;
 
 pub use manager::{GroupSync, GroupsManager};
-pub use sharing::GroupSummary;
+pub use sharing::{GroupSummary, InviteCheck};
 
 /// Files of the removed device-local MDK/MLS store. Their events could never
 /// sync and are not migrated, so they are deleted on startup.

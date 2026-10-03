@@ -218,7 +218,9 @@ impl GroupsManager {
 }
 
 /// Full refresh. Invite discovery is best effort: a relay or signer hiccup
-/// there must never hide the calendar.
+/// there must never hide the calendar. Only local-key accounts discover
+/// invites here; remote signers use the explicit, batched
+/// `GroupsManager::check_invites` (see `invites`).
 pub(super) async fn sync_all(
     client: &Client,
     me: &PublicKey,
@@ -226,7 +228,9 @@ pub(super) async fn sync_all(
     dir: &Path,
 ) -> Result<(), String> {
     sync_index(client, me, acct, dir).await?;
-    if let Err(e) = invites::sync_invites(client, me, acct).await {
+    if invites::signer_is_local(client).await
+        && let Err(e) = invites::scan(client, me, acct, None).await
+    {
         eprintln!("[groups] invite sync failed: {e}");
     }
     sync_entries(client, acct).await?;

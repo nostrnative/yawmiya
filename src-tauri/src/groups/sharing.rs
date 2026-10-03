@@ -35,6 +35,25 @@ pub struct GroupSummary {
     pub created_at_ms: u64,
 }
 
+/// Result of an explicit invite check.
+#[derive(Serialize, Clone, Debug)]
+pub struct InviteCheck {
+    /// All pending invites after the check.
+    pub invites: Vec<InviteSummary>,
+    /// Gift wraps opened by this call (at most `invites::CHECK_BATCH`).
+    pub scanned: usize,
+    /// Unopened gift wraps left; call again to continue.
+    pub remaining: usize,
+}
+
+fn pending_summaries(acct: &AccountState) -> Vec<InviteSummary> {
+    acct.persisted
+        .pending_invites
+        .iter()
+        .map(InviteSummary::from)
+        .collect()
+}
+
 fn summary(acct: &AccountState, g: &GroupEntry, me: &PublicKey) -> GroupSummary {
     let meta = acct.current_meta(g);
     GroupSummary {
@@ -239,12 +258,26 @@ impl GroupsManager {
         let me = client.public_key().await.map_err(|e| e.to_string())?;
         let account = self.account(dir, &me).await;
         let acct = account.lock().await;
-        Ok(acct
-            .persisted
-            .pending_invites
-            .iter()
-            .map(InviteSummary::from)
-            .collect())
+        Ok(pending_summaries(&acct))
+    }
+
+    /// User-triggered invite discovery: opens at most `CHECK_BATCH` of the
+    /// newest unprocessed gift wraps (2 signer decrypts each), for any
+    /// signer. This is the only path that unwraps for remote signers.
+    pub async fn check_invites(&self, client: &Client, dir: &Path) -> Result<InviteCheck, String> {
+        let me = client.public_key().await.map_err(|e| e.to_string())?;
+        let account = self.account(dir, &me).await;
+        let mut acct = account.lock().await;
+        let outcome = invites::scan(client, &me, &mut acct, Some(invites::CHECK_BATCH)).await;
+        // Persist processed ids even if the scan stopped early; publish the
+        // index if a self-backup or a rotation was merged.
+        flush(client, &me, &mut acct, dir).await?;
+        let outcome = outcome?;
+        Ok(InviteCheck {
+            invites: pending_summaries(&acct),
+            scanned: outcome.scanned,
+            remaining: outcome.remaining,
+        })
     }
 
     pub async fn create_group(

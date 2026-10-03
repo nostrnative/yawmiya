@@ -94,6 +94,15 @@ export interface GroupInvite {
   received_at: number;
 }
 
+export interface GroupInviteCheck {
+  /** All pending invites after the check. */
+  invites: GroupInvite[];
+  /** Gift wraps opened by this call. */
+  scanned: number;
+  /** Unopened gift wraps left; check again to continue. */
+  remaining: number;
+}
+
 export interface Contact {
   pubkey: string;
   npub?: string;
@@ -615,6 +624,23 @@ export const nostrApi = {
     clientNsec?: string
   ): Promise<GroupInvite[]> => {
     return await invoke('list_group_invites', {
+      key: nsec,
+      relays,
+      clientNsec,
+    });
+  },
+
+  /**
+   * Open at most 20 of the newest unscanned gift wraps (2 signer requests
+   * each) looking for invites. The only invite discovery for remote
+   * signers; local keys also scan automatically on every calendar fetch.
+   */
+  checkGroupInvites: async (
+    nsec: string,
+    relays: string[],
+    clientNsec?: string
+  ): Promise<GroupInviteCheck> => {
+    return await invoke('check_group_invites', {
       key: nsec,
       relays,
       clientNsec,

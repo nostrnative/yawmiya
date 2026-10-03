@@ -12,6 +12,7 @@ const BOB = 'c'.repeat(64);
 const api = vi.hoisted(() => ({
   listGroups: vi.fn(),
   listGroupInvites: vi.fn(),
+  checkGroupInvites: vi.fn(),
   acceptGroupInvite: vi.fn(),
   declineGroupInvite: vi.fn(),
   removeGroupMember: vi.fn(),
@@ -97,6 +98,11 @@ describe('GroupSettings', () => {
   beforeEach(() => {
     api.listGroups.mockResolvedValue([team, personal]);
     api.listGroupInvites.mockResolvedValue([invite]);
+    api.checkGroupInvites.mockResolvedValue({
+      invites: [invite],
+      scanned: 1,
+      remaining: 0,
+    });
     api.fetchProfiles.mockResolvedValue([
       { pubkey: ALICE, display_name: 'Alice' },
       { pubkey: BOB, name: 'bob' },
@@ -114,6 +120,24 @@ describe('GroupSettings', () => {
       .map((n) => n.textContent);
     expect(names).toEqual(['Personal', 'Team']);
     expect(screen.getByText('Admin · 2 members')).toBeInTheDocument();
+  });
+
+  it('checks for invites once on open and offers to continue a backlog', async () => {
+    api.listGroupInvites.mockResolvedValue([]);
+    api.checkGroupInvites
+      .mockResolvedValueOnce({ invites: [], scanned: 20, remaining: 11 })
+      .mockResolvedValueOnce({ invites: [invite], scanned: 11, remaining: 0 });
+    renderPage();
+    const more = await screen.findByRole('button', {
+      name: 'Check more (11 left)',
+    });
+    expect(api.checkGroupInvites).toHaveBeenCalledTimes(1);
+    await userEvent.click(more);
+    expect(await screen.findByText('Book club')).toBeInTheDocument();
+    expect(api.checkGroupInvites).toHaveBeenCalledTimes(2);
+    expect(
+      screen.getByRole('button', { name: 'Check invites' })
+    ).toBeInTheDocument();
   });
 
   it('accepts an invite through the backend', async () => {

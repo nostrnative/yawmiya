@@ -9,7 +9,7 @@ use nostr_sdk::prelude::{Client, Event};
 use tauri::Manager;
 
 use super::share::InviteSummary;
-use super::{GroupSummary, GroupSync, GroupsManager};
+use super::{GroupSummary, GroupSync, GroupsManager, InviteCheck};
 use crate::nostr::models::CalendarEventRequest;
 use crate::nostr::utils::get_client_with_signer;
 
@@ -146,6 +146,21 @@ pub async fn list_group_invites(
 ) -> Result<Vec<InviteSummary>, String> {
     let client = client(&key, &relays, client_nsec.as_deref()).await?;
     manager.list_invites(&client, &data_dir(&app)?).await
+}
+
+/// Explicit, batched invite discovery (the only one for remote signers).
+/// Whether a signer is remote is decided in Rust from the resolved signer,
+/// never from a frontend flag.
+#[tauri::command]
+pub async fn check_group_invites(
+    key: String,
+    relays: Vec<String>,
+    client_nsec: Option<String>,
+    manager: tauri::State<'_, GroupsManager>,
+    app: tauri::AppHandle,
+) -> Result<InviteCheck, String> {
+    let client = client(&key, &relays, client_nsec.as_deref()).await?;
+    manager.check_invites(&client, &data_dir(&app)?).await
 }
 
 #[tauri::command]
