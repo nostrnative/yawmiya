@@ -48,8 +48,11 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { useRSVPs } from '@/hooks/useRSVPs';
 import { useEventMutations } from '@/hooks/events/use-event-mutations';
+import { useGroups } from '@/hooks/useGroups';
+import { resolveTargetGroup } from '@/lib/groups';
 import { useAppStore } from '@/lib/store';
 import SendReminderModal from './SendReminderModal';
+import { PrivateCalendarPicker } from './PrivateCalendarPicker';
 import ContactSelector from './ContactSelector';
 import InviteeList from './InviteeList';
 import TimezoneSelector from './TimezoneSelector';
@@ -127,6 +130,16 @@ export default function EditEventModal({
   // Private State
   const [isPrivate, setIsPrivate] = useState(false);
   const [isInvisible, setIsInvisible] = useState(false);
+  // Chosen private calendar for a new invisible event (undefined: personal).
+  const [chosenGroupPk, setChosenGroupPk] = useState<string | undefined>();
+  const { groups: privateCalendars } = useGroups({
+    enabled: isOpen && isInvisible,
+  });
+  const targetGroupPk = resolveTargetGroup(
+    privateCalendars,
+    initialEvent?.groupPk,
+    chosenGroupPk
+  );
 
   // UI State
   const { activePubkey, getAllRelays } = useAppStore();
@@ -456,6 +469,7 @@ export default function EditEventModal({
     setSelectedInvitees([]);
     setIsPrivate(false);
     setIsInvisible(false);
+    setChosenGroupPk(undefined);
     setEventType('time');
     setStartTimeStr('09:00');
     setEndTimeStr('10:00');
@@ -635,6 +649,7 @@ export default function EditEventModal({
         p_tags: isPrivate ? [] : hexInvitees,
         is_private: isPrivate,
         is_invisible: isInvisible,
+        group_pk: isInvisible ? targetGroupPk : undefined,
         // NIP-52 date strings for kind 31922
         start_date: isAllDay ? currentStartDate : undefined,
         end_date: isAllDay ? nip52EndDate : undefined,
@@ -773,7 +788,11 @@ export default function EditEventModal({
                     {isEdit
                       ? 'Visibility cannot be changed'
                       : isInvisible
-                        ? 'Encrypted, synced to all your devices'
+                        ? privateCalendars.find(
+                            (g) => g.group_pk === targetGroupPk && !g.personal
+                          )
+                          ? 'Encrypted, shared with the calendar members'
+                          : 'Encrypted, synced to all your devices'
                         : 'Visible on Nostr'}
                   </span>
                 </div>
@@ -787,6 +806,16 @@ export default function EditEventModal({
                 disabled={!!initialEvent || isSubmitting}
               />
             </div>
+
+            {isInvisible && (
+              <PrivateCalendarPicker
+                groups={privateCalendars}
+                value={targetGroupPk}
+                onChange={setChosenGroupPk}
+                // An existing entry never moves between calendars.
+                disabled={!!initialEvent || isSubmitting}
+              />
+            )}
 
             {isSubmitting && (
               <div className='absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/60 backdrop-blur-[1px] dark:bg-zinc-950/60'>

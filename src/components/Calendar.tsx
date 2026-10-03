@@ -40,6 +40,7 @@ import MonthView from './views/MonthView';
 import WeekView from './views/WeekView';
 import DayView from './views/DayView';
 import YearView from './views/YearView';
+import { canEditEvent } from '@/lib/groups';
 
 import {
   Dialog,
@@ -186,8 +187,8 @@ export default function Calendar() {
   };
 
   const handleEditEvent = (event: ParsedEvent) => {
-    const isCreator = event.pubkey === pubkey;
-    if (isCreator || !event.id) {
+    // Members of a private calendar may edit each other's entries.
+    if (canEditEvent(event, pubkey)) {
       setEditingEvent(event);
       setSelectedDate(new Date(event.start * 1000));
       setSelectedEndDate(undefined);

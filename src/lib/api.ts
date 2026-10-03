@@ -28,6 +28,8 @@ export interface CalendarEventRequest {
   email_method?: 'smtp' | 'llm' | 'service' | 'none';
   email_service_payment?: 'ecash' | 'lightning';
   is_invisible?: boolean;
+  /** Target private calendar for a new invisible event (default personal). */
+  group_pk?: string;
 }
 
 export interface CalendarRequest {
@@ -51,6 +53,8 @@ export interface NostrEvent {
   content: string;
   is_private: boolean;
   is_invisible?: boolean;
+  /** Private calendar (group pubkey) holding an invisible event. */
+  group_pk?: string;
   private_tags?: string[][];
 }
 
@@ -58,6 +62,36 @@ export interface NostrEvent {
 export interface GroupSync {
   events: NostrEvent[];
   deleted: string[];
+  /** Calendar identifier → group pubkey holding it. */
+  event_groups?: Record<string, string>;
+}
+
+export type GroupRole = 'admin' | 'member';
+
+export interface GroupMember {
+  pubkey: string;
+  role: GroupRole;
+}
+
+/** A private calendar as the webview sees it (never the group secret). */
+export interface GroupSummary {
+  group_pk: string;
+  name: string;
+  personal: boolean;
+  epoch: number;
+  members: GroupMember[];
+  is_admin: boolean;
+  invited_by?: string | null;
+  created_at_ms: number;
+}
+
+export interface GroupInvite {
+  id: string;
+  group_pk: string;
+  name: string;
+  invited_by: string;
+  epoch: number;
+  received_at: number;
 }
 
 export interface Contact {
@@ -484,16 +518,134 @@ export const nostrApi = {
     });
   },
 
+  /**
+   * Publish into a private calendar. An existing entry stays in its group;
+   * a new one goes to `groupPk`, or to the personal calendar when omitted.
+   */
   publishGroupEvent: async (
     nsec: string,
     relays: string[],
     event: CalendarEventRequest,
-    clientNsec?: string
+    clientNsec?: string,
+    groupPk?: string
   ): Promise<NostrEvent> => {
     return await invoke('publish_group_event', {
       key: nsec,
       relays,
       event,
+      groupPk,
+      clientNsec,
+    });
+  },
+
+  /** Syncs, then lists active private calendars (no secrets). */
+  listGroups: async (
+    nsec: string,
+    relays: string[],
+    clientNsec?: string
+  ): Promise<GroupSummary[]> => {
+    return await invoke('list_groups', { key: nsec, relays, clientNsec });
+  },
+
+  createGroup: async (
+    nsec: string,
+    relays: string[],
+    name: string,
+    clientNsec?: string
+  ): Promise<GroupSummary> => {
+    return await invoke('create_group', {
+      key: nsec,
+      relays,
+      name,
+      clientNsec,
+    });
+  },
+
+  /** `members` may be npubs or hex pubkeys. */
+  inviteGroupMembers: async (
+    nsec: string,
+    relays: string[],
+    groupPk: string,
+    members: string[],
+    clientNsec?: string
+  ): Promise<GroupSummary> => {
+    return await invoke('invite_group_members', {
+      key: nsec,
+      relays,
+      groupPk,
+      members,
+      clientNsec,
+    });
+  },
+
+  /** Removes a member by rotating the calendar key; returns the new group. */
+  removeGroupMember: async (
+    nsec: string,
+    relays: string[],
+    groupPk: string,
+    member: string,
+    clientNsec?: string
+  ): Promise<GroupSummary> => {
+    return await invoke('remove_group_member', {
+      key: nsec,
+      relays,
+      groupPk,
+      member,
+      clientNsec,
+    });
+  },
+
+  leaveGroup: async (
+    nsec: string,
+    relays: string[],
+    groupPk: string,
+    clientNsec?: string
+  ): Promise<void> => {
+    return await invoke('leave_group', {
+      key: nsec,
+      relays,
+      groupPk,
+      clientNsec,
+    });
+  },
+
+  /** Pending invites as of the last sync (no relay traffic). */
+  listGroupInvites: async (
+    nsec: string,
+    relays: string[],
+    clientNsec?: string
+  ): Promise<GroupInvite[]> => {
+    return await invoke('list_group_invites', {
+      key: nsec,
+      relays,
+      clientNsec,
+    });
+  },
+
+  acceptGroupInvite: async (
+    nsec: string,
+    relays: string[],
+    inviteId: string,
+    clientNsec?: string
+  ): Promise<GroupSummary> => {
+    return await invoke('accept_group_invite', {
+      key: nsec,
+      relays,
+      inviteId,
+      clientNsec,
+    });
+  },
+
+  declineGroupInvite: async (
+    nsec: string,
+    relays: string[],
+    inviteId: string,
+    clientNsec?: string
+  ): Promise<void> => {
+    return await invoke('decline_group_invite', {
+      key: nsec,
+      relays,
+      inviteId,
       clientNsec,
     });
   },
