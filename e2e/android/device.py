@@ -58,7 +58,9 @@ def _unescape(s: str) -> str:
 
 
 class Device:
-    def __init__(self, artifacts: Path):
+    def __init__(self, artifacts: Path, serial: str | None = None):
+        # Explicit serial for multi-device runs; otherwise adb uses ANDROID_SERIAL.
+        self.serial = serial
         self.artifacts = artifacts
         artifacts.mkdir(parents=True, exist_ok=True)
         out = self.adb("shell", "wm", "size").stdout
@@ -74,8 +76,13 @@ class Device:
         last: Exception | None = None
         for attempt in range(retries):
             try:
+                target = ["-s", self.serial] if self.serial else []
                 return subprocess.run(
-                    [ADB, *args], capture_output=True, text=True, timeout=timeout, check=check
+                    [ADB, *target, *args],
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    check=check,
                 )
             except subprocess.TimeoutExpired as e:
                 last = e
@@ -121,7 +128,7 @@ class Device:
         path = self.artifacts / f"{name}.png"
         try:
             with open(path, "wb") as f:
-                subprocess.run([ADB, "exec-out", "screencap", "-p"], stdout=f, timeout=60)
+                subprocess.run([ADB, *(["-s", self.serial] if self.serial else []), "exec-out", "screencap", "-p"], stdout=f, timeout=60)
         except subprocess.TimeoutExpired:
             pass
         return path

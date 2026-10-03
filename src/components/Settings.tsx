@@ -16,7 +16,6 @@ import {
   Mail,
   Users,
   Database,
-  Lock,
   Zap,
 } from 'lucide-react';
 
@@ -204,12 +203,6 @@ export default function Settings() {
               description='NIP-52 Compliance (D tags)'
               icon={Database}
               onClick={() => navigate('/settings/migration')}
-            />
-            <SettingItem
-              label='Invisible Events'
-              description='MDK Group-based encryption.'
-              icon={Lock}
-              onClick={() => navigate('/settings/mdk')}
             />
           </div>
 

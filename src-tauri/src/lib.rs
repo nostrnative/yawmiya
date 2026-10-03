@@ -1,12 +1,11 @@
 mod email;
-mod mdk;
+pub mod groups;
 pub mod nostr;
 mod reminders;
 mod subscription_service;
 mod zap;
 
 use crate::nostr::calendar::calendar_sync::{SyncManager, SyncSettings};
-use mdk::{MdkManager, MdkSettings};
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;
 use subscription_service::{SubscriptionService, SubscriptionSettings};
@@ -17,71 +16,6 @@ use tokio::sync::RwLock;
 #[derive(Clone)]
 struct SyncSettingsState {
     settings: Arc<RwLock<SyncSettings>>,
-}
-
-#[tauri::command]
-async fn init_mdk(
-    nsec: String,
-    manager: tauri::State<'_, MdkManager>,
-    app: tauri::AppHandle,
-) -> Result<(), String> {
-    if crate::nostr::bunker::is_remote_signer(&nsec) {
-        // Remote signers cannot provide the raw key MDK needs; MLS features stay off.
-        return Ok(());
-    }
-    let keys = ::nostr::Keys::parse(nsec.trim()).map_err(|e| e.to_string())?;
-    manager.init(&app, keys).await
-}
-
-#[tauri::command]
-async fn get_mdk_settings(manager: tauri::State<'_, MdkManager>) -> Result<MdkSettings, String> {
-    Ok(manager.get_settings().await)
-}
-
-#[tauri::command]
-async fn update_mdk_settings(
-    settings: MdkSettings,
-    manager: tauri::State<'_, MdkManager>,
-) -> Result<(), String> {
-    manager.update_settings(settings).await;
-    Ok(())
-}
-
-#[tauri::command]
-async fn send_invisible_event(
-    month: String,
-    event: mdk::CalendarEventRequest,
-    manager: tauri::State<'_, MdkManager>,
-) -> Result<::nostr::Event, String> {
-    manager.send_invisible_event(&month, event).await
-}
-
-#[tauri::command]
-async fn update_invisible_event(
-    month: String,
-    old_identifier: String,
-    event: mdk::CalendarEventRequest,
-    manager: tauri::State<'_, MdkManager>,
-) -> Result<::nostr::Event, String> {
-    manager
-        .update_invisible_event(&month, &old_identifier, event)
-        .await
-}
-
-#[tauri::command]
-async fn fetch_invisible_events(
-    month: String,
-    manager: tauri::State<'_, MdkManager>,
-) -> Result<Vec<::nostr::Event>, String> {
-    manager.fetch_invisible_events(&month).await
-}
-
-#[tauri::command]
-async fn process_mdk_event(
-    event: ::nostr::Event,
-    manager: tauri::State<'_, MdkManager>,
-) -> Result<(), String> {
-    manager.process_received_event(&event).await
 }
 
 #[tauri::command]
@@ -136,15 +70,6 @@ fn get_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
-#[tauri::command]
-async fn delete_invisible_event(
-    month: String,
-    identifier: String,
-    manager: tauri::State<'_, MdkManager>,
-) -> Result<(), String> {
-    manager.delete_invisible_event(&month, &identifier).await
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let reminder_manager = ReminderManager::new();
@@ -155,8 +80,6 @@ pub fn run() {
 
     let subscription_service = SubscriptionService::new();
     let subscription_service_clone = subscription_service.clone();
-
-    let mdk_manager = MdkManager::new();
 
     let sync_settings_state = SyncSettingsState {
         settings: Arc::new(RwLock::new(SyncSettings::default())),
@@ -171,7 +94,7 @@ pub fn run() {
         .manage(sync_manager)
         .manage(sync_settings_state)
         .manage(subscription_service)
-        .manage(mdk_manager)
+        .manage(groups::GroupsManager::new())
         .setup(|app| {
             let handle = app.handle().clone();
             let handle_clone = handle.clone();
@@ -244,14 +167,10 @@ pub fn run() {
             email::send_email_via_service,
             zap::sign_zap_request,
             zap::fetch_zap_receipt,
-            init_mdk,
-            get_mdk_settings,
-            update_mdk_settings,
-            send_invisible_event,
-            update_invisible_event,
-            fetch_invisible_events,
-            delete_invisible_event,
-            process_mdk_event,
+            // private group calendars
+            groups::commands::fetch_group_events,
+            groups::commands::publish_group_event,
+            groups::commands::delete_group_event,
             // nostr: keys
             crate::nostr::hex_to_npub,
             crate::nostr::npub_to_hex,

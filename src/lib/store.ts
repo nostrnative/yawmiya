@@ -49,10 +49,6 @@ interface AppState {
   lastNotificationCollectedAt: number;
   currentDateISO: string;
   calendarView: 'year' | 'month' | 'week' | 'day';
-  mdkSettings: {
-    relay_url: string;
-    enabled: boolean;
-  };
   emailSettings: {
     method: 'smtp' | 'llm' | 'service' | 'none';
     smtp: {
@@ -107,7 +103,6 @@ interface AppState {
   setLastNotificationCollectedAt: (timestamp: number) => void;
   setCurrentDateISO: (iso: string) => void;
   setCalendarView: (view: 'year' | 'month' | 'week' | 'day') => void;
-  setMdkSettings: (settings: Partial<AppState['mdkSettings']>) => void;
   addPendingEvent: (event: CalendarEventRequest) => void;
   removePendingEvent: (eventId: string) => void;
   clearPendingEvents: () => void;
@@ -183,10 +178,6 @@ export const useAppStore = create<AppState>()(
       lastNotificationCollectedAt: 0,
       currentDateISO: new Date().toISOString(),
       calendarView: 'month',
-      mdkSettings: {
-        relay_url: 'ws://localhost:8080',
-        enabled: false,
-      },
       emailSettings: {
         method: 'none',
         smtp: {
@@ -300,10 +291,6 @@ export const useAppStore = create<AppState>()(
         set({ lastNotificationCollectedAt: timestamp }),
       setCurrentDateISO: (iso) => set({ currentDateISO: iso }),
       setCalendarView: (view) => set({ calendarView: view }),
-      setMdkSettings: (settings) =>
-        set((state) => ({
-          mdkSettings: { ...state.mdkSettings, ...settings },
-        })),
       addPendingEvent: (event: CalendarEventRequest) => {
         const { accounts, activePubkey } = get();
         if (!activePubkey) return;
@@ -459,7 +446,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'calendar-storage',
-      version: 4,
+      version: 5,
       // Never write decrypted private-event plaintext to disk: it is
       // re-decrypted (with the key or remote signer) after a restart.
       partialize: (state) => ({
@@ -546,6 +533,12 @@ export const useAppStore = create<AppState>()(
             s.zapSettings.creatorLightningAddress =
               DEFAULT_CREATOR_LIGHTNING_ADDRESS;
           }
+        }
+        // v4 → v5: invisible events moved from device-local MDK groups to
+        // relay-synced group calendars; the MDK settings are gone.
+        if (version < 5) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          delete (persistedState as any).mdkSettings;
         }
         return persistedState;
       },

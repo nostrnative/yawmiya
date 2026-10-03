@@ -249,8 +249,6 @@ impl SubscriptionService {
             ]),
             // Event deletions by user
             Filter::new().author(*user_pubkey).kind(Kind::from(5)),
-            // MDK Messages (Kind 1059)
-            Filter::new().kind(Kind::from(1059)).pubkey(*user_pubkey),
         ]
     }
 
@@ -333,13 +331,6 @@ impl SubscriptionService {
                                             processed.remove(key);
                                         }
                                     }
-                                }
-
-                                if event.kind.as_u16() == 1059
-                                    && let Some(mdk_manager) =
-                                        app.try_state::<crate::mdk::MdkManager>()
-                                {
-                                    let _ = mdk_manager.process_received_event(&event).await;
                                 }
 
                                 if let Some(calendar_notification) =

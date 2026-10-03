@@ -40,6 +40,30 @@ Screenshots, `signer.log`, `relay.log` and `report.json` land in
 app made (method, event kind, timing), which is the quickest way to spot
 chatty or stuck flows.
 
+## Cross-device sync (two emulators + desktop)
+
+`cross_device.py` checks that invisible (group calendar) events reach every
+device of one account. Device A logs in with the raw nsec, device B through
+the dev signer (bunker); both start with no app data, so B can only learn
+about A's events from the relay.
+
+```bash
+# two instances of the same AVD
+emulator -avd Pixel_9a -read-only -port 5554 &
+emulator -avd Pixel_9a -read-only -port 5556 &
+python3 e2e/android/cross_device.py --serial-a emulator-5554 --serial-b emulator-5556 --hold
+# with the --hold run still alive, assert titles on both devices:
+python3 e2e/android/cross_device.py --check "Title one,Title two"
+```
+
+`--hold` keeps the relay up and writes the account nsec to the artifacts dir
+so a desktop build can join the same account (`e2e/desktop/ax.js` drives the
+macOS app through accessibility actions without moving the mouse). Run the
+desktop binary under another name (e.g. a copy called `yawmiya-e2e`) so it
+gets its own WebKit profile instead of your real one; it still shares
+`~/Library/Application Support/com.hath.yawmiya`, so remove
+`groups/<test pubkey>.json` and `subscription_settings.json` afterwards.
+
 ## The prototype signer
 
 ```bash

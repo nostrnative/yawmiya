@@ -4,7 +4,7 @@ import {
   useQueryClient,
   keepPreviousData,
 } from '@tanstack/react-query';
-import { nostrApi, NostrEvent } from '@/lib/api';
+import { nostrApi, NostrEvent, GroupSync } from '@/lib/api';
 import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 import {
@@ -39,7 +39,6 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     weekStartsOn,
     setCachedEvents,
     removeCachedEvents,
-    mdkSettings,
   } = useAppStore();
 
   const activeAccount = pubkey ? accounts[pubkey] : null;
@@ -98,30 +97,34 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
         });
       }
 
-      const [relayEvents, mdkEvents] = await Promise.all([
+      // Invisible events live in relay-synced group calendars. Always
+      // fetched (no device-local toggle) so every device sees them; a
+      // failure there must never hide the public calendar.
+      const noGroupSync: GroupSync = { events: [], deleted: [] };
+      const [relayEvents, groupSync] = await Promise.all([
         nostrApi.fetchEvents(...commonArgs, allFilters),
-        mdkSettings.enabled
-          ? (async () => {
-              const startMonth = new Date(rangeStart * 1000)
-                .toISOString()
-                .slice(0, 7);
-              const endMonth = new Date(rangeEnd * 1000)
-                .toISOString()
-                .slice(0, 7);
-              const months = [startMonth];
-              if (endMonth !== startMonth) months.push(endMonth);
-
-              const mdkResults = await Promise.all(
-                months.map((m) => nostrApi.fetchInvisibleEvents(m))
-              );
-              return mdkResults
-                .flat()
-                .map((ev) => ({ ...ev, is_invisible: true }));
-            })()
-          : Promise.resolve([]),
+        nsec
+          ? nostrApi
+              .fetchGroupEvents(nsec, relays, clientNsec || undefined)
+              .catch((error) => {
+                console.error(
+                  '[useEventQueries] Group calendar sync failed:',
+                  error instanceof Error ? error.message : String(error)
+                );
+                return noGroupSync;
+              })
+          : Promise.resolve(noGroupSync),
       ]);
+      const groupEvents = groupSync.events.map((ev) => ({
+        ...ev,
+        is_private: false,
+        is_invisible: true,
+      }));
+      // Invisible events are only ever removed by an explicit tombstone: a
+      // slow relay can return a partial result, which proves nothing.
+      const deletedInvisible = new Set(groupSync.deleted);
 
-      let rawEvents = [...relayEvents, ...mdkEvents];
+      let rawEvents = [...relayEvents, ...groupEvents];
 
       // Decrypt private events. Results are memoised per (account, event id)
       // so a remote signer is asked once per event, not on every refetch.
@@ -192,14 +195,18 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       // Any cached event whose start falls within this fetch range
       // but wasn't returned by the relay has been deleted.
       // GRACE PERIOD: Don't prune events created in the last 5 minutes to allow for relay propagation.
+      // Invisible events are pruned only when the group sync reports them deleted.
       const now = Math.floor(Date.now() / 1000);
       const freshIdentifiers = new Set(uniqueMap.keys());
       const stale = cached.filter(
         (e) =>
-          e.start >= rangeStart &&
-          e.start <= rangeEnd &&
-          !freshIdentifiers.has(e.identifier) &&
-          now - e.createdAt > 300 // 5 minute grace period
+          e.is_invisible
+            ? deletedInvisible.has(e.identifier) &&
+              !freshIdentifiers.has(e.identifier)
+            : e.start >= rangeStart &&
+              e.start <= rangeEnd &&
+              !freshIdentifiers.has(e.identifier) &&
+              now - e.createdAt > 300 // 5 minute grace period
       );
 
       if (stale.length > 0) {
@@ -224,7 +231,6 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       selectedCalendarId,
       setCachedEvents,
       removeCachedEvents,
-      mdkSettings,
     ]
   );
 

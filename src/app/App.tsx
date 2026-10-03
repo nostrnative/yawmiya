@@ -10,7 +10,6 @@ import { useAppStore } from '@/lib/store';
 import Settings from '@/components/Settings';
 import Calendar from '@/components/Calendar';
 import { nostrApi } from '@/lib/api';
-import { isRemoteSigner } from '@/lib/signer';
 import { useBackgroundSubscription } from '@/hooks/useBackgroundSubscription';
 import RealtimeNotifications from '@/components/RealtimeNotifications';
 
@@ -25,7 +24,6 @@ import { PrivacySettings } from '@/components/settings/PrivacySettings';
 import { EmailSettings } from '@/components/settings/EmailSettings';
 import { DataMigrationSettings } from '@/components/settings/DataMigrationSettings';
 import { AccountSettings } from '@/components/settings/AccountSettings';
-import { MdkSettings } from '@/components/settings/MdkSettings';
 import { ZapSettings } from '@/components/settings/ZapSettings';
 import { useCalendars } from '@/hooks/useCalendars';
 import ConfirmationModal from '@/components/shared/ConfirmationModal';
@@ -46,7 +44,6 @@ function AppContent() {
     onlyContacts,
     accounts,
     setLastSyncTimestamp,
-    mdkSettings,
   } = useAppStore();
 
   const activeAccount = pubkey ? accounts[pubkey] : null;
@@ -165,18 +162,7 @@ function AppContent() {
     onlyContacts,
     lastSyncTimestamp,
     interestedContactPubkeys,
-    mdkSettings,
   ]);
-
-  useEffect(() => {
-    if (nsec && !isRemoteSigner(nsec)) {
-      nostrApi.initMdk(nsec).catch(console.error);
-    }
-  }, [nsec]);
-
-  useEffect(() => {
-    nostrApi.updateMdkSettings(mdkSettings).catch(console.error);
-  }, [mdkSettings]);
 
   if (!nsec) {
     return (
@@ -210,7 +196,6 @@ function AppContent() {
           <Route path='/settings/privacy' element={<PrivacyWrapper />} />
           <Route path='/settings/email' element={<EmailWrapper />} />
           <Route path='/settings/migration' element={<MigrationWrapper />} />
-          <Route path='/settings/mdk' element={<MdkWrapper />} />
           <Route path='/settings/zap' element={<ZapWrapper />} />
           <Route path='*' element={<Navigate to='/' replace />} />
         </Routes>
@@ -473,14 +458,6 @@ function EmailWrapper() {
   return (
     <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
       <EmailSettings onBack={() => window.history.back()} />
-    </div>
-  );
-}
-
-function MdkWrapper() {
-  return (
-    <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
-      <MdkSettings onBack={() => window.history.back()} />
     </div>
   );
 }
