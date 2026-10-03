@@ -62,7 +62,9 @@ macOS app through accessibility actions without moving the mouse). Run the
 desktop binary under another name (e.g. a copy called `yawmiya-e2e`) so it
 gets its own WebKit profile instead of your real one; it still shares
 `~/Library/Application Support/com.hath.yawmiya`, so remove
-`groups/<test pubkey>.json` and `subscription_settings.json` afterwards.
+`groups/<test pubkey>.json`, `secrets/<test pubkey>.*.secret` and
+`subscription_settings.json` afterwards (`run_desktop.sh` does this, and runs
+the app with `YAWMIYA_SECRET_BACKEND=file` so your keychain is never used).
 
 ## The prototype signer
 

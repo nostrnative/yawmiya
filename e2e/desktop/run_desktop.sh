@@ -27,12 +27,13 @@ fail() { echo "[FAIL] $1"; shot fail || true; exit 1; }
 cleanup() {
   pkill -f "$WORK/$APP" || true
   rm -rf "$HOME/Library/WebKit/$APP" "$HOME/Library/Caches/$APP" "$WORK"
-  rm -f "$AS/groups/$PUBHEX.json" "$AS/subscription_settings.json"
-  rmdir "$AS/groups" 2>/dev/null || true
+  rm -f "$AS/groups/$PUBHEX.json" "$AS/subscription_settings.json" "$AS/secrets/$PUBHEX".*.secret
+  rmdir "$AS/groups" "$AS/secrets" 2>/dev/null || true
 }
 trap cleanup EXIT
 
-"$WORK/$APP" >"$ART/desktop-app.log" 2>&1 &
+# File secret backend: an unsigned test build must never touch the keychain.
+YAWMIYA_SECRET_BACKEND=file "$WORK/$APP" >"$ART/desktop-app.log" 2>&1 &
 PID=$!
 for _ in {1..30}; do ax texts 2>/dev/null | grep -q "Connect Identity" && break; sleep 1; done
 
