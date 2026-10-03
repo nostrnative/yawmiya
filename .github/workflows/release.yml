@@ -49,6 +49,11 @@ jobs:
         if: matrix.name == 'Linux-ARM'
         run: |
           sudo dpkg --add-architecture armhf
+          # The default (Azure) mirror only carries amd64; armhf lives on ports.
+          sudo sed -i -E 's/^deb (\[([^]]*)\] )?/deb [arch=amd64 \2] /' /etc/apt/sources.list /etc/apt/sources.list.d/*.list
+          for suite in jammy jammy-updates jammy-security; do
+            echo "deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports $suite main restricted universe multiverse"
+          done | sudo tee /etc/apt/sources.list.d/armhf-ports.list
           sudo apt-get update
           sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config-arm-linux-gnueabihf patchelf
           sudo apt-get install -y libgtk-3-dev:armhf libwebkit2gtk-4.1-dev:armhf libappindicator3-dev:armhf librsvg2-dev:armhf libjavascriptcoregtk-4.1-dev:armhf libsoup-3.0-dev:armhf libglib2.0-dev:armhf
@@ -71,10 +76,13 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      # The runner ships an Android SDK; android-actions/setup-android fails to
+      # accept licenses with the preinstalled cmdline-tools 16.
       - name: Setup Android SDK
         if: matrix.mobile == 'android'
-        id: setup-android
-        uses: android-actions/setup-android@v3
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Setup Android NDK
         if: matrix.mobile == 'android'
@@ -145,7 +153,8 @@ jobs:
       - name: Build the app
         uses: tauri-apps/tauri-action@ca517bcbe58fd7012408d7ddfaeff950428bdeb1
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # RELEASE_TOKEN is optional; the job's GITHUB_TOKEN can create the draft.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           RUSTFLAGS: ${{ matrix.rustflags || '' }}
           NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
