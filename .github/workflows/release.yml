@@ -8,6 +8,9 @@ on:
 jobs:
   release:
     name: Release (${{ matrix.name }})
+    # GitHub only: the Gitea mirror's runners are Linux containers for every
+    # label and tauri-action publishes through the GitHub API.
+    if: github.server_url == 'https://github.com'
     permissions:
       contents: write
     strategy:
