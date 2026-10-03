@@ -158,6 +158,9 @@ jobs:
         if: matrix.mobile != 'android'
         env:
           RUSTFLAGS: ${{ matrix.rustflags || '' }}
+          PKG_CONFIG_PATH: ${{ matrix.name == 'Linux-ARM' && '/usr/lib/arm-linux-gnueabihf/pkgconfig' || '' }}
+          PKG_CONFIG_ALLOW_CROSS: ${{ matrix.name == 'Linux-ARM' && '1' || '' }}
+          PKG_CONFIG_SYSROOT_DIR: ${{ matrix.name == 'Linux-ARM' && '/' || '' }}
         run: |
           npm run tauri build -- --no-bundle ${{ matrix.args }}
 
