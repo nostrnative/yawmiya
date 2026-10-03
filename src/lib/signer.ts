@@ -1,9 +1,11 @@
 /**
- * Helpers for the credential stored in `UserAccount.nsec`.
+ * Helpers for signer credentials: a private key, or a NIP-46 `bunker://` URI
+ * in which case signing happens on a remote signer (Amber, nsec.app, …) and a
+ * client key identifies this app.
  *
- * Historically that field only held a private key. It can now also hold a
- * NIP-46 `bunker://` URI, in which case signing happens on a remote signer
- * (Amber, nsec.app, …) and `UserAccount.clientNsec` identifies this app.
+ * Accounts store only opaque handles for these (see `secrets.ts`), so use
+ * `UserAccount.signerType` rather than these helpers on stored accounts; the
+ * helpers apply to raw input during login and to legacy state in migrations.
  */
 
 export type SignerKind = 'local' | 'bunker';

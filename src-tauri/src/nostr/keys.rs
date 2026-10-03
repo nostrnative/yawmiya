@@ -30,11 +30,13 @@ pub fn nsec_to_hex(nsec: &str) -> Result<String, String> {
 
 /// Validate a credential and return the user's public key (hex).
 ///
-/// Accepts a private key (`nsec1…` or hex) or a `bunker://` URI. For bunkers
+/// Accepts a private key (`nsec1…` or hex), a `bunker://` URI, or a reference
+/// understood by [`crate::nostr::utils::set_secret_resolver`]. For bunkers
 /// this performs (or reuses) the NIP-46 handshake. Prefer [`connect_bunker`]
 /// for new bunker logins: it also returns the canonical URI to persist.
 pub async fn verify_nsec(nsec: &str, client_nsec: Option<&str>) -> Result<String, String> {
-    let credential = nsec.trim();
+    let credential = crate::nostr::utils::resolve_secret(nsec)?;
+    let credential = credential.trim();
     if bunker::is_bunker_uri(credential) {
         let session = bunker::connect(credential, client_nsec, &[]).await?;
         return Ok(session.user_pubkey.to_hex());

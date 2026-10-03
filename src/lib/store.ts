@@ -2,13 +2,30 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CalendarEventRequest } from './api';
 import { ParsedEvent, redactPrivateEvent } from './nostr-utils';
+import {
+  forgetAccountSecrets,
+  isRawSecret,
+  secretsApi,
+  StoredAccount,
+} from './secrets';
+import { redactBunkerUri, signerKind, SignerKind } from './signer';
 
 export const DEFAULT_CREATOR_LIGHTNING_ADDRESS =
   'gnarlyfinder777@walletofsatoshi.com';
 
-interface UserAccount {
+export interface UserAccount {
+  /**
+   * Handle (`keyref:<pubkey>`) for the signer credential, resolved in Rust.
+   * Accounts persisted before v6 may still hold the raw key or bunker URI
+   * until {@link migrateLegacySecrets} moves it to secure storage.
+   */
   nsec: string | null;
+  /** Handle for the NIP-46 client key (same caveat as `nsec`). */
   clientNsec: string | null;
+  /** Non-secret: whether signing happens locally or on a remote signer. */
+  signerType: SignerKind;
+  /** Non-secret: remote signer URI without its one-time secret. */
+  remoteSignerUri: string | null;
   pubkey: string | null;
   relays: string[];
   lastSyncTimestamp: number | null;
@@ -73,7 +90,8 @@ interface AppState {
   };
 
   // Actions
-  addAccount: (nsec: string, pubkey: string, clientNsec?: string) => void;
+  /** Add (or replace) an account whose secrets Rust already stored. */
+  addAccount: (account: StoredAccount) => void;
   switchAccount: (pubkey: string) => void;
   removeAccount: (pubkey: string) => void;
   updateActiveAccount: (updates: Partial<UserAccount>) => void;
@@ -130,14 +148,12 @@ const DEFAULT_RELAYS = [
   'wss://relay.0xchat.com',
 ];
 
-const createAccount = (
-  nsec: string,
-  pubkey: string,
-  clientNsec?: string
-): UserAccount => ({
-  nsec,
-  pubkey,
-  clientNsec: clientNsec || null,
+const createAccount = (stored: StoredAccount): UserAccount => ({
+  nsec: stored.signerRef,
+  pubkey: stored.pubkey,
+  clientNsec: stored.clientRef || null,
+  signerType: stored.signerType,
+  remoteSignerUri: stored.remoteSignerUri || null,
   relays: [...DEFAULT_RELAYS],
   lastSyncTimestamp: null,
   pendingEvents: [],
@@ -203,12 +219,12 @@ export const useAppStore = create<AppState>()(
       },
 
       // Actions
-      addAccount: (nsec, pubkey, clientNsec) => {
+      addAccount: (stored) => {
         const { accounts } = get();
-        const newAccount = createAccount(nsec, pubkey, clientNsec);
+        const newAccount = createAccount(stored);
         set({
-          accounts: { ...accounts, [pubkey]: newAccount },
-          activePubkey: pubkey,
+          accounts: { ...accounts, [stored.pubkey]: newAccount },
+          activePubkey: stored.pubkey,
         });
       },
 
@@ -221,6 +237,7 @@ export const useAppStore = create<AppState>()(
 
       removeAccount: (pubkey) => {
         const { accounts, activePubkey } = get();
+        const removed = accounts[pubkey];
         const newAccounts = { ...accounts };
         delete newAccounts[pubkey];
 
@@ -231,6 +248,12 @@ export const useAppStore = create<AppState>()(
               ? Object.keys(newAccounts)[0] || null
               : activePubkey,
         });
+        if (removed) {
+          // Drop the NIP-46 session, then the keychain entries.
+          forgetAccountSecrets(pubkey, removed).catch((e) =>
+            console.warn('[secrets] could not delete account secrets', e)
+          );
+        }
       },
 
       updateActiveAccount: (updates) => {
@@ -446,7 +469,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'calendar-storage',
-      version: 5,
+      version: 6,
       // Never write decrypted private-event plaintext to disk: it is
       // re-decrypted (with the key or remote signer) after a restart.
       partialize: (state) => ({
@@ -470,6 +493,8 @@ export const useAppStore = create<AppState>()(
             const account: UserAccount = {
               nsec: old.nsec,
               clientNsec: old.clientNsec,
+              signerType: signerKind(old.nsec),
+              remoteSignerUri: null,
               pubkey: old.pubkey,
               relays: old.relays || DEFAULT_RELAYS,
               lastSyncTimestamp: old.lastSyncTimestamp,
@@ -540,8 +565,93 @@ export const useAppStore = create<AppState>()(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           delete (persistedState as any).mdkSettings;
         }
+        // v5 → v6: account secrets move to the OS keychain / app-private
+        // files. That needs Rust, so `migrateLegacySecrets` does it after
+        // hydration; here record the non-secret signer metadata the UI reads
+        // instead of inspecting the (soon opaque) credential.
+        if (version < 6) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const s = persistedState as any;
+          for (const account of Object.values(s.accounts ?? {}) as Array<
+            Partial<UserAccount>
+          >) {
+            account.signerType = signerKind(account.nsec);
+            account.remoteSignerUri =
+              account.signerType === 'bunker' && account.nsec
+                ? redactBunkerUri(account.nsec)
+                : null;
+          }
+        }
         return persistedState;
       },
     }
   )
 );
+
+function needsSecretMigration(account: UserAccount): boolean {
+  return isRawSecret(account.nsec) || isRawSecret(account.clientNsec);
+}
+
+let migrationInFlight: Promise<number> | null = null;
+
+/**
+ * Move raw keys / bunker URIs persisted by older versions into secure storage
+ * and keep only their handles. Idempotent: accounts that already hold
+ * handles are skipped. If Rust cannot store a secret the raw value is kept
+ * (it still works) and the next start retries, so nobody is locked out.
+ *
+ * Resolves to the number of accounts migrated.
+ */
+export function migrateLegacySecrets(): Promise<number> {
+  migrationInFlight ??= runSecretMigration().finally(() => {
+    migrationInFlight = null;
+  });
+  return migrationInFlight;
+}
+
+async function runSecretMigration(): Promise<number> {
+  let migrated = 0;
+  const pending = Object.entries(useAppStore.getState().accounts).filter(
+    ([, account]) => needsSecretMigration(account)
+  );
+  for (const [pubkey, account] of pending) {
+    if (!isRawSecret(account.nsec)) {
+      console.warn(
+        `[secrets] account ${pubkey.slice(0, 8)} has a raw client key but no raw signer; skipping`
+      );
+      continue;
+    }
+    try {
+      const stored = await secretsApi.storeAccount(
+        account.nsec as string,
+        isRawSecret(account.clientNsec) ? account.clientNsec : null,
+        pubkey
+      );
+      useAppStore.setState((state) => {
+        const current = state.accounts[pubkey];
+        // Removed or re-logged-in meanwhile: nothing to replace.
+        if (!current || current.nsec !== account.nsec) return {};
+        return {
+          accounts: {
+            ...state.accounts,
+            [pubkey]: {
+              ...current,
+              nsec: stored.signerRef,
+              clientNsec: stored.clientRef,
+              signerType: stored.signerType,
+              remoteSignerUri:
+                stored.remoteSignerUri ?? current.remoteSignerUri,
+            },
+          },
+        };
+      });
+      migrated += 1;
+    } catch (e) {
+      console.error(
+        `[secrets] could not move account ${pubkey.slice(0, 8)} to secure storage; will retry on next start`,
+        e
+      );
+    }
+  }
+  return migrated;
+}

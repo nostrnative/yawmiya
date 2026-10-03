@@ -1,41 +1,119 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { useAppStore, DEFAULT_CREATOR_LIGHTNING_ADDRESS } from '../store';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { invoke } from '@tauri-apps/api/core';
+import {
+  useAppStore,
+  DEFAULT_CREATOR_LIGHTNING_ADDRESS,
+  migrateLegacySecrets,
+  UserAccount,
+} from '../store';
+import { secretsApi, StoredAccount } from '../secrets';
 
 const PK_A = 'a'.repeat(64);
 const PK_B = 'b'.repeat(64);
 const BUNKER = `bunker://${'c'.repeat(64)}?relay=wss://relay.nsec.app`;
+const mockInvoke = vi.mocked(invoke);
 
-function resetStore() {
+/** What `secrets_store_account` returns for an account. */
+function stored(
+  pubkey: string,
+  signerType: 'local' | 'bunker' = 'local',
+  withClient = false
+): StoredAccount {
+  return {
+    pubkey,
+    signerRef: `keyref:${pubkey}`,
+    clientRef: withClient ? `keyref:${pubkey}:client` : null,
+    signerType,
+    remoteSignerUri: signerType === 'bunker' ? BUNKER : null,
+  };
+}
+
+async function resetStore() {
+  mockInvoke.mockResolvedValue(undefined);
   const s = useAppStore.getState();
   for (const pubkey of Object.keys(s.accounts)) {
     s.removeAccount(pubkey);
   }
+  // Let the fire-and-forget secret deletions finish before the next test
+  // installs its own invoke mock.
+  await new Promise((r) => setTimeout(r, 0));
 }
 
 describe('account store', () => {
   beforeEach(resetStore);
 
-  it('adds a local-key account and makes it active', () => {
-    useAppStore.getState().addAccount('nsec1local', PK_A);
+  it('adds a local-key account by handle and makes it active', () => {
+    useAppStore.getState().addAccount(stored(PK_A));
     const s = useAppStore.getState();
     expect(s.activePubkey).toBe(PK_A);
-    expect(s.accounts[PK_A].nsec).toBe('nsec1local');
+    expect(s.accounts[PK_A].nsec).toBe(`keyref:${PK_A}`);
     expect(s.accounts[PK_A].clientNsec).toBeNull();
+    expect(s.accounts[PK_A].signerType).toBe('local');
     expect(s.accounts[PK_A].relays.length).toBeGreaterThan(0);
-    expect(s.getnsec()).toBe('nsec1local');
+    expect(s.getnsec()).toBe(`keyref:${PK_A}`);
   });
 
-  it('adds a bunker account with its client key', () => {
-    useAppStore.getState().addAccount(BUNKER, PK_B, 'nsec1client');
+  it('adds a bunker account with its client key handle', () => {
+    useAppStore.getState().addAccount(stored(PK_B, 'bunker', true));
     const acct = useAppStore.getState().accounts[PK_B];
-    expect(acct.nsec).toBe(BUNKER);
-    expect(acct.clientNsec).toBe('nsec1client');
+    expect(acct.nsec).toBe(`keyref:${PK_B}`);
+    expect(acct.clientNsec).toBe(`keyref:${PK_B}:client`);
+    expect(acct.signerType).toBe('bunker');
+    expect(acct.remoteSignerUri).toBe(BUNKER);
+  });
+
+  it('a re-login for a removed account waits for the pending delete', async () => {
+    useAppStore.getState().addAccount(stored(PK_A));
+    const order: string[] = [];
+    const blocked: Array<() => void> = [];
+    const finishDelete = () => blocked.forEach((r) => r());
+    mockInvoke.mockImplementation(async (cmd) => {
+      order.push(`${cmd}:start`);
+      if (cmd === 'secrets_delete_account') {
+        await new Promise<void>((r) => blocked.push(r));
+      }
+      order.push(`${cmd}:end`);
+      return cmd === 'secrets_store_account' ? stored(PK_A) : undefined;
+    });
+    useAppStore.getState().removeAccount(PK_A);
+    const relogin = secretsApi.storeAccount('nsec1again', null, PK_A);
+    await vi.waitFor(() =>
+      expect(order).toContain('secrets_delete_account:start')
+    );
+    expect(order).not.toContain('secrets_store_account:start');
+    finishDelete();
+    await relogin;
+    expect(order).toEqual([
+      'secrets_delete_account:start',
+      'secrets_delete_account:end',
+      'secrets_store_account:start',
+      'secrets_store_account:end',
+    ]);
+  });
+
+  it('deletes stored secrets on removal, closing a bunker session first', async () => {
+    useAppStore.getState().addAccount(stored(PK_B, 'bunker', true));
+    mockInvoke.mockClear();
+    useAppStore.getState().removeAccount(PK_B);
+    await vi.waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('secrets_delete_account', {
+        pubkey: PK_B,
+      })
+    );
+    expect(mockInvoke.mock.calls.map((c) => c[0])).toEqual([
+      'bunker_disconnect',
+      'secrets_delete_account',
+    ]);
+    expect(mockInvoke).toHaveBeenCalledWith('bunker_disconnect', {
+      uri: `keyref:${PK_B}`,
+      clientNsec: `keyref:${PK_B}:client`,
+    });
   });
 
   it('switches between accounts and ignores unknown pubkeys', () => {
     const s = useAppStore.getState();
-    s.addAccount('nsec1a', PK_A);
-    s.addAccount('nsec1b', PK_B);
+    s.addAccount(stored(PK_A));
+    s.addAccount(stored(PK_B));
     expect(useAppStore.getState().activePubkey).toBe(PK_B);
     useAppStore.getState().switchAccount(PK_A);
     expect(useAppStore.getState().activePubkey).toBe(PK_A);
@@ -45,8 +123,8 @@ describe('account store', () => {
 
   it('removes the active account and falls back to another one', () => {
     const s = useAppStore.getState();
-    s.addAccount('nsec1a', PK_A);
-    s.addAccount('nsec1b', PK_B);
+    s.addAccount(stored(PK_A));
+    s.addAccount(stored(PK_B));
     useAppStore.getState().removeAccount(PK_B);
     expect(useAppStore.getState().activePubkey).toBe(PK_A);
     useAppStore.getState().removeAccount(PK_A);
@@ -56,8 +134,8 @@ describe('account store', () => {
 
   it('updates only the active account', () => {
     const s = useAppStore.getState();
-    s.addAccount('nsec1a', PK_A);
-    s.addAccount('nsec1b', PK_B);
+    s.addAccount(stored(PK_A));
+    s.addAccount(stored(PK_B));
     useAppStore.getState().updateActiveAccount({ selectedCalendarId: 'work' });
     expect(useAppStore.getState().accounts[PK_B].selectedCalendarId).toBe(
       'work'
@@ -66,7 +144,7 @@ describe('account store', () => {
   });
 
   it('merges local relay into the relay list without duplicates', () => {
-    useAppStore.getState().addAccount('nsec1a', PK_A);
+    useAppStore.getState().addAccount(stored(PK_A));
     const relays = useAppStore.getState().getAllRelays();
     expect(new Set(relays).size).toBe(relays.length);
   });
@@ -87,6 +165,7 @@ describe('persisted state migration', () => {
       1
     ) as ReturnType<typeof useAppStore.getState>;
     expect(migrated.accounts[PK_A].nsec).toBe('nsec1legacy');
+    expect(migrated.accounts[PK_A].signerType).toBe('local');
     expect(migrated.accounts[PK_A].relays).toEqual(['wss://one']);
     expect(migrated.activePubkey).toBe(PK_A);
   });
@@ -110,12 +189,157 @@ describe('persisted state migration', () => {
     const state = { accounts: {}, activePubkey: null, zapSettings: { a: 1 } };
     expect(migrate(state, 4)).toBe(state);
   });
+
+  it('v5 → v6 records non-secret signer metadata', () => {
+    const secretUri = `${BUNKER}&secret=onetime`;
+    const migrated = migrate(
+      {
+        accounts: {
+          [PK_A]: { pubkey: PK_A, nsec: 'nsec1raw', clientNsec: null },
+          [PK_B]: { pubkey: PK_B, nsec: secretUri, clientNsec: 'nsec1c' },
+        },
+        activePubkey: PK_A,
+      },
+      5
+    ) as ReturnType<typeof useAppStore.getState>;
+    expect(migrated.accounts[PK_A].signerType).toBe('local');
+    expect(migrated.accounts[PK_A].remoteSignerUri).toBeNull();
+    expect(migrated.accounts[PK_B].signerType).toBe('bunker');
+    const shown = migrated.accounts[PK_B].remoteSignerUri ?? '';
+    expect(shown).toContain('relay.nsec.app');
+    expect(shown).not.toContain('secret');
+  });
+});
+
+describe('migrateLegacySecrets (raw keys → secure storage)', () => {
+  const RAW_NSEC = 'nsec1rawlocalsecretkey';
+  const RAW_CLIENT = 'nsec1rawclientsecretkey';
+  const SECRET_BUNKER = `${BUNKER}&secret=onetime`;
+
+  function legacyAccount(
+    pubkey: string,
+    nsec: string,
+    clientNsec: string | null,
+    signerType: 'local' | 'bunker'
+  ): UserAccount {
+    useAppStore.getState().addAccount(stored(pubkey, signerType));
+    return {
+      ...useAppStore.getState().accounts[pubkey],
+      nsec,
+      clientNsec,
+    };
+  }
+
+  function seedLegacyState() {
+    const a = legacyAccount(PK_A, RAW_NSEC, null, 'local');
+    const b = legacyAccount(PK_B, SECRET_BUNKER, RAW_CLIENT, 'bunker');
+    useAppStore.setState({ accounts: { [PK_A]: a, [PK_B]: b } });
+  }
+
+  function storeMock() {
+    mockInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd !== 'secrets_store_account') return undefined;
+      const { pubkey, clientSecret } = args as {
+        pubkey: string;
+        clientSecret: string | null;
+      };
+      return stored(
+        pubkey,
+        pubkey === PK_B ? 'bunker' : 'local',
+        clientSecret !== null
+      );
+    });
+  }
+
+  beforeEach(resetStore);
+
+  it('replaces raw secrets with handles and persists no secret', async () => {
+    seedLegacyState();
+    expect(window.localStorage.getItem('calendar-storage')).toContain(RAW_NSEC);
+    storeMock();
+
+    await expect(migrateLegacySecrets()).resolves.toBe(2);
+
+    expect(mockInvoke).toHaveBeenCalledWith('secrets_store_account', {
+      signer: RAW_NSEC,
+      clientSecret: null,
+      pubkey: PK_A,
+    });
+    expect(mockInvoke).toHaveBeenCalledWith('secrets_store_account', {
+      signer: SECRET_BUNKER,
+      clientSecret: RAW_CLIENT,
+      pubkey: PK_B,
+    });
+    const { accounts } = useAppStore.getState();
+    expect(accounts[PK_A].nsec).toBe(`keyref:${PK_A}`);
+    expect(accounts[PK_A].clientNsec).toBeNull();
+    expect(accounts[PK_B].nsec).toBe(`keyref:${PK_B}`);
+    expect(accounts[PK_B].clientNsec).toBe(`keyref:${PK_B}:client`);
+    expect(accounts[PK_B].signerType).toBe('bunker');
+
+    const persisted = window.localStorage.getItem('calendar-storage') ?? '';
+    expect(persisted).toContain(`keyref:${PK_A}`);
+    for (const secret of [RAW_NSEC, RAW_CLIENT, 'secret=onetime', 'nsec1']) {
+      expect(persisted).not.toContain(secret);
+    }
+  });
+
+  it('is idempotent', async () => {
+    seedLegacyState();
+    storeMock();
+    await migrateLegacySecrets();
+    const after = window.localStorage.getItem('calendar-storage');
+    mockInvoke.mockClear();
+
+    await expect(migrateLegacySecrets()).resolves.toBe(0);
+    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('calendar-storage')).toBe(after);
+  });
+
+  it('keeps the raw secret (never drops it) when secure storage fails', async () => {
+    seedLegacyState();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockInvoke.mockRejectedValue('keychain and file fallback unavailable');
+
+    await expect(migrateLegacySecrets()).resolves.toBe(0);
+    const { accounts } = useAppStore.getState();
+    expect(accounts[PK_A].nsec).toBe(RAW_NSEC);
+    expect(accounts[PK_B].nsec).toBe(SECRET_BUNKER);
+    expect(accounts[PK_B].clientNsec).toBe(RAW_CLIENT);
+
+    // The next start retries and succeeds.
+    storeMock();
+    await expect(migrateLegacySecrets()).resolves.toBe(2);
+    expect(useAppStore.getState().accounts[PK_A].nsec).toBe(`keyref:${PK_A}`);
+  });
+
+  it('does not resurrect an account removed during migration', async () => {
+    seedLegacyState();
+    let release: () => void = () => {};
+    mockInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd !== 'secrets_store_account') return undefined;
+      await new Promise<void>((r) => (release = r));
+      return stored((args as { pubkey: string }).pubkey);
+    });
+    const running = migrateLegacySecrets();
+    await vi.waitFor(() => expect(mockInvoke).toHaveBeenCalled());
+    useAppStore.getState().removeAccount(PK_A);
+    release();
+    await vi.waitFor(() =>
+      expect(
+        mockInvoke.mock.calls.filter((c) => c[0] === 'secrets_store_account')
+      ).toHaveLength(2)
+    );
+    release();
+    await running;
+    expect(useAppStore.getState().accounts[PK_A]).toBeUndefined();
+  });
 });
 
 describe('persistence', () => {
   it('never writes private-event plaintext to storage', () => {
     const PK = 'c'.repeat(64);
-    useAppStore.getState().addAccount('nsec1x', PK);
+    useAppStore.getState().addAccount(stored(PK));
     useAppStore.getState().setCachedEvents([
       {
         id: 'e1',

@@ -54,8 +54,10 @@ pub async fn sign_zap_request_core(
     client_nsec: Option<&str>,
 ) -> Result<Event, String> {
     let builder = zap_request_builder(params)?;
-    if crate::nostr::bunker::is_remote_signer(signer) {
-        let client = crate::nostr::utils::get_client_with_signer(signer, &[], client_nsec).await?;
+    // `signer` may be a secret handle; resolve it before inspecting it.
+    let signer = crate::nostr::utils::resolve_secret(signer)?;
+    if crate::nostr::bunker::is_remote_signer(&signer) {
+        let client = crate::nostr::utils::get_client_with_signer(&signer, &[], client_nsec).await?;
         return client
             .sign_event_builder(builder)
             .await

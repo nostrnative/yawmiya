@@ -2,6 +2,7 @@ mod email;
 pub mod groups;
 pub mod nostr;
 mod reminders;
+pub mod secrets;
 mod subscription_service;
 mod zap;
 
@@ -9,7 +10,6 @@ use crate::nostr::calendar::calendar_sync::{SyncManager, SyncSettings};
 use reminders::{ReminderManager, ReminderSettings};
 use std::sync::Arc;
 use subscription_service::{SubscriptionService, SubscriptionSettings};
-#[cfg(desktop)]
 use tauri::Manager;
 use tokio::sync::RwLock;
 
@@ -96,6 +96,14 @@ pub fn run() {
         .manage(subscription_service)
         .manage(groups::GroupsManager::new())
         .setup(|app| {
+            // Account secrets: keychain (desktop) or private files (mobile).
+            // Installed before any command can run so handles always resolve.
+            let secrets_dir = app.path().app_data_dir()?.join("secrets");
+            let identifier = app.config().identifier.clone();
+            let store =
+                secrets::install(secrets::SecretStore::for_platform(secrets_dir, &identifier));
+            app.manage(store);
+
             let handle = app.handle().clone();
             let handle_clone = handle.clone();
             let handle_clone2 = handle.clone();
@@ -171,6 +179,11 @@ pub fn run() {
             groups::commands::fetch_group_events,
             groups::commands::publish_group_event,
             groups::commands::delete_group_event,
+            // account secrets (keychain / private files)
+            secrets::commands::secrets_store_account,
+            secrets::commands::secrets_generate_account,
+            secrets::commands::secrets_delete_account,
+            secrets::commands::secrets_reveal_nsec,
             // nostr: keys
             crate::nostr::hex_to_npub,
             crate::nostr::npub_to_hex,

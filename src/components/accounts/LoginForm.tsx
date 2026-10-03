@@ -10,6 +10,7 @@ import {
 import { open as openShell } from '@tauri-apps/plugin-shell';
 import { useAppStore } from '@/lib/store';
 import { nostrApi, BunkerConnection } from '@/lib/api';
+import { secretsApi } from '@/lib/secrets';
 import { isBunkerUri, isNostrConnectUri, isSafeAuthUrl } from '@/lib/signer';
 import NostrConnectPairing from './NostrConnectPairing';
 
@@ -75,12 +76,19 @@ export default function LoginForm({
     return () => clearInterval(timer);
   }, [pendingClientNsec]);
 
-  const finishLogin = (
+  // Hand the credential to secure storage (OS keychain / app-private file)
+  // and keep only the returned handles in the persisted store.
+  const finishLogin = async (
     credential: string,
     pubkey: string,
     clientNsec?: string
   ) => {
-    addAccount(credential, pubkey, clientNsec);
+    const stored = await secretsApi.storeAccount(
+      credential,
+      clientNsec,
+      pubkey
+    );
+    addAccount(stored);
     queryClient.clear();
     onSuccess?.();
   };
@@ -98,7 +106,8 @@ export default function LoginForm({
     setError('');
     try {
       const pubkey = await nostrApi.verifyNsec(credential);
-      finishLogin(credential, pubkey);
+      await finishLogin(credential, pubkey);
+      setInputNsec('');
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -126,7 +135,7 @@ export default function LoginForm({
       const clientNsec = await nostrApi.generateNsec();
       setPendingClientNsec(clientNsec);
       const conn = await nostrApi.bunkerConnect(credential, clientNsec);
-      finishLogin(conn.bunker_uri, conn.user_pubkey, conn.client_nsec);
+      await finishLogin(conn.bunker_uri, conn.user_pubkey, conn.client_nsec);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -136,18 +145,24 @@ export default function LoginForm({
     }
   };
 
-  const handlePaired = (conn: BunkerConnection) => {
-    finishLogin(conn.bunker_uri, conn.user_pubkey, conn.client_nsec);
+  const handlePaired = async (conn: BunkerConnection) => {
+    setError('');
+    try {
+      await finishLogin(conn.bunker_uri, conn.user_pubkey, conn.client_nsec);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
   };
 
   const handleGenerateKeys = async () => {
     setLoading(true);
     setError('');
     try {
-      const newKey = await nostrApi.generateNsec();
-      setInputNsec(newKey);
-      const pubkey = await nostrApi.verifyNsec(newKey);
-      finishLogin(newKey, pubkey);
+      // The new key is created and stored in Rust; it never reaches the UI.
+      const stored = await secretsApi.generateAccount();
+      addAccount(stored);
+      queryClient.clear();
+      onSuccess?.();
     } catch (e) {
       setError(`Failed to generate keys: ${errorMessage(e)}`);
     } finally {

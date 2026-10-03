@@ -224,7 +224,6 @@ function MigrationWrapper() {
 function IdentityWrapper() {
   const { accounts, activePubkey: pubkey } = useAppStore();
   const activeAccount = pubkey ? accounts[pubkey] : null;
-  const nsec = activeAccount?.nsec || null;
 
   const { data: userNpub } = useQuery({
     queryKey: ['userNpub', pubkey],
@@ -240,7 +239,7 @@ function IdentityWrapper() {
     <div className='fixed inset-0 z-50 overflow-y-auto bg-white dark:bg-zinc-950'>
       <IdentitySettings
         userNpub={userNpub || ''}
-        nsec={nsec || ''}
+        account={activeAccount && pubkey ? { ...activeAccount, pubkey } : null}
         onBack={() => window.history.back()}
       />
     </div>

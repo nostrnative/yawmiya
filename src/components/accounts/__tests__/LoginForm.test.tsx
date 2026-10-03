@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LoginForm from '../LoginForm';
 import { useAppStore } from '@/lib/store';
 import { nostrApi } from '@/lib/api';
+import { secretsApi, StoredAccount } from '@/lib/secrets';
 
 vi.mock('@/lib/api', () => ({
   nostrApi: {
@@ -18,10 +19,42 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
+vi.mock('@/lib/secrets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/secrets')>();
+  return {
+    ...actual,
+    forgetAccountSecrets: vi.fn(async () => undefined),
+    secretsApi: {
+      storeAccount: vi.fn(),
+      generateAccount: vi.fn(),
+      deleteAccount: vi.fn(),
+      revealNsec: vi.fn(),
+    },
+  };
+});
+
 const api = vi.mocked(nostrApi);
+const secrets = vi.mocked(secretsApi);
 const PK = 'a'.repeat(64);
 const BUNKER = `bunker://${'b'.repeat(64)}?relay=wss://relay.nsec.app&secret=s3cr3t`;
 const CANONICAL = `bunker://${'b'.repeat(64)}?relay=wss://relay.nsec.app`;
+
+/** Mirrors `secrets_store_account`: secrets in, handles out. */
+async function fakeStore(
+  signer: string,
+  clientSecret?: string | null,
+  pubkey?: string | null
+): Promise<StoredAccount> {
+  const pk = pubkey ?? PK;
+  const bunker = signer.startsWith('bunker://');
+  return {
+    pubkey: pk,
+    signerRef: `keyref:${pk}`,
+    clientRef: clientSecret ? `keyref:${pk}:client` : null,
+    signerType: bunker ? 'bunker' : 'local',
+    remoteSignerUri: bunker ? CANONICAL : null,
+  };
+}
 
 function renderForm(
   props: Partial<React.ComponentProps<typeof LoginForm>> = {}
@@ -35,8 +68,19 @@ function renderForm(
 }
 
 function resetStore() {
+  secrets.storeAccount.mockImplementation(fakeStore);
+  secrets.deleteAccount.mockResolvedValue(undefined);
   const s = useAppStore.getState();
   for (const pk of Object.keys(s.accounts)) s.removeAccount(pk);
+}
+
+/** Persisted + in-memory store state must only ever hold handles. */
+function expectNoSecretsInStore() {
+  const persisted = window.localStorage.getItem('calendar-storage') ?? '';
+  const memory = JSON.stringify(useAppStore.getState().accounts);
+  for (const text of [persisted, memory]) {
+    expect(text).not.toMatch(/nsec1|s3cr3t|bunker:\/\//);
+  }
 }
 
 describe('LoginForm', () => {
@@ -57,9 +101,30 @@ describe('LoginForm', () => {
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(api.verifyNsec).toHaveBeenCalledWith('nsec1abc');
+    expect(secrets.storeAccount).toHaveBeenCalledWith(
+      'nsec1abc',
+      undefined,
+      PK
+    );
     const acct = useAppStore.getState().accounts[PK];
-    expect(acct.nsec).toBe('nsec1abc');
+    expect(acct.nsec).toBe(`keyref:${PK}`);
     expect(acct.clientNsec).toBeNull();
+    expect(acct.signerType).toBe('local');
+    expectNoSecretsInStore();
+  });
+
+  it('does not log in when secure storage refuses the key', async () => {
+    api.verifyNsec.mockResolvedValue(PK);
+    secrets.storeAccount.mockRejectedValue('keychain write: denied');
+    const onSuccess = vi.fn();
+    renderForm({ onSuccess });
+    await userEvent.type(screen.getByLabelText(/private key/i), 'nsec1abc');
+    await userEvent.click(
+      screen.getByRole('button', { name: /connect identity/i })
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('denied');
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(useAppStore.getState().activePubkey).toBeNull();
   });
 
   it('shows backend errors for a bad key', async () => {
@@ -77,15 +142,18 @@ describe('LoginForm', () => {
     expect(useAppStore.getState().activePubkey).toBeNull();
   });
 
-  it('generates a fresh identity', async () => {
-    api.generateNsec.mockResolvedValue('nsec1fresh');
-    api.verifyNsec.mockResolvedValue(PK);
+  it('generates a fresh identity without the key reaching the UI', async () => {
+    secrets.generateAccount.mockResolvedValue(await fakeStore('nsec1x'));
     renderForm();
     await userEvent.click(
       screen.getByRole('button', { name: /generate new identity/i })
     );
     await waitFor(() => expect(useAppStore.getState().activePubkey).toBe(PK));
-    expect(useAppStore.getState().accounts[PK].nsec).toBe('nsec1fresh');
+    expect(useAppStore.getState().accounts[PK].nsec).toBe(`keyref:${PK}`);
+    expect(api.generateNsec).not.toHaveBeenCalled();
+    expect(api.verifyNsec).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/private key/i)).toHaveValue('');
+    expectNoSecretsInStore();
   });
 
   it('redirects a bunker URL pasted into the key field to the bunker tab', async () => {
@@ -119,9 +187,16 @@ describe('LoginForm', () => {
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(api.bunkerConnect).toHaveBeenCalledWith(BUNKER, 'nsec1client');
+    expect(secrets.storeAccount).toHaveBeenCalledWith(
+      CANONICAL,
+      'nsec1client',
+      PK
+    );
     const acct = useAppStore.getState().accounts[PK];
-    expect(acct.nsec).toBe(CANONICAL);
-    expect(acct.clientNsec).toBe('nsec1client');
+    expect(acct.nsec).toBe(`keyref:${PK}`);
+    expect(acct.clientNsec).toBe(`keyref:${PK}:client`);
+    expect(acct.signerType).toBe('bunker');
+    expect(acct.remoteSignerUri).toBe(CANONICAL);
   });
 
   it('rejects non-bunker input on the bunker tab without calling the backend', async () => {
@@ -172,9 +247,14 @@ describe('LoginForm', () => {
     await waitFor(() => expect(onSuccess).toHaveBeenCalled(), {
       timeout: 5000,
     });
+    expect(secrets.storeAccount).toHaveBeenCalledWith(
+      CANONICAL,
+      'nsec1client',
+      PK
+    );
     const acct = useAppStore.getState().accounts[PK];
-    expect(acct.nsec).toBe(CANONICAL);
-    expect(acct.clientNsec).toBe('nsec1client');
+    expect(acct.nsec).toBe(`keyref:${PK}`);
+    expect(acct.clientNsec).toBe(`keyref:${PK}:client`);
   });
 
   it('offers a retry when pairing fails', async () => {
