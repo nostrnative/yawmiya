@@ -84,6 +84,13 @@ export function memberLabel(
   return p?.display_name || p?.name || fallback(pubkey);
 }
 
+/** Query key holding the re-keyed calendars reported by the last sync. */
+export function rekeyPendingKey(
+  pubkey: string | null | undefined
+): readonly unknown[] {
+  return ['groupRekeyPending', pubkey ?? null];
+}
+
 /** Label of the invite-check button after the last check (if any). */
 export function inviteCheckLabel(
   last: { remaining: number } | null | undefined

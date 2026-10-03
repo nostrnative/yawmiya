@@ -96,6 +96,9 @@ impl AccountState {
     }
 
     pub(super) fn active_group(&self, group_pk: &str) -> Result<GroupEntry, String> {
+        if self.is_retired(group_pk) {
+            return Err(REKEYED.into());
+        }
         self.persisted
             .index
             .find(group_pk)
@@ -103,7 +106,52 @@ impl AccountState {
             .cloned()
             .ok_or_else(|| "Private calendar not found".to_string())
     }
+
+    /// A group that must never be written to again: rotated in the index,
+    /// or its accepted meta is closed. Writing there would encrypt under a
+    /// key the removed member still holds.
+    pub(super) fn is_retired(&self, group_pk: &str) -> bool {
+        self.persisted
+            .index
+            .find(group_pk)
+            .is_some_and(|g| g.status == GroupStatus::Rotated)
+            || self
+                .persisted
+                .metas
+                .get(group_pk)
+                .is_some_and(|m| m.meta.closed)
+    }
+
+    /// Rotated groups the user is still a member of (per the admin-signed
+    /// closed meta) whose successor key hasn't been merged yet. Derived from
+    /// the persisted index and metas, so it survives restarts and clears by
+    /// itself once the key share lands (the successor links back via
+    /// `prev_group_pk`).
+    pub(super) fn rekey_pending(&self, me: &PublicKey) -> Vec<String> {
+        let me = me.to_hex();
+        let groups = &self.persisted.index.groups;
+        groups
+            .iter()
+            .filter(|g| g.status == GroupStatus::Rotated)
+            .filter(|g| {
+                self.persisted
+                    .metas
+                    .get(&g.group_pk)
+                    .is_some_and(|m| m.meta.closed && m.meta.is_member(&me))
+            })
+            .filter(|g| {
+                !groups
+                    .iter()
+                    .any(|s| s.prev_group_pk.as_deref() == Some(g.group_pk.as_str()))
+            })
+            .map(|g| g.group_pk.clone())
+            .collect()
+    }
 }
+
+/// Error for any write aimed at a re-keyed (rotated / closed) calendar.
+pub const REKEYED: &str =
+    "This calendar was re-keyed; open Private Calendars to pick up the new key";
 
 /// Result of a sync: live events plus identifiers known to be deleted.
 ///
@@ -116,6 +164,10 @@ pub struct GroupSync {
     pub deleted: Vec<String>,
     /// Calendar identifier → group pubkey holding it.
     pub event_groups: HashMap<String, String>,
+    /// Re-keyed calendars whose new key hasn't arrived yet (run
+    /// `check_group_invites`). Their events are still listed, read-only:
+    /// writes to them are refused.
+    pub rekey_pending: Vec<String>,
 }
 
 #[derive(Default)]
@@ -150,7 +202,7 @@ impl GroupsManager {
         let account = self.account(dir, &me).await;
         let mut acct = account.lock().await;
         sync_all(client, &me, &mut acct, dir).await?;
-        Ok(snapshot(&acct))
+        Ok(snapshot(&acct, &me))
     }
 
     /// Create or replace a calendar event. An existing entry stays in its
@@ -173,11 +225,18 @@ impl GroupsManager {
             .map_err(|e| describe_send_error(&e))?;
         let account = self.account(dir, &me).await;
         let mut acct = account.lock().await;
+        if locate(&acct, &req.identifier).is_none() && locate_retired(&acct, &req.identifier) {
+            // Never silently re-home an entry of a re-keyed calendar.
+            return Err(REKEYED.into());
+        }
         let group = match (locate(&acct, &req.identifier), group_pk) {
             (Some(g), _) => g,
             (None, Some(pk)) => acct.active_group(&pk)?,
             (None, None) => ensure_personal(client, &me, &mut acct, dir).await?,
         };
+        if acct.is_retired(&group.group_pk) {
+            return Err(REKEYED.into());
+        }
         if !acct.authors(&group).contains(&me.to_hex()) {
             return Err("You are not a member of this private calendar".into());
         }
@@ -203,13 +262,17 @@ impl GroupsManager {
         let me = client.public_key().await.map_err(|e| e.to_string())?;
         let account = self.account(dir, &me).await;
         let mut acct = account.lock().await;
+        if locate(&acct, identifier).is_none() {
+            sync_all(client, &me, &mut acct, dir).await?;
+        }
         let group = match locate(&acct, identifier) {
             Some(g) => g,
-            None => {
-                sync_all(client, &me, &mut acct, dir).await?;
-                locate(&acct, identifier).ok_or("Event not found")?
-            }
+            None if locate_retired(&acct, identifier) => return Err(REKEYED.into()),
+            None => return Err("Event not found".into()),
         };
+        if acct.is_retired(&group.group_pk) {
+            return Err(REKEYED.into());
+        }
         let keys = group.keys()?;
         let d = crypto::d_tag(&keys, identifier);
         let tombstone = Payload::tombstone(identifier, now_ms());
@@ -233,7 +296,7 @@ pub(super) async fn sync_all(
     {
         eprintln!("[groups] invite sync failed: {e}");
     }
-    sync_entries(client, acct).await?;
+    sync_entries(client, me, acct).await?;
     flush(client, me, acct, dir).await
 }
 
@@ -253,23 +316,56 @@ pub(super) async fn flush(
     Ok(())
 }
 
+/// The first group matching `which` that holds a live entry for `identifier`.
+fn holder(
+    acct: &AccountState,
+    identifier: &str,
+    which: impl Fn(&GroupEntry) -> bool,
+) -> Option<GroupEntry> {
+    acct.persisted
+        .index
+        .groups
+        .iter()
+        .filter(|g| which(g))
+        .find_map(|g| {
+            let keys = g.keys().ok()?;
+            let key = (g.group_pk.clone(), crypto::d_tag(&keys, identifier));
+            acct.entries
+                .get(&key)
+                .filter(|s| !s.payload.deleted)
+                .map(|_| g.clone())
+        })
+}
+
 /// The active group that currently holds a live entry for `identifier`.
 fn locate(acct: &AccountState, identifier: &str) -> Option<GroupEntry> {
-    acct.persisted.index.active().find_map(|g| {
-        let keys = g.keys().ok()?;
-        let key = (g.group_pk.clone(), crypto::d_tag(&keys, identifier));
-        acct.entries
-            .get(&key)
-            .filter(|s| !s.payload.deleted)
-            .map(|_| g.clone())
+    holder(acct, identifier, |g| {
+        g.is_active() && !acct.is_retired(&g.group_pk)
     })
 }
 
-fn snapshot(acct: &AccountState) -> GroupSync {
-    let active: BTreeSet<&str> = acct
-        .persisted
+/// Whether a live entry for `identifier` sits in a re-keyed calendar.
+fn locate_retired(acct: &AccountState, identifier: &str) -> bool {
+    holder(acct, identifier, |g| acct.is_retired(&g.group_pk)).is_some()
+}
+
+/// Groups whose entries are synced and listed: active ones, plus re-keyed
+/// ones still waiting for their new key (listed read-only).
+fn visible_groups(acct: &AccountState, me: &PublicKey) -> Vec<GroupEntry> {
+    let pending = acct.rekey_pending(me);
+    acct.persisted
         .index
-        .active()
+        .groups
+        .iter()
+        .filter(|g| g.is_active() || pending.contains(&g.group_pk))
+        .cloned()
+        .collect()
+}
+
+fn snapshot(acct: &AccountState, me: &PublicKey) -> GroupSync {
+    let visible_entries = visible_groups(acct, me);
+    let active: BTreeSet<&str> = visible_entries
+        .iter()
         .map(|g| g.group_pk.as_str())
         .collect();
     let mut events = Vec::new();
@@ -299,6 +395,7 @@ fn snapshot(acct: &AccountState) -> GroupSync {
         events,
         deleted,
         event_groups,
+        rekey_pending: acct.rekey_pending(me),
     }
 }
 
@@ -392,8 +489,12 @@ async fn publish_index(
     Ok(())
 }
 
-pub(super) async fn sync_entries(client: &Client, acct: &mut AccountState) -> Result<(), String> {
-    let groups: Vec<GroupEntry> = acct.persisted.index.active().cloned().collect();
+pub(super) async fn sync_entries(
+    client: &Client,
+    me: &PublicKey,
+    acct: &mut AccountState,
+) -> Result<(), String> {
+    let groups = visible_groups(acct, me);
     if groups.is_empty() {
         return Ok(());
     }
@@ -579,6 +680,73 @@ mod tests {
         }
     }
 
+    fn closed_meta(g: &GroupEntry, members: &[&PublicKey]) -> super::super::meta::SignedMeta {
+        let mut meta = GroupMeta::initial(g).closed();
+        meta.members = members
+            .iter()
+            .map(|pk| super::super::meta::MetaMember {
+                pubkey: pk.to_hex(),
+                role: super::super::meta::Role::Member,
+            })
+            .collect();
+        super::super::meta::SignedMeta {
+            meta,
+            signer: String::new(),
+            created_at: 1,
+            inner_id: "x".into(),
+        }
+    }
+
+    #[test]
+    fn rekey_pending_until_a_successor_links_back() {
+        let me = Keys::generate().public_key();
+        let removed = Keys::generate().public_key();
+        let (old, _) = GroupEntry::new_shared(&me, "Team", 1);
+        let old = old.with_status(GroupStatus::Rotated, 2);
+        let mut acct = AccountState::default();
+        acct.persisted.index = GroupIndex {
+            v: 1,
+            groups: vec![old.clone()],
+        };
+        acct.persisted
+            .metas
+            .insert(old.group_pk.clone(), closed_meta(&old, &[&me]));
+
+        assert_eq!(acct.rekey_pending(&me), vec![old.group_pk.clone()]);
+        assert!(
+            acct.rekey_pending(&removed).is_empty(),
+            "removed: not waiting"
+        );
+        assert!(acct.is_retired(&old.group_pk));
+        assert_eq!(acct.active_group(&old.group_pk).unwrap_err(), REKEYED);
+
+        // The key share arrives: the successor points back, the flag clears.
+        let (next, _) = GroupEntry::new_shared(&me, "Team", 3);
+        acct.upsert_group(GroupEntry {
+            prev_group_pk: Some(old.group_pk.clone()),
+            ..next
+        });
+        assert!(acct.rekey_pending(&me).is_empty());
+        assert!(acct.is_retired(&old.group_pk), "still never written to");
+    }
+
+    #[test]
+    fn closed_meta_retires_a_group_even_if_the_index_says_active() {
+        let me = Keys::generate().public_key();
+        let (g, _) = GroupEntry::new_shared(&me, "Team", 1);
+        let mut acct = AccountState::default();
+        acct.persisted.index = GroupIndex {
+            v: 1,
+            groups: vec![g.clone()],
+        };
+        assert!(!acct.is_retired(&g.group_pk));
+        acct.persisted
+            .metas
+            .insert(g.group_pk.clone(), closed_meta(&g, &[&me]));
+        assert!(acct.is_retired(&g.group_pk));
+        assert!(acct.active_group(&g.group_pk).is_err());
+    }
+
     fn inner(id: &str) -> Event {
         EventBuilder::new(Kind::from(31923), "")
             .tag(Tag::identifier(id))
@@ -608,7 +776,7 @@ mod tests {
         // must not be reported deleted.
         put(&mut acct, &left, "4", Payload::live(inner("keep"), 1));
 
-        let sync = snapshot(&acct);
+        let sync = snapshot(&acct, &Keys::generate().public_key());
         assert_eq!(sync.events.len(), 1);
         assert_eq!(sync.event_groups.get("keep"), Some(&active.group_pk));
         assert_eq!(sync.deleted, vec!["dead".to_string(), "hidden".to_string()]);

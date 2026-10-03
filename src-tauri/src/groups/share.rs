@@ -89,6 +89,7 @@ impl KeyShare {
             epoch: self.epoch,
             admins: vec![self.invited_by.clone()],
             invited_by: Some(self.invited_by.clone()),
+            prev_group_pk: self.prev_group_pk.clone(),
         }
     }
 }

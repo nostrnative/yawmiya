@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { nostrApi, type GroupInvite } from '@/lib/api';
-import { sortGroups } from '@/lib/groups';
+import { rekeyPendingKey, sortGroups } from '@/lib/groups';
 import { useAppStore } from '@/lib/store';
 
 function useAccountSigner() {
@@ -33,6 +33,22 @@ export function useGroupInvites(enabled = true) {
 }
 
 const NO_INVITES: GroupInvite[] = [];
+const NO_GROUPS: string[] = [];
+
+/**
+ * Re-keyed calendars still waiting for their new key, as reported by the
+ * last calendar fetch (written by `useEventQueries`; never fetched here).
+ */
+export function useRekeyPending(): string[] {
+  const { activePubkey } = useAppStore();
+  const query = useQuery({
+    queryKey: rekeyPendingKey(activePubkey),
+    queryFn: () => NO_GROUPS,
+    enabled: false,
+    staleTime: Infinity,
+  });
+  return query.data ?? NO_GROUPS;
+}
 
 /**
  * Private (group-key) calendars of the active account: the groups, pending
@@ -132,9 +148,12 @@ export function useGroups(options: { enabled?: boolean } = {}) {
       nostrApi.checkGroupInvites(requireNsec(), getAllRelays(), clientNsec),
     onSuccess: (result) => {
       queryClient.setQueryData(['groupInvites', activePubkey], result.invites);
-      // Own key backups or rotations may have been merged.
+      // Own key backups or rotations may have been merged: refresh the
+      // groups and the calendar (which also clears a re-key banner).
       if (result.scanned > 0) {
         queryClient.invalidateQueries({ queryKey: ['groups', activePubkey] });
+        queryClient.invalidateQueries({ queryKey: ['events'] });
+        queryClient.invalidateQueries({ queryKey: ['events-view'] });
       }
     },
   });

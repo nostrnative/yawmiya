@@ -64,6 +64,11 @@ export interface GroupSync {
   deleted: string[];
   /** Calendar identifier → group pubkey holding it. */
   event_groups?: Record<string, string>;
+  /**
+   * Re-keyed calendars whose new key hasn't arrived (check invites). Their
+   * events are listed read-only; writes to them are refused.
+   */
+  rekey_pending?: string[];
 }
 
 export type GroupRole = 'admin' | 'member';

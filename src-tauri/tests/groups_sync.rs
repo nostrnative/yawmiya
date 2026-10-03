@@ -492,6 +492,10 @@ async fn shared_calendar_invite_accept_and_rotate_on_removal() {
     for id in ["x-1", "y-1"] {
         assert!(y_view.deleted.contains(&id.to_string()));
     }
+    assert!(
+        y_view.rekey_pending.is_empty(),
+        "removed: nothing to wait for"
+    );
     assert!(group(&y.groups().await, &rotated.group_pk).is_none());
     assert!(group(&y.groups().await, &team.group_pk).is_none());
     assert!(y.invites().await.is_empty(), "no key share for Y");
@@ -535,8 +539,11 @@ async fn remaining_member_follows_a_rotation_without_reaccepting() {
     let rotated = x.remove(&team.group_pk, &pk(&y)).await;
     x.publish_in(&rotated.group_pk, "x-1", "X after").await;
 
-    // Z switches to the new key silently: no new invite to accept.
-    assert_eq!(z.titles().await, vec!["X after", "Z before"]);
+    // Z (local key) switches to the new key silently in the same fetch: no
+    // invite to accept, no re-key banner.
+    let z_view = z.sync().await;
+    assert!(z_view.rekey_pending.is_empty());
+    assert_eq!(titles_of(&z_view), vec!["X after", "Z before"]);
     assert!(z.invites().await.is_empty());
     let z_groups = z.groups().await;
     assert!(group(&z_groups, &rotated.group_pk).is_some());
@@ -626,6 +633,73 @@ async fn bunker_devices_share_a_calendar_with_bounded_signer_cost() {
     // The bunker member writes back; the admin reads it.
     y.publish_in(&family.group_pk, "lunch", "Lunch").await;
     assert_eq!(x.titles().await, vec!["Dinner", "Lunch"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn bunker_member_is_told_to_fetch_the_new_key_and_cannot_write_the_old() {
+    let (_relay, url) = start_relay().await;
+    let b_keys = Keys::generate();
+    let (b_uri, _b_calls) = spawn_bunker(&b_keys, &url);
+    let a = Device::new(&keys::generate_new_nsec(), None, &url);
+    let b = Device::new(&b_uri, Some(keys::generate_new_nsec()), &url);
+    let c = Device::new(&keys::generate_new_nsec(), None, &url);
+    let c_pk = Keys::parse(&c.signer).unwrap().public_key();
+
+    let team = a.create_group("Team").await;
+    a.invite(&team.group_pk, &b_keys.public_key().to_hex())
+        .await;
+    a.invite(&team.group_pk, &c_pk.to_hex()).await;
+    let b_invite = b.check_invites().await.invites.remove(0);
+    b.accept(&b_invite.id).await;
+    c.sync().await;
+    let c_invite = c.invites().await.remove(0);
+    c.accept(&c_invite.id).await;
+    b.publish_in(&team.group_pk, "b-1", "B's slot").await;
+    assert!(b.sync().await.rekey_pending.is_empty());
+
+    // A removes C: B (remote signer, no automatic unwrapping) learns about
+    // it from the closed meta and is told to fetch the new key.
+    let rotated = a.remove(&team.group_pk, &c_pk.to_hex()).await;
+    a.publish_in(&rotated.group_pk, "a-after", "After").await;
+    let view = b.sync().await;
+    assert_eq!(view.rekey_pending, vec![team.group_pk.clone()]);
+    // Old entries stay listed (read-only) instead of vanishing.
+    assert_eq!(titles_of(&view), vec!["B's slot"]);
+    assert!(view.deleted.is_empty());
+
+    // Nothing may be encrypted under the old key the removed member holds:
+    // not into the old group, not as an edit of its entries.
+    for attempt in [
+        b.publish_to(Some(&team.group_pk), "b-2", "New").await,
+        b.publish_to(None, "b-1", "Edited").await,
+    ] {
+        assert!(attempt.unwrap_err().contains("re-keyed"));
+    }
+    let delete = b
+        .manager
+        .delete_event(&b.client().await, b.dir.path(), "b-1")
+        .await;
+    assert!(delete.unwrap_err().contains("re-keyed"));
+
+    // C (removed) is not told to wait for a key it will never get.
+    assert!(c.sync().await.rekey_pending.is_empty());
+
+    // The explicit check merges the rotation; the flag clears and B writes
+    // into the new calendar (edits of old entries land there too).
+    let check = b.check_invites().await;
+    assert!(check.invites.is_empty(), "rotation merges silently");
+    let view = b.sync().await;
+    assert!(view.rekey_pending.is_empty());
+    assert_eq!(titles_of(&view), vec!["After", "B's slot"]);
+    b.publish_in(&rotated.group_pk, "b-2", "New").await;
+    b.publish("b-1", "Edited").await;
+    let synced = b.sync().await;
+    assert_eq!(synced.event_groups.get("b-1"), Some(&rotated.group_pk));
+    assert_eq!(a.titles().await, vec!["After", "Edited", "New"]);
+    assert!(
+        !c.titles().await.contains(&"New".to_string()),
+        "removed member reads nothing new"
+    );
 }
 
 /// Publish `n` NIP-17-style DMs (kind 14 rumors, gift-wrapped) to `to`.
