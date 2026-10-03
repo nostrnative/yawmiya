@@ -7,14 +7,30 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 use tokio::sync::RwLock;
 
+/// Persisted to `subscription_settings.json`, so it must never hold a secret.
+/// The subscription only reads public events with an ephemeral key; older
+/// versions also stored the account `nsec` here; loading rewrites it away.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct SubscriptionSettings {
     pub pubkey: Option<String>,
     pub relays: Vec<String>,
-    pub nsec: Option<String>,
     pub enabled: bool,
     pub notification_enabled: bool,
     pub last_notification_collected_at: Option<u64>,
+}
+
+/// Fields earlier versions wrote to the settings file that held secrets.
+const LEGACY_SECRET_FIELDS: &[&str] = &["nsec", "client_nsec"];
+
+/// Parse persisted settings. Returns the settings and whether the file still
+/// carried a legacy secret field that must be rewritten away.
+fn parse_persisted_settings(json: &str) -> Option<(SubscriptionSettings, bool)> {
+    let value: serde_json::Value = serde_json::from_str(json).ok()?;
+    let had_secret = value
+        .as_object()
+        .is_some_and(|o| LEGACY_SECRET_FIELDS.iter().any(|f| o.contains_key(*f)));
+    let settings = serde_json::from_value(value).ok()?;
+    Some((settings, had_secret))
 }
 
 impl Default for SubscriptionSettings {
@@ -22,7 +38,6 @@ impl Default for SubscriptionSettings {
         Self {
             pubkey: None,
             relays: Vec::new(),
-            nsec: None,
             enabled: true,
             notification_enabled: true,
             last_notification_collected_at: None,
@@ -99,7 +114,14 @@ impl SubscriptionService {
             .ok()?
             .join("subscription_settings.json");
         let json = std::fs::read_to_string(path).ok()?;
-        serde_json::from_str(&json).ok()
+        let (settings, had_secret) = parse_persisted_settings(&json)?;
+        if had_secret {
+            // Rewrite without the plaintext key left by older versions.
+            if let Err(e) = Self::save_settings(app, &settings).await {
+                eprintln!("[subscription] could not scrub legacy secret from settings: {e}");
+            }
+        }
+        Some(settings)
     }
 
     pub async fn update_settings(&self, new_settings: SubscriptionSettings, app: AppHandle) {
@@ -606,5 +628,29 @@ impl Drop for SubscriptionService {
                 client.shutdown().await;
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_settings_with_nsec_are_flagged_and_never_reserialised() {
+        let legacy = r#"{"pubkey":"ab","relays":["wss://r"],"nsec":"nsec1secret","enabled":true,"notification_enabled":false,"last_notification_collected_at":7}"#;
+        let (settings, had_secret) = parse_persisted_settings(legacy).unwrap();
+        assert!(had_secret);
+        assert_eq!(settings.pubkey.as_deref(), Some("ab"));
+        assert_eq!(settings.last_notification_collected_at, Some(7));
+        let rewritten = serde_json::to_string(&settings).unwrap();
+        assert!(!rewritten.contains("nsec"), "{rewritten}");
+    }
+
+    #[test]
+    fn current_settings_are_not_flagged() {
+        let json = serde_json::to_string(&SubscriptionSettings::default()).unwrap();
+        let (_, had_secret) = parse_persisted_settings(&json).unwrap();
+        assert!(!had_secret);
+        assert!(parse_persisted_settings("{nope").is_none());
     }
 }

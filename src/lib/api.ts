@@ -259,7 +259,6 @@ export const nostrApi = {
   updateSubscriptionSettings: async (settings: {
     pubkey: string | null;
     relays: string[];
-    nsec?: string | null;
     enabled: boolean;
     notification_enabled: boolean;
     last_notification_collected_at?: number | null;

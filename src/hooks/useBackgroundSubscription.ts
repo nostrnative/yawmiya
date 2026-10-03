@@ -5,14 +5,13 @@ import { nostrApi } from '@/lib/api';
 export function useBackgroundSubscription() {
   const {
     activePubkey,
-    accounts,
     subscriptionEnabled,
     subscriptionNotificationEnabled,
     getAllRelays,
   } = useAppStore();
-  const activeAccount = activePubkey ? accounts[activePubkey] : null;
   const pubkey = activePubkey;
-  const nsec = activeAccount?.nsec;
+  // The subscription only reads public events with an ephemeral key, and its
+  // settings are persisted to a file, so no credential is sent.
 
   useEffect(() => {
     const updateSubscriptionSettings = async () => {
@@ -32,7 +31,6 @@ export function useBackgroundSubscription() {
         await nostrApi.updateSubscriptionSettings({
           pubkey,
           relays: getAllRelays(),
-          nsec: nsec || null,
           enabled: subscriptionEnabled,
           notification_enabled: subscriptionNotificationEnabled,
         });
@@ -45,7 +43,6 @@ export function useBackgroundSubscription() {
     updateSubscriptionSettings();
   }, [
     pubkey,
-    nsec,
     subscriptionEnabled,
     subscriptionNotificationEnabled,
     getAllRelays,

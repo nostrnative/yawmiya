@@ -141,7 +141,8 @@ fn forget_auth_urls(token: &str) {
 }
 
 fn parse_client_keys(client_nsec: Option<&str>) -> Result<Keys, String> {
-    match client_nsec.map(str::trim) {
+    let client_nsec = crate::nostr::utils::resolve_optional_secret(client_nsec)?;
+    match client_nsec.as_deref().map(str::trim) {
         Some(nsec) if !nsec.is_empty() => {
             Keys::parse(nsec).map_err(|e| format!("Invalid client key: {e}"))
         }
@@ -217,6 +218,7 @@ pub fn connection_of(session: &BunkerSession) -> BunkerConnection {
 }
 
 fn parse_bunker_uri(uri_str: &str) -> Result<(NostrConnectURI, PublicKey), String> {
+    let uri_str = crate::nostr::utils::resolve_secret(uri_str)?;
     let uri =
         NostrConnectURI::parse(uri_str.trim()).map_err(|e| format!("Invalid bunker URI: {e}"))?;
     let remote = match &uri {

@@ -52,6 +52,16 @@ pub async fn bunker_connect(
     uri: String,
     client_nsec: Option<String>,
 ) -> Result<bunker::BunkerConnection, String> {
+    // The returned connection carries the client key in clear, so refuse
+    // stored-account handles: they must never be turned back into secrets.
+    let inputs = [Some(uri.as_str()), client_nsec.as_deref()];
+    if inputs
+        .into_iter()
+        .flatten()
+        .any(crate::secrets::handle::is_handle)
+    {
+        return Err("bunker_connect only accepts a new bunker:// login".to_string());
+    }
     let session = bunker::connect(&uri, client_nsec.as_deref(), &[]).await?;
     Ok(bunker::connection_of(&session))
 }

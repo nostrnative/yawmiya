@@ -1,13 +1,54 @@
 import { useState } from 'react';
 import { SettingPage } from './shared';
 import { Check, Copy, Eye, EyeOff, ShieldCheck } from 'lucide-react';
-import { describeSigner, isRemoteSigner, redactBunkerUri } from '@/lib/signer';
+import { describeSigner } from '@/lib/signer';
+import { isRawSecret, secretsApi } from '@/lib/secrets';
+import type { UserAccount } from '@/lib/store';
+
+export type IdentityAccount = Pick<
+  UserAccount,
+  'nsec' | 'signerType' | 'remoteSignerUri'
+> & { pubkey: string };
 
 interface IdentitySettingsProps {
   userNpub?: string;
-  nsec: string | null;
+  account: IdentityAccount | null;
   onBack: () => void;
   description?: string;
+}
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * The private key is only fetched from secure storage when the user asks to
+ * see or copy it (Rust shows a native confirmation first), and is held in
+ * component state only while this page is open.
+ */
+function useRevealedKey(account: IdentityAccount | null) {
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const reveal = async (): Promise<string | null> => {
+    if (revealed) return revealed;
+    if (!account) return null;
+    setError('');
+    // Not migrated to secure storage yet: the raw key is already in memory.
+    if (isRawSecret(account.nsec)) {
+      setRevealed(account.nsec);
+      return account.nsec;
+    }
+    try {
+      const nsec = await secretsApi.revealNsec(account.pubkey);
+      setRevealed(nsec);
+      return nsec;
+    } catch (e) {
+      const msg = errorText(e);
+      if (msg !== 'Cancelled') setError(msg);
+      return null;
+    }
+  };
+  return { revealed, reveal, error };
 }
 
 const fieldClass =
@@ -28,15 +69,29 @@ function useCopy() {
 
 export function IdentitySettings({
   userNpub,
-  nsec,
+  account,
   onBack,
   description,
 }: IdentitySettingsProps) {
   const [showNsec, setShowNsec] = useState(false);
   const npub = useCopy();
   const secret = useCopy();
-  const remote = isRemoteSigner(nsec);
-  const bunkerUri = remote && nsec ? redactBunkerUri(nsec) : '';
+  const key = useRevealedKey(account);
+  const remote = account?.signerType === 'bunker';
+  const bunkerUri = remote ? (account?.remoteSignerUri ?? '') : '';
+
+  const toggleShow = async () => {
+    if (showNsec) {
+      setShowNsec(false);
+      return;
+    }
+    if (await key.reveal()) setShowNsec(true);
+  };
+
+  const copyKey = async () => {
+    const nsec = await key.reveal();
+    if (nsec) await secret.copy(nsec);
+  };
 
   return (
     <SettingPage
@@ -77,7 +132,9 @@ export function IdentitySettings({
           <div className='mt-2 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200'>
             <ShieldCheck size={18} className='mt-0.5 shrink-0' />
             <div>
-              <p className='font-semibold'>{describeSigner(nsec)}</p>
+              <p className='font-semibold'>
+                {bunkerUri ? describeSigner(bunkerUri) : 'Remote signer'}
+              </p>
               <p className='mt-1 text-xs opacity-80'>
                 Your private key never touches this device. Signing and
                 decryption requests go to your signer app, which can revoke this
@@ -115,19 +172,19 @@ export function IdentitySettings({
             <input
               type={showNsec ? 'text' : 'password'}
               readOnly
-              value={nsec || ''}
+              value={showNsec ? (key.revealed ?? '') : '••••••••••••••••'}
               aria-label='Private key'
               className={fieldClass}
             />
             <button
-              onClick={() => setShowNsec(!showNsec)}
+              onClick={toggleShow}
               aria-label={showNsec ? 'Hide private key' : 'Show private key'}
               className={buttonClass}
             >
               {showNsec ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
             <button
-              onClick={() => secret.copy(nsec)}
+              onClick={copyKey}
               aria-label='Copy private key'
               className={`${buttonClass} rounded-r-lg`}
             >
@@ -138,9 +195,15 @@ export function IdentitySettings({
               )}
             </button>
           </div>
+          {key.error && (
+            <p role='alert' className='mt-2 text-xs text-red-600'>
+              {key.error}
+            </p>
+          )}
           <p className='mt-2 text-xs text-zinc-500'>
-            Anyone with this key controls your identity. Prefer a signer app
-            (Amber, nsec.app) for day-to-day use.
+            Stored in your device&apos;s secure storage. Anyone with this key
+            controls your identity. Prefer a signer app (Amber, nsec.app) for
+            day-to-day use.
           </p>
         </div>
       )}

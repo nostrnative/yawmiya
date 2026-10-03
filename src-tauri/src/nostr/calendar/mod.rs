@@ -63,8 +63,8 @@ pub async fn fetch_calendar_events_core(
 ) -> Result<Vec<CalendarEventResponse>, String> {
     let public_key = parse_public_key(pubkey)?;
 
-    let app_keys = if let Some(nsec) = client_nsec {
-        Keys::parse(nsec).map_err(|e| {
+    let app_keys = if let Some(nsec) = crate::nostr::utils::resolve_optional_secret(client_nsec)? {
+        Keys::parse(&nsec).map_err(|e| {
             eprintln!("[bunker] client_nsec parse error: {e}");
             e.to_string()
         })?

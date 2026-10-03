@@ -36,6 +36,12 @@ chrono = "0.4"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 
+# OS keychain for account secrets on desktop. Mobile keeps them in the app's
+# private data dir (see src/secrets). On Linux this is the pure-Rust zbus
+# Secret Service client, so cross builds need no libdbus.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+keyring = { version = "3.6", features = ["apple-native", "windows-native", "async-secret-service", "crypto-rust", "async-io"] }
+
 [dev-dependencies]
 nostr-relay-builder = "0.44"
 tempfile = "3"
