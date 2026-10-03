@@ -27,10 +27,12 @@ jobs:
             args: ''
             name: Linux
           - platform: ubuntu-22.04
-            args: '--target arm-unknown-linux-gnueabihf'
+            # AppImage/rpm tooling would have to run ARM binaries on the x86 runner.
+            args: '--target arm-unknown-linux-gnueabihf --bundles deb'
             name: Linux-ARM
           - platform: ubuntu-latest
-            args: '--target aarch64'
+            # APK only: AGP cannot build an AAB while per-ABI APK splits are on.
+            args: '--target aarch64 --apk true'
             name: Android
             mobile: android
 
