@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Mail, X } from 'lucide-react';
+import { Check, Mail, RefreshCw, X } from 'lucide-react';
 import { nostrApi, type GroupSummary, type UserProfile } from '@/lib/api';
-import { memberLabel } from '@/lib/groups';
+import { inviteCheckLabel, memberLabel } from '@/lib/groups';
 import { useAppStore } from '@/lib/store';
 import { formatPubkey } from '@/lib/utils';
 import { useGroups } from '@/hooks/useGroups';
@@ -31,10 +31,23 @@ export function GroupSettings({ onBack }: { onBack: () => void }) {
     leave,
     accept,
     decline,
+    check,
   } = useGroups();
   const [newName, setNewName] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Invite discovery is explicit and batched (a remote signer pays 2
+  // requests per gift wrap); run one batch whenever the page opens.
+  const checkedOnOpen = useRef(false);
+  const { mutate: runCheck } = check;
+  useEffect(() => {
+    if (checkedOnOpen.current) return;
+    checkedOnOpen.current = true;
+    runCheck(undefined, {
+      onError: (e) => setActionError(errorText(e)),
+    });
+  }, [runCheck]);
 
   const pubkeys = useMemo(() => {
     const all = new Set<string>();
@@ -62,7 +75,8 @@ export function GroupSettings({ onBack }: { onBack: () => void }) {
     removeMember.isPending ||
     leave.isPending ||
     accept.isPending ||
-    decline.isPending;
+    decline.isPending ||
+    check.isPending;
 
   const run = async (action: () => Promise<unknown>): Promise<boolean> => {
     setActionError(null);
@@ -126,6 +140,28 @@ export function GroupSettings({ onBack }: { onBack: () => void }) {
             {shownError}
           </p>
         )}
+
+        <div className='flex items-center justify-between gap-3 px-1'>
+          <p className='text-xs text-zinc-500'>
+            {check.isPending
+              ? 'Looking for invites...'
+              : check.data
+                ? `${invites.length} pending invite${invites.length === 1 ? '' : 's'}`
+                : 'Invites from others appear here.'}
+          </p>
+          <button
+            type='button'
+            disabled={busy}
+            onClick={() => run(() => check.mutateAsync())}
+            className='flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-600 ring-1 ring-zinc-200 disabled:opacity-50 dark:text-zinc-300 dark:ring-zinc-700'
+          >
+            <RefreshCw
+              size={12}
+              className={check.isPending ? 'animate-spin' : undefined}
+            />
+            {inviteCheckLabel(check.data)}
+          </button>
+        </div>
 
         {invites.map((inv) => (
           <div

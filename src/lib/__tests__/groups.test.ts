@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   canEditEvent,
+  inviteCheckLabel,
   looksLikePubkey,
   memberLabel,
   resolveTargetGroup,
@@ -144,6 +145,14 @@ describe('members', () => {
     const profiles = { [OTHER]: { pubkey: OTHER, display_name: 'Bob' } };
     expect(memberLabel(OTHER, profiles, () => 'x')).toBe('Bob');
     expect(memberLabel(ME, profiles, (pk) => pk.slice(0, 4))).toBe('aaaa');
+  });
+});
+
+describe('inviteCheckLabel', () => {
+  it('offers to continue while wraps remain unscanned', () => {
+    expect(inviteCheckLabel(null)).toBe('Check invites');
+    expect(inviteCheckLabel({ remaining: 0 })).toBe('Check invites');
+    expect(inviteCheckLabel({ remaining: 11 })).toBe('Check more (11 left)');
   });
 });
 

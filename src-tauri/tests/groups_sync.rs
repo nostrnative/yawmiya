@@ -11,13 +11,18 @@ use nostr_relay_builder::prelude::*;
 use nostr_sdk::Client;
 use tauri_template_lib::groups::model::{APP_DATA_KIND, INDEX_D_TAG};
 use tauri_template_lib::groups::share::InviteSummary;
-use tauri_template_lib::groups::{GroupSummary, GroupSync, GroupsManager};
+use tauri_template_lib::groups::{GroupSummary, GroupSync, GroupsManager, InviteCheck};
 use tauri_template_lib::nostr::keys;
 use tauri_template_lib::nostr::models::CalendarEventRequest;
 use tauri_template_lib::nostr::utils::get_client_with_signer;
 
 async fn start_relay() -> (LocalRelay, String) {
-    let relay = LocalRelay::new(RelayBuilder::default());
+    // The default limit (60 events/min per connection) throttles a bunker
+    // answering dozens of decrypts; real relays vary, tests shouldn't.
+    let relay = LocalRelay::new(RelayBuilder::default().rate_limit(RateLimit {
+        max_reqs: 500,
+        notes_per_minute: 10_000,
+    }));
     relay.run().await.expect("relay starts");
     let url = relay.url().await.to_string();
     (relay, url)
@@ -111,6 +116,13 @@ impl Device {
     async fn invites(&self) -> Vec<InviteSummary> {
         self.manager
             .list_invites(&self.client().await, self.dir.path())
+            .await
+            .unwrap()
+    }
+
+    async fn check_invites(&self) -> InviteCheck {
+        self.manager
+            .check_invites(&self.client().await, self.dir.path())
             .await
             .unwrap()
     }
@@ -555,10 +567,16 @@ async fn bunker_devices_share_a_calendar_with_bounded_signer_cost() {
         .await;
     let invite = x_calls.calls().minus(before);
 
+    // A remote signer never unwraps during a sync; the explicit check does.
     let before = y_calls.calls();
     y.sync().await;
+    assert_eq!(y_calls.calls().minus(before), SignerCalls::default());
+    assert!(y.invites().await.is_empty());
+    let before = y_calls.calls();
+    let check = y.check_invites().await;
     let receive = y_calls.calls().minus(before);
-    let pending = y.invites().await;
+    assert_eq!((check.scanned, check.remaining), (1, 0));
+    let pending = check.invites;
     assert_eq!(pending.len(), 1);
 
     let before = y_calls.calls();
@@ -608,4 +626,96 @@ async fn bunker_devices_share_a_calendar_with_bounded_signer_cost() {
     // The bunker member writes back; the admin reads it.
     y.publish_in(&family.group_pk, "lunch", "Lunch").await;
     assert_eq!(x.titles().await, vec!["Dinner", "Lunch"]);
+}
+
+/// Publish `n` NIP-17-style DMs (kind 14 rumors, gift-wrapped) to `to`.
+async fn send_dms(url: &str, to: &PublicKey, n: usize) {
+    let sender = Keys::generate();
+    let poster = Client::new(sender.clone());
+    poster.add_relay(url).await.unwrap();
+    poster.connect().await;
+    for i in 0..n {
+        let rumor = EventBuilder::new(Kind::PrivateDirectMessage, format!("hi #{i}"))
+            .tag(Tag::public_key(*to))
+            .build(sender.public_key());
+        let wrap = EventBuilder::gift_wrap(&sender, to, rumor, [])
+            .await
+            .unwrap();
+        poster.send_event(&wrap).await.unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn bunker_member_with_many_dms_only_unwraps_in_explicit_batches() {
+    let (_relay, url) = start_relay().await;
+    let y_keys = Keys::generate();
+    let (y_uri, y_calls) = spawn_bunker(&y_keys, &url);
+    let x = Device::new(&keys::generate_new_nsec(), None, &url);
+    let y = Device::new(&y_uri, Some(keys::generate_new_nsec()), &url);
+
+    send_dms(&url, &y_keys.public_key(), 30).await;
+    let team = x.create_group("Team").await;
+    x.publish_in(&team.group_pk, "kickoff", "Kickoff").await;
+    x.invite(&team.group_pk, &y_keys.public_key().to_hex())
+        .await;
+
+    // Calendar fetches never open gift wraps for a remote signer.
+    let before = y_calls.calls();
+    y.sync().await;
+    y.sync().await;
+    assert_eq!(y_calls.calls().minus(before), SignerCalls::default());
+    assert!(y.invites().await.is_empty());
+
+    // Explicit checks open at most 20 wraps (40 decrypts) per call until
+    // all 31 wraps (30 DMs + 1 invite) are done; the invite is found.
+    let mut per_call = Vec::new();
+    let mut invite = None;
+    loop {
+        let before = y_calls.calls();
+        let check = y.check_invites().await;
+        let used = y_calls.calls().minus(before);
+        assert!(check.scanned <= 20, "batch too large: {}", check.scanned);
+        assert_eq!(used.decrypt, 2 * check.scanned);
+        assert_eq!((used.sign, used.encrypt), (0, 0));
+        per_call.push((check.scanned, check.remaining, used.decrypt));
+        invite = invite.or_else(|| check.invites.first().cloned());
+        if check.remaining == 0 {
+            break;
+        }
+        assert!(per_call.len() < 5, "check never finishes: {per_call:?}");
+    }
+    eprintln!("check_group_invites (scanned, remaining, decrypts): {per_call:?}");
+    assert_eq!(per_call, vec![(20, 11, 40), (11, 0, 22)]);
+    let invite = invite.expect("the real invite is found");
+    assert_eq!(invite.name, "Team");
+    y.accept(&invite.id).await;
+    assert_eq!(y.titles().await, vec!["Kickoff"]);
+
+    // Nothing is ever unwrapped twice.
+    let before = y_calls.calls();
+    let again = y.check_invites().await;
+    y.sync().await;
+    assert_eq!((again.scanned, again.remaining), (0, 0));
+    assert_eq!(y_calls.calls().minus(before), SignerCalls::default());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn local_key_member_still_discovers_invites_automatically() {
+    let (_relay, url) = start_relay().await;
+    let nsec_y = keys::generate_new_nsec();
+    let y_pk = Keys::parse(&nsec_y).unwrap().public_key();
+    let x = Device::new(&keys::generate_new_nsec(), None, &url);
+    let y = Device::new(&nsec_y, None, &url);
+
+    send_dms(&url, &y_pk, 30).await;
+    let team = x.create_group("Team").await;
+    x.invite(&team.group_pk, &y_pk.to_hex()).await;
+
+    // A plain calendar fetch scans everything for a local key.
+    y.sync().await;
+    let pending = y.invites().await;
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].name, "Team");
+    let check = y.check_invites().await;
+    assert_eq!((check.scanned, check.remaining), (0, 0));
 }

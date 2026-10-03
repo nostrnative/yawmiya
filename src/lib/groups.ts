@@ -84,6 +84,15 @@ export function memberLabel(
   return p?.display_name || p?.name || fallback(pubkey);
 }
 
+/** Label of the invite-check button after the last check (if any). */
+export function inviteCheckLabel(
+  last: { remaining: number } | null | undefined
+): string {
+  return last && last.remaining > 0
+    ? `Check more (${last.remaining} left)`
+    : 'Check invites';
+}
+
 /** Loose client-side check before the backend validates for real. */
 export function looksLikePubkey(input: string): boolean {
   const s = input.trim().toLowerCase();
