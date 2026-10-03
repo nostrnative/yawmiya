@@ -13,6 +13,8 @@ export type IdentityAccount = Pick<
 interface IdentitySettingsProps {
   userNpub?: string;
   account: IdentityAccount | null;
+  /** Profile name shown for the account; named in the reveal dialog. */
+  displayName?: string | null;
   onBack: () => void;
   description?: string;
 }
@@ -26,7 +28,10 @@ function errorText(e: unknown): string {
  * see or copy it (Rust shows a native confirmation first), and is held in
  * component state only while this page is open.
  */
-function useRevealedKey(account: IdentityAccount | null) {
+function useRevealedKey(
+  account: IdentityAccount | null,
+  displayName?: string | null
+) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [error, setError] = useState('');
   const reveal = async (): Promise<string | null> => {
@@ -39,7 +44,7 @@ function useRevealedKey(account: IdentityAccount | null) {
       return account.nsec;
     }
     try {
-      const nsec = await secretsApi.revealNsec(account.pubkey);
+      const nsec = await secretsApi.revealNsec(account.pubkey, displayName);
       setRevealed(nsec);
       return nsec;
     } catch (e) {
@@ -70,13 +75,14 @@ function useCopy() {
 export function IdentitySettings({
   userNpub,
   account,
+  displayName,
   onBack,
   description,
 }: IdentitySettingsProps) {
   const [showNsec, setShowNsec] = useState(false);
   const npub = useCopy();
   const secret = useCopy();
-  const key = useRevealedKey(account);
+  const key = useRevealedKey(account, displayName);
   const remote = account?.signerType === 'bunker';
   const bunkerUri = remote ? (account?.remoteSignerUri ?? '') : '';
 

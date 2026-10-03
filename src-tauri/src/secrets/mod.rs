@@ -13,6 +13,7 @@ pub mod handle;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod keychain;
 pub mod store;
+pub mod verify;
 
 use std::sync::Arc;
 

@@ -1,10 +1,11 @@
 //! Account-level secret operations behind the `secrets_*` commands.
 
-use nostr_sdk::prelude::{Keys, NostrConnectURI, ToBech32, Url};
+use nostr_sdk::prelude::{Keys, ToBech32, Url};
 use serde::{Deserialize, Serialize};
 
-use super::handle::{Handle, Slot, is_handle};
+use super::handle::{Handle, Slot};
 use super::store::SecretStore;
+use super::verify::{self, VerifiedCredential};
 use crate::nostr::bunker;
 use crate::nostr::utils::parse_public_key;
 
@@ -27,46 +28,33 @@ pub struct StoredAccount {
     pub remote_signer_uri: Option<String>,
 }
 
-/// Move an account's signer credential (private key or `bunker://` URI) and
-/// optional NIP-46 client key into the store and return their handles.
+/// Verify a login credential (see [`super::verify`]) and move it, with the
+/// optional NIP-46 client key, into the store. Returns the handles to keep.
 ///
 /// For a local key the public key is derived from it; a `pubkey` that does
-/// not match is refused. A bunker needs `pubkey` (from the handshake).
-pub fn store_account(
+/// not match is refused. A bunker needs `pubkey` and its client key, and is
+/// only stored once its remote signer confirms it signs for that pubkey.
+pub async fn store_account(
     store: &SecretStore,
     signer: &str,
     client_secret: Option<&str>,
     pubkey: Option<&str>,
 ) -> Result<StoredAccount, String> {
-    let signer = signer.trim();
-    if is_handle(signer) {
-        return Err("This account's key is already in secure storage".to_string());
-    }
-    let (pubkey, signer_type, remote_signer_uri) = if bunker::is_remote_signer(signer) {
-        describe_bunker(signer, pubkey)?
-    } else {
-        let keys = Keys::parse(signer).map_err(|e| format!("Invalid private key: {e}"))?;
-        let derived = keys.public_key().to_hex();
-        if let Some(claimed) = pubkey
-            && parse_public_key(claimed)?.to_hex() != derived
-        {
-            return Err("The private key does not belong to this account".to_string());
-        }
-        (derived, SignerType::Local, None)
-    };
+    let verified = verify::verify_credential(signer, client_secret, pubkey).await?;
+    persist_account(store, verified)
+}
 
-    let client_secret = client_secret.map(str::trim).filter(|c| !c.is_empty());
-    if let Some(client) = client_secret {
-        if is_handle(client) {
-            return Err("The client key is already in secure storage".to_string());
-        }
-        Keys::parse(client).map_err(|e| format!("Invalid client key: {e}"))?;
-    }
-
-    let signer_handle = Handle::new(&pubkey, Slot::Signer)?;
-    let client_handle = Handle::new(&pubkey, Slot::Client)?;
-    store.put(&signer_handle, signer)?;
-    let client_ref = match client_secret {
+/// Write a verified credential. Only a [`VerifiedCredential`] can replace an
+/// account's stored signer, so switching an account between a local key and
+/// a remote signer always requires the same proof of ownership as a login.
+pub fn persist_account(
+    store: &SecretStore,
+    verified: VerifiedCredential,
+) -> Result<StoredAccount, String> {
+    let signer_handle = Handle::new(&verified.pubkey, Slot::Signer)?;
+    let client_handle = Handle::new(&verified.pubkey, Slot::Client)?;
+    store.put(&signer_handle, &verified.signer)?;
+    let client_ref = match verified.client.as_deref() {
         Some(client) => {
             store.put(&client_handle, client)?;
             Some(client_handle.to_string())
@@ -78,25 +66,12 @@ pub fn store_account(
         }
     };
     Ok(StoredAccount {
-        pubkey,
+        pubkey: verified.pubkey,
         signer_ref: signer_handle.to_string(),
         client_ref,
-        signer_type,
-        remote_signer_uri,
+        signer_type: verified.signer_type,
+        remote_signer_uri: verified.remote_signer_uri,
     })
-}
-
-fn describe_bunker(
-    uri: &str,
-    pubkey: Option<&str>,
-) -> Result<(String, SignerType, Option<String>), String> {
-    if !bunker::is_bunker_uri(uri) {
-        return Err("Only bunker:// URIs can be stored for a remote signer".to_string());
-    }
-    NostrConnectURI::parse(uri).map_err(|e| format!("Invalid bunker URI: {e}"))?;
-    let pubkey = pubkey.ok_or("A remote signer account needs its public key")?;
-    let pubkey = parse_public_key(pubkey)?.to_hex();
-    Ok((pubkey, SignerType::Bunker, Some(redact_bunker_uri(uri))))
 }
 
 /// Strip the one-time `secret` query parameter from a bunker URI.
@@ -123,7 +98,7 @@ pub fn generate_account(store: &SecretStore) -> Result<StoredAccount, String> {
         .secret_key()
         .to_bech32()
         .map_err(|e| e.to_string())?;
-    store_account(store, &nsec, None, None)
+    persist_account(store, verify::verify_local(&nsec, None, None)?)
 }
 
 /// Return a local account's private key as `nsec1…` (for backup / export).
@@ -161,12 +136,31 @@ mod tests {
         )
     }
 
-    #[test]
-    fn stores_local_key_and_derives_pubkey() {
+    /// Verify a bunker whose (stubbed) remote signer reports `owner`.
+    async fn bunker_owned_by(
+        uri: &str,
+        client: &str,
+        claimed: &str,
+        owner: &str,
+    ) -> Result<VerifiedCredential, String> {
+        let owner = owner.to_string();
+        verify::verify_credential_with(
+            uri,
+            Some(client),
+            Some(claimed),
+            |_, _| async move { Ok(owner) },
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn stores_local_key_and_derives_pubkey() {
         let (_dir, store) = store();
         let keys = Keys::generate();
         let nsec = keys.secret_key().to_bech32().unwrap();
-        let acct = store_account(&store, &format!(" {nsec}\n"), None, None).unwrap();
+        let acct = store_account(&store, &format!(" {nsec}\n"), None, None)
+            .await
+            .unwrap();
         let pk = keys.public_key().to_hex();
         assert_eq!(acct.pubkey, pk);
         assert_eq!(acct.signer_ref, format!("keyref:{pk}"));
@@ -176,34 +170,38 @@ mod tests {
         assert_eq!(reveal_nsec(&store, &pk).unwrap(), nsec);
     }
 
-    #[test]
-    fn hex_keys_are_revealed_as_nsec() {
+    #[tokio::test]
+    async fn hex_keys_are_revealed_as_nsec() {
         let (_dir, store) = store();
         let keys = Keys::generate();
-        let acct = store_account(&store, &keys.secret_key().to_secret_hex(), None, None).unwrap();
+        let acct = store_account(&store, &keys.secret_key().to_secret_hex(), None, None)
+            .await
+            .unwrap();
         assert_eq!(
             reveal_nsec(&store, &acct.pubkey).unwrap(),
             keys.secret_key().to_bech32().unwrap()
         );
     }
 
-    #[test]
-    fn refuses_key_for_another_pubkey() {
+    #[tokio::test]
+    async fn refuses_key_for_another_pubkey() {
         let (_dir, store) = store();
         let nsec = Keys::generate().secret_key().to_bech32().unwrap();
         let other = Keys::generate().public_key().to_hex();
-        let err = store_account(&store, &nsec, None, Some(&other)).unwrap_err();
+        let err = store_account(&store, &nsec, None, Some(&other))
+            .await
+            .unwrap_err();
         assert!(err.contains("does not belong"), "{err}");
     }
 
-    #[test]
-    fn stores_bunker_and_client_key() {
+    #[tokio::test]
+    async fn stores_verified_bunker_and_client_key() {
         let (_dir, store) = store();
-        let remote = Keys::generate();
         let user = Keys::generate().public_key().to_hex();
         let client = Keys::generate().secret_key().to_bech32().unwrap();
-        let uri = bunker_uri(&remote);
-        let acct = store_account(&store, &uri, Some(&client), Some(&user)).unwrap();
+        let uri = bunker_uri(&Keys::generate());
+        let verified = bunker_owned_by(&uri, &client, &user, &user).await.unwrap();
+        let acct = persist_account(&store, verified).unwrap();
         assert_eq!(acct.signer_type, SignerType::Bunker);
         assert_eq!(acct.client_ref, Some(format!("keyref:{user}:client")));
         let shown = acct.remote_signer_uri.unwrap();
@@ -221,35 +219,55 @@ mod tests {
         assert!(err.contains("remote signer"), "{err}");
     }
 
-    #[test]
-    fn bunker_needs_pubkey_and_nostrconnect_is_refused() {
+    #[tokio::test]
+    async fn a_foreign_bunker_cannot_replace_a_local_key() {
         let (_dir, store) = store();
+        let victim = Keys::generate();
+        let victim_nsec = victim.secret_key().to_bech32().unwrap();
+        let pk = victim.public_key().to_hex();
+        store_account(&store, &victim_nsec, None, None)
+            .await
+            .unwrap();
+
+        let attacker = Keys::generate().public_key().to_hex();
+        let client = Keys::generate().secret_key().to_bech32().unwrap();
         let uri = bunker_uri(&Keys::generate());
-        assert!(store_account(&store, &uri, None, None).is_err());
-        let pk = Keys::generate().public_key().to_hex();
-        let err =
-            store_account(&store, "nostrconnect://abc?relay=wss://r", None, Some(&pk)).unwrap_err();
-        assert!(err.contains("bunker://"), "{err}");
+        let err = bunker_owned_by(&uri, &client, &pk, &attacker)
+            .await
+            .unwrap_err();
+        assert!(err.contains("nothing was stored"), "{err}");
+
+        // The real key is untouched and no client key was written.
+        assert_eq!(reveal_nsec(&store, &pk).unwrap(), victim_nsec);
+        let client_handle = Handle::new(&pk, Slot::Client).unwrap();
+        assert_eq!(store.get(&client_handle).unwrap(), None);
     }
 
-    #[test]
-    fn refuses_handles_and_garbage() {
+    #[tokio::test]
+    async fn switching_signer_type_with_proof_is_allowed() {
         let (_dir, store) = store();
-        let pk = Keys::generate().public_key().to_hex();
-        assert!(store_account(&store, &format!("keyref:{pk}"), None, None).is_err());
-        assert!(store_account(&store, "hello", None, None).is_err());
-        let nsec = Keys::generate().secret_key().to_bech32().unwrap();
-        assert!(store_account(&store, &nsec, Some("nope"), None).is_err());
+        let user = Keys::generate();
+        let pk = user.public_key().to_hex();
+        let nsec = user.secret_key().to_bech32().unwrap();
+        store_account(&store, &nsec, None, None).await.unwrap();
+        let client = Keys::generate().secret_key().to_bech32().unwrap();
+        let uri = bunker_uri(&Keys::generate());
+        let verified = bunker_owned_by(&uri, &client, &pk, &pk).await.unwrap();
+        let acct = persist_account(&store, verified).unwrap();
+        assert_eq!(acct.signer_type, SignerType::Bunker);
+        assert_eq!(store.resolve(&acct.signer_ref).unwrap().unwrap(), uri);
     }
 
-    #[test]
-    fn storing_is_idempotent_and_drops_stale_client_key() {
+    #[tokio::test]
+    async fn storing_is_idempotent_and_drops_stale_client_key() {
         let (_dir, store) = store();
         let keys = Keys::generate();
         let nsec = keys.secret_key().to_bech32().unwrap();
         let client = Keys::generate().secret_key().to_bech32().unwrap();
-        let first = store_account(&store, &nsec, Some(&client), None).unwrap();
-        let again = store_account(&store, &nsec, None, None).unwrap();
+        let first = store_account(&store, &nsec, Some(&client), None)
+            .await
+            .unwrap();
+        let again = store_account(&store, &nsec, None, None).await.unwrap();
         assert_eq!(first.signer_ref, again.signer_ref);
         let client_handle = Handle::new(&again.pubkey, Slot::Client).unwrap();
         assert_eq!(store.get(&client_handle).unwrap(), None);
