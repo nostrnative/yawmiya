@@ -215,6 +215,10 @@ jobs:
           mkdir -p dist-apk
           for apk in "$out"/app-universal-*-release.apk; do
             abi=$(basename "$apk" | sed -E 's/^app-universal-(.*)-release\.apk$/\1/')
+            # Only the ABIs built via --target carry the app library; the
+            # "universal" split duplicates them. Never ship an APK that can't start.
+            [ "$abi" = universal ] && continue
+            unzip -l "$apk" | grep -q "lib/$abi/libtauri_template_lib.so" || continue
             cp "$apk" "dist-apk/yawmiya_${version}_${abi}.apk"
           done
           ls -la dist-apk
