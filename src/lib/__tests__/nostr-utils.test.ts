@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isPlaceholderOfDecrypted,
   parseCalendar,
   parseNostrEvent,
   parseRSVP,
@@ -21,6 +22,29 @@ function event(partial: Partial<NostrEvent>): NostrEvent {
     ...partial,
   };
 }
+
+describe('isPlaceholderOfDecrypted', () => {
+  const decrypted = parseNostrEvent(
+    event({ is_private: true, tags: [['title', 'Test']] })
+  );
+  const placeholder = parseNostrEvent(event({ is_private: true, tags: [] }));
+
+  it('flags a placeholder of the same, already decrypted event', () => {
+    expect(placeholder.needsDecryption).toBe(true);
+    expect(decrypted.needsDecryption).toBe(false);
+    expect(isPlaceholderOfDecrypted(placeholder, decrypted)).toBe(true);
+  });
+
+  it('lets other versions and decrypted copies through', () => {
+    const newer = parseNostrEvent(
+      event({ id: '2'.repeat(64), is_private: true, tags: [] })
+    );
+    expect(isPlaceholderOfDecrypted(newer, decrypted)).toBe(false);
+    expect(isPlaceholderOfDecrypted(decrypted, placeholder)).toBe(false);
+    expect(isPlaceholderOfDecrypted(placeholder, placeholder)).toBe(false);
+    expect(isPlaceholderOfDecrypted(placeholder, undefined)).toBe(false);
+  });
+});
 
 describe('parseNostrEvent', () => {
   it('parses a timed public event with its tags', () => {

@@ -5,7 +5,12 @@ import {
   keepPreviousData,
 } from '@tanstack/react-query';
 import { nostrApi, NostrEvent, GroupSync } from '@/lib/api';
-import { parseNostrEvent, ParsedEvent, parseRSVP } from '@/lib/nostr-utils';
+import {
+  isPlaceholderOfDecrypted,
+  parseNostrEvent,
+  ParsedEvent,
+  parseRSVP,
+} from '@/lib/nostr-utils';
 import { rekeyPendingKey, toInvisibleEvents } from '@/lib/groups';
 import { useAppStore } from '@/lib/store';
 import {
@@ -194,6 +199,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       // 2. Overlay fresh relay data — fresher events win
       for (const e of parsed) {
         const existing = resultMap.get(e.identifier);
+        if (isPlaceholderOfDecrypted(e, existing)) continue;
         if (!existing || e.createdAt >= existing.createdAt) {
           resultMap.set(e.identifier, e);
         }

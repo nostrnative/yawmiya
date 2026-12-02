@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CalendarEventRequest } from './api';
-import { ParsedEvent, redactPrivateEvent } from './nostr-utils';
+import {
+  isPlaceholderOfDecrypted,
+  ParsedEvent,
+  redactPrivateEvent,
+} from './nostr-utils';
 import {
   forgetAccountSecrets,
   isRawSecret,
@@ -352,6 +356,7 @@ export const useAppStore = create<AppState>()(
         }
         for (const e of events) {
           const prev = map.get(e.identifier);
+          if (isPlaceholderOfDecrypted(e, prev)) continue;
           if (!prev || e.createdAt >= prev.createdAt) {
             map.set(e.identifier, e);
           }

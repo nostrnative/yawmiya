@@ -119,6 +119,9 @@ export async function decryptWithCache(
             misses.delete(key);
             return r;
           }
+          console.warn(
+            `[decryptWithCache] No plaintext for private event ${req.id}; retrying after ${FAILED_RETRY_MS / 60_000} min`
+          );
           rememberMiss(key, now);
           return null;
         },

@@ -7,6 +7,7 @@ import {
   UserAccount,
 } from '../store';
 import { secretsApi, StoredAccount } from '../secrets';
+import type { ParsedEvent } from '../nostr-utils';
 
 const PK_A = 'a'.repeat(64);
 const PK_B = 'b'.repeat(64);
@@ -333,6 +334,62 @@ describe('migrateLegacySecrets (raw keys → secure storage)', () => {
     release();
     await running;
     expect(useAppStore.getState().accounts[PK_A]).toBeUndefined();
+  });
+});
+
+describe('setCachedEvents', () => {
+  beforeEach(resetStore);
+
+  const base: ParsedEvent = {
+    id: 'e1',
+    title: 'Test',
+    description: 'notes',
+    start: 1_900_000_000,
+    location: '',
+    isAllDay: false,
+    identifier: 'private-1',
+    createdAt: 100,
+    kind: 31923,
+    calendarIds: [],
+    pubkey: PK_A,
+    invitees: [],
+    isPrivate: true,
+    rawTags: [['title', 'Test']],
+    needsDecryption: false,
+  };
+  const placeholder: ParsedEvent = {
+    ...base,
+    title: 'Private Event',
+    description: '',
+    rawTags: [['title', 'Private Event']],
+    needsDecryption: true,
+  };
+  const cached = () => useAppStore.getState().accounts[PK_A].cachedEvents;
+
+  it('keeps the decrypted copy when a realtime placeholder of the same event arrives', () => {
+    useAppStore.getState().addAccount(stored(PK_A));
+    useAppStore.getState().setCachedEvents([base]);
+    useAppStore.getState().setCachedEvents([placeholder]);
+    expect(cached()).toHaveLength(1);
+    expect(cached()[0].title).toBe('Test');
+    expect(cached()[0].needsDecryption).toBe(false);
+  });
+
+  it('replaces a placeholder with the decrypted copy', () => {
+    useAppStore.getState().addAccount(stored(PK_A));
+    useAppStore.getState().setCachedEvents([placeholder]);
+    useAppStore.getState().setCachedEvents([base]);
+    expect(cached()[0].title).toBe('Test');
+  });
+
+  it('accepts a newer version of the event even before it is decrypted', () => {
+    useAppStore.getState().addAccount(stored(PK_A));
+    useAppStore.getState().setCachedEvents([base]);
+    useAppStore
+      .getState()
+      .setCachedEvents([{ ...placeholder, id: 'e2', createdAt: 200 }]);
+    expect(cached()[0].id).toBe('e2');
+    expect(cached()[0].needsDecryption).toBe(true);
   });
 });
 

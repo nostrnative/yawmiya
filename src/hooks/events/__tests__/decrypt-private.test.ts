@@ -90,6 +90,17 @@ describe('decryptWithCache', () => {
     expect(empty).toHaveBeenCalledTimes(2);
   });
 
+  it('warns when the signer returns no plaintext for an event', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const empty = vi.fn(async (rs: DecryptRequest[]) =>
+      rs.map((r) => ({ id: r.id }))
+    );
+    await decryptWithCache(ME, [req('x')], empty);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('x');
+    warn.mockRestore();
+  });
+
   it('forgets plaintext for a removed account', async () => {
     const decrypt = okDecrypt();
     await decryptWithCache(ME, [req('1')], decrypt);

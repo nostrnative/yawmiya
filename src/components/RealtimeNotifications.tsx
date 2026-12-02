@@ -3,7 +3,11 @@ import { listen } from '@tauri-apps/api/event';
 import { Bell, Calendar, Users, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { nostrApi } from '@/lib/api';
-import { parseNostrEvent, ParsedEvent } from '@/lib/nostr-utils';
+import {
+  isPlaceholderOfDecrypted,
+  parseNostrEvent,
+  ParsedEvent,
+} from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
 
 interface EventData {
@@ -52,6 +56,9 @@ function injectEventIntoCache(
       { queryKey: [key] },
       (old: ParsedEvent[] | undefined) => {
         if (!old) return [event];
+
+        // Keep an already-decrypted copy of this event over our placeholder.
+        if (old.some((e) => isPlaceholderOfDecrypted(event, e))) return old;
 
         // Replace existing event with same identifier, or append
         const filtered = old.filter(
