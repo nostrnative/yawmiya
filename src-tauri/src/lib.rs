@@ -228,6 +228,7 @@ pub fn run() {
             crate::nostr::publish_rsvp,
             // nostr: profile
             crate::nostr::fetch_profiles,
+            crate::nostr::fetch_relay_lists,
             crate::nostr::fetch_contact_list,
             crate::nostr::update_contact_list,
             // nostr: messages
