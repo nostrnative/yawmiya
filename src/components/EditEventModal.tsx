@@ -7,9 +7,8 @@ import {
   addDays,
   isAfter,
   differenceInCalendarDays,
-  isSameDay,
 } from 'date-fns';
-import { fromZonedTime, formatInTimeZone } from 'date-fns-tz';
+import { formatInTimeZone } from 'date-fns-tz';
 import {
   Trash2,
   Calendar as CalendarIcon,
@@ -27,6 +26,15 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParsedEvent } from '@/lib/nostr-utils';
+import {
+  buildCreateFormTimes,
+  computeEventFormRange,
+  EventFormTimeInput,
+  EventFormTimes,
+  isEventFormEndBeforeStart,
+  moveEventFormStart,
+  resolveCreateTimeZone,
+} from '@/lib/event-form-times';
 import { nostrApi, UserProfile, CalendarEventRequest } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -399,60 +407,25 @@ export default function EditEventModal({
           }
         }
       } else {
-        // Create Mode
+        // Create Mode: show the selection in the user's timezone so the form
+        // displays the day that was tapped, and publish in that zone.
         resetForm();
-        const displayTimeZone = 'UTC';
+        const displayTimeZone = resolveCreateTimeZone(
+          useAppStore.getState().userTimezone
+        );
         setStartTzid(displayTimeZone);
-        setStartDateStr(
-          formatInTimeZone(selectedDate, displayTimeZone, 'yyyy-MM-dd')
-        );
-        setEndDateStr(
-          formatInTimeZone(selectedDate, displayTimeZone, 'yyyy-MM-dd')
-        );
         setCalendarId(defaultCalendarId || 'personal-placeholder-internal-id');
 
-        const hasSpecificTime =
-          selectedDate.getHours() !== 0 || selectedDate.getMinutes() !== 0;
-
-        if (hasSpecificTime) {
-          // Clicked a specific time slot — use that time
-          setEventType('time');
-          setStartTimeStr(
-            formatInTimeZone(selectedDate, displayTimeZone, 'HH:mm')
-          );
-          const endDate =
-            initialEndDate || new Date(selectedDate.getTime() + 60 * 60 * 1000);
-          setEndDateStr(
-            formatInTimeZone(endDate, displayTimeZone, 'yyyy-MM-dd')
-          );
-          setEndTimeStr(formatInTimeZone(endDate, displayTimeZone, 'HH:mm'));
-        } else if (initialEndDate && !isSameDay(selectedDate, initialEndDate)) {
-          // Multi-day drag selection — all day event
-          setEventType('date');
-          setEndDateStr(
-            formatInTimeZone(initialEndDate, displayTimeZone, 'yyyy-MM-dd')
-          );
-        } else {
-          // Check if it was a single-slot click at 00:00 or a default
-          // If we have an initialEndDate that is the same as selectedDate,
-          // it means the user clicked or selected a specific range that might start at 00:00.
-          if (initialEndDate) {
-            setEventType('time');
-            setStartTimeStr(
-              formatInTimeZone(selectedDate, displayTimeZone, 'HH:mm')
-            );
-            const endDate = initialEndDate;
-            setEndDateStr(
-              formatInTimeZone(endDate, displayTimeZone, 'yyyy-MM-dd')
-            );
-            setEndTimeStr(formatInTimeZone(endDate, displayTimeZone, 'HH:mm'));
-          } else {
-            // Default: timed event 09:00–10:00
-            setEventType('time');
-            setStartTimeStr('09:00');
-            setEndTimeStr('10:00');
-          }
-        }
+        const times = buildCreateFormTimes(
+          selectedDate,
+          initialEndDate,
+          displayTimeZone
+        );
+        setEventType(times.eventType);
+        setStartDateStr(times.startDateStr);
+        setStartTimeStr(times.startTimeStr);
+        setEndDateStr(times.endDateStr);
+        setEndTimeStr(times.endTimeStr);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -518,8 +491,30 @@ export default function EditEventModal({
     }
   }, [repeatFreq, startDateStr, repeatUntil]);
 
+  const formTimeInput: EventFormTimeInput = {
+    eventType,
+    startDateStr,
+    startTimeStr,
+    endDateStr,
+    endTimeStr,
+    startTzid,
+    endTzid,
+    useSeparateEndTzid,
+  };
+  const isEndBeforeStart = isEventFormEndBeforeStart(formTimeInput);
+
+  const handleStartChange = (
+    nextStart: Partial<Pick<EventFormTimes, 'startDateStr' | 'startTimeStr'>>
+  ) => {
+    const next = moveEventFormStart(formTimeInput, nextStart);
+    setStartDateStr(next.startDateStr);
+    setStartTimeStr(next.startTimeStr);
+    setEndDateStr(next.endDateStr);
+    setEndTimeStr(next.endTimeStr);
+  };
+
   const handleSubmit = async () => {
-    if (!title || !startDateStr) return;
+    if (!title || !startDateStr || isEndBeforeStart) return;
 
     if (initialEvent && initialEvent.parent) {
       setUpdateFuture(false);
@@ -531,7 +526,7 @@ export default function EditEventModal({
   };
 
   const executeSubmit = async (shouldUpdateSeries: boolean) => {
-    if (!title || !startDateStr) return;
+    if (!title || !startDateStr || isEndBeforeStart) return;
     setIsSubmitting(true);
 
     const hexInvitees = selectedInvitees.map((i) => i.hex);
@@ -542,31 +537,12 @@ export default function EditEventModal({
     let currentStartDate = startDateStr; // YYYY-MM-DD
     let currentEndDate = endDateStr; // YYYY-MM-DD (inclusive in UI, will be made exclusive for NIP-52)
 
-    let currentStart: Date;
-
-    if (isAllDay) {
-      // Use UTC midnight for internal date math (recurrence, limits)
-      currentStart = new Date(`${startDateStr}T00:00:00Z`);
-    } else {
-      // Use the selected timezone (assume UTC if not provided)
-      // This ensures we do NOT use the browser's local timezone for calculation
-      const tz = startTzid || 'UTC';
-      const effectiveStartTime = startTimeStr || '09:00';
-      currentStart = fromZonedTime(`${startDateStr}T${effectiveStartTime}`, tz);
-    }
-
-    let currentEnd: Date | undefined;
-    if (endDateStr) {
-      if (isAllDay) {
-        currentEnd = new Date(`${endDateStr}T00:00:00Z`);
-      } else {
-        // Fallback hierarchy for end timezone: endTzid (if separate) -> startTzid -> UTC
-        const tz =
-          (useSeparateEndTzid ? endTzid : startTzid) || startTzid || 'UTC';
-        const effectiveEndTime = endTimeStr || '10:00';
-        currentEnd = fromZonedTime(`${endDateStr}T${effectiveEndTime}`, tz);
-      }
-    }
+    // All-day dates use UTC midnight for internal date math (recurrence,
+    // limits); timed values are read in the selected timezone, never the
+    // browser's local one.
+    const range = computeEventFormRange(formTimeInput);
+    let currentStart = range.start;
+    let currentEnd = range.end;
 
     let durationMs = 0;
     if (currentEnd) {
@@ -985,7 +961,9 @@ export default function EditEventModal({
                 <Input
                   type='date'
                   value={startDateStr}
-                  onChange={(e) => setStartDateStr(e.target.value)}
+                  onChange={(e) =>
+                    handleStartChange({ startDateStr: e.target.value })
+                  }
                   className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
                   disabled={!!initialEvent?.parent || isSubmitting}
                 />
@@ -993,7 +971,9 @@ export default function EditEventModal({
                   <Input
                     type='time'
                     value={startTimeStr}
-                    onChange={(e) => setStartTimeStr(e.target.value)}
+                    onChange={(e) =>
+                      handleStartChange({ startTimeStr: e.target.value })
+                    }
                     className='h-10 rounded-xl dark:bg-zinc-900 dark:text-zinc-100'
                     disabled={isSubmitting}
                   />
@@ -1020,6 +1000,14 @@ export default function EditEventModal({
                   />
                 )}
               </div>
+              {isEndBeforeStart && (
+                <p
+                  role='alert'
+                  className='col-span-2 text-xs font-medium text-red-600 dark:text-red-400'
+                >
+                  End must not be before start.
+                </p>
+              )}
             </div>
 
             {eventType === 'time' && (
@@ -1389,7 +1377,9 @@ export default function EditEventModal({
             <Button
               onClick={handleSubmit}
               className='h-10 rounded-lg px-6 font-semibold shadow-lg shadow-indigo-500/20'
-              disabled={!title || isSubmitting || !hasChanges}
+              disabled={
+                !title || isSubmitting || !hasChanges || isEndBeforeStart
+              }
             >
               {isSubmitting ? (
                 'Saving...'

@@ -129,6 +129,10 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
     }
   }
 
+  // An end before the start (published by older clients) would never match
+  // any day in the views, so treat such an event as ending when it starts.
+  if (end !== undefined && end < start) end = start;
+
   // For private events, tags contain encrypted ciphertext — use placeholders.
   // Decryption happens asynchronously via a separate decrypt query.
   // We only use the placeholder if the title hasn't been decrypted yet.

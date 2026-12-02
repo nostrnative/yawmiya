@@ -71,6 +71,13 @@ export default function TimezoneSelector({
   disabled,
   placeholder = 'Select timezone',
 }: TimezoneSelectorProps) {
+  // Device/user timezones outside the curated list still need an item so the
+  // trigger shows the selected value.
+  const isUnlistedValue =
+    !!value &&
+    value !== 'utc-placeholder-internal-id' &&
+    !Object.values(TIMEZONE_GROUPS).some((zones) => zones.includes(value));
+
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger className={className}>
@@ -80,6 +87,9 @@ export default function TimezoneSelector({
         <SelectItem value='utc-placeholder-internal-id'>
           {placeholder}
         </SelectItem>
+        {isUnlistedValue && (
+          <SelectItem value={value}>{value.replace(/_/g, ' ')}</SelectItem>
+        )}
         {Object.entries(TIMEZONE_GROUPS).map(([groupName, timezones]) => (
           <SelectGroup key={groupName}>
             <SelectLabel>{groupName}</SelectLabel>

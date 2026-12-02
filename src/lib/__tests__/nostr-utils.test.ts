@@ -75,6 +75,55 @@ describe('parseNostrEvent', () => {
     expect(startDate.getDate()).toBe(10);
   });
 
+  it('clamps an end before the start to the start (inverted times)', () => {
+    // Real event published by Yawmiya: start 2026-11-19T23:00Z,
+    // end 2026-11-19T12:00Z, both tagged UTC.
+    const parsed = parseNostrEvent(
+      event({
+        tags: [
+          ['d', 'inverted'],
+          ['title', 'Inverted'],
+          ['start', '1795129200'],
+          ['end', '1795089600'],
+          ['start_tzid', 'UTC'],
+          ['end_tzid', 'UTC'],
+        ],
+      })
+    );
+    expect(parsed.start).toBe(1795129200);
+    expect(parsed.end).toBe(1795129200);
+    expect(parsed.isAllDay).toBe(false);
+  });
+
+  it('clamps an all-day end date before the start date', () => {
+    const parsed = parseNostrEvent(
+      event({
+        kind: 31922,
+        tags: [
+          ['d', 'inverted-day'],
+          ['start', '2026-03-10'],
+          ['end', '2026-03-08'],
+        ],
+      })
+    );
+    expect(parsed.end).toBe(parsed.start);
+  });
+
+  it('keeps a missing end undefined and a valid end unchanged', () => {
+    const noEnd = parseNostrEvent(event({ tags: [['start', '1795129200']] }));
+    expect(noEnd.end).toBeUndefined();
+
+    const valid = parseNostrEvent(
+      event({
+        tags: [
+          ['start', '1795129200'],
+          ['end', '1795132800'],
+        ],
+      })
+    );
+    expect(valid.end).toBe(1795132800);
+  });
+
   it('uses placeholders for private events that have no readable title', () => {
     const parsed = parseNostrEvent(
       event({
