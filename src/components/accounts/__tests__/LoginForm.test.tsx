@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LoginForm from '../LoginForm';
-import { useAppStore } from '@/lib/store';
+import { discoverAccountRelays, useAppStore } from '@/lib/store';
 import { nostrApi } from '@/lib/api';
 import { secretsApi, StoredAccount } from '@/lib/secrets';
 
@@ -18,6 +18,11 @@ vi.mock('@/lib/api', () => ({
     nostrConnectCancel: vi.fn(async () => undefined),
   },
 }));
+
+vi.mock('@/lib/store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/store')>();
+  return { ...actual, discoverAccountRelays: vi.fn(async () => false) };
+});
 
 vi.mock('@/lib/secrets', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/secrets')>();
@@ -111,6 +116,26 @@ describe('LoginForm', () => {
     expect(acct.clientNsec).toBeNull();
     expect(acct.signerType).toBe('local');
     expectNoSecretsInStore();
+  });
+
+  it('a re-login to the active account keeps its relays and rediscovers them', async () => {
+    useAppStore.getState().addAccount(await fakeStore('nsec1abc', null, PK));
+    useAppStore.getState().setRelays(['wss://nostr.oxtr.dev']);
+    vi.mocked(discoverAccountRelays).mockClear();
+    api.verifyNsec.mockResolvedValue(PK);
+    const onSuccess = vi.fn();
+    renderForm({ onSuccess });
+
+    await userEvent.type(screen.getByLabelText(/private key/i), 'nsec1abc');
+    await userEvent.click(
+      screen.getByRole('button', { name: /connect identity/i })
+    );
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(useAppStore.getState().accounts[PK].relays).toEqual([
+      'wss://nostr.oxtr.dev',
+    ]);
+    expect(discoverAccountRelays).toHaveBeenCalledWith(PK);
   });
 
   it('does not log in when secure storage refuses the key', async () => {

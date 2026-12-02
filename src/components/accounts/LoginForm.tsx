@@ -8,7 +8,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { open as openShell } from '@tauri-apps/plugin-shell';
-import { useAppStore } from '@/lib/store';
+import { discoverAccountRelays, useAppStore } from '@/lib/store';
 import { nostrApi, BunkerConnection } from '@/lib/api';
 import { secretsApi } from '@/lib/secrets';
 import { isBunkerUri, isNostrConnectUri, isSafeAuthUrl } from '@/lib/signer';
@@ -90,6 +90,11 @@ export default function LoginForm({
     );
     addAccount(stored);
     queryClient.clear();
+    // Logging in again to the active account leaves `activePubkey` as is, so
+    // App's discovery effect would not run.
+    discoverAccountRelays(stored.pubkey).then((changed) => {
+      if (changed) queryClient.invalidateQueries();
+    });
     onSuccess?.();
   };
 

@@ -54,6 +54,22 @@ describe('account store', () => {
     expect(s.getnsec()).toBe(`keyref:${PK_A}`);
   });
 
+  it('a re-login keeps the account relays and settings and replaces the signer', () => {
+    useAppStore.getState().addAccount(stored(PK_A));
+    useAppStore.getState().setRelays(['wss://nostr.oxtr.dev']);
+    useAppStore.getState().setSelectedCalendarId('work');
+
+    useAppStore.getState().addAccount(stored(PK_A, 'bunker', true));
+
+    const acct = useAppStore.getState().accounts[PK_A];
+    expect(acct.relays).toEqual(['wss://nostr.oxtr.dev']);
+    expect(acct.selectedCalendarId).toBe('work');
+    expect(acct.signerType).toBe('bunker');
+    expect(acct.clientNsec).toBe(`keyref:${PK_A}:client`);
+    expect(acct.remoteSignerUri).toBe(BUNKER);
+    expect(useAppStore.getState().activePubkey).toBe(PK_A);
+  });
+
   it('adds a bunker account with its client key handle', () => {
     useAppStore.getState().addAccount(stored(PK_B, 'bunker', true));
     const acct = useAppStore.getState().accounts[PK_B];

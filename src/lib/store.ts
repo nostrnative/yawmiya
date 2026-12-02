@@ -230,9 +230,21 @@ export const useAppStore = create<AppState>()(
       // Actions
       addAccount: (stored) => {
         const { accounts } = get();
-        const newAccount = createAccount(stored);
+        const existing = accounts[stored.pubkey];
+        const fresh = createAccount(stored);
+        // A re-login keeps the account's relays, caches and settings and
+        // only replaces its signer.
+        const account: UserAccount = existing
+          ? {
+              ...existing,
+              nsec: fresh.nsec,
+              clientNsec: fresh.clientNsec,
+              signerType: fresh.signerType,
+              remoteSignerUri: fresh.remoteSignerUri,
+            }
+          : fresh;
         set({
-          accounts: { ...accounts, [stored.pubkey]: newAccount },
+          accounts: { ...accounts, [stored.pubkey]: account },
           activePubkey: stored.pubkey,
         });
       },
