@@ -17,6 +17,12 @@ export const INDEXER_RELAYS = [
 /** Relay discovery stops adding relays once an account has this many. */
 export const MAX_ACCOUNT_RELAYS = 10;
 
+/** An event is sent to at most this many relays of each p-tagged user. */
+export const MAX_RELAYS_PER_RECIPIENT = 3;
+
+/** An event is sent to at most this many relays beyond the author's own. */
+export const MAX_RECIPIENT_RELAYS = 15;
+
 /**
  * Canonical form of a relay URL (lowercase scheme and host, no trailing
  * slash), or `null` when it is not a ws:// or wss:// URL.
@@ -55,6 +61,44 @@ export function remoteSignerRelays(uri: string | null | undefined): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Where a user expects events that mention them, in order of preference:
+ * their NIP-65 read relays, then their NIP-17 inbox relays.
+ */
+export function recipientRelays(lists: {
+  nip65ReadRelays: readonly string[];
+  inboxRelays: readonly string[];
+}): string[] {
+  return uniqueRelays([...lists.nip65ReadRelays, ...lists.inboxRelays]).slice(
+    0,
+    MAX_RELAYS_PER_RECIPIENT
+  );
+}
+
+/**
+ * NIP-65 outbox delivery: the author's `relays` (kept verbatim) followed by
+ * the relays of each p-tagged user not already among them, up to
+ * `MAX_RECIPIENT_RELAYS` extra relays in total.
+ */
+export function withRecipientRelays(
+  relays: readonly string[],
+  relaysPerRecipient: readonly (readonly string[])[]
+): string[] {
+  const result = [...relays];
+  const present = new Set(relays.map((r) => normalizeRelayUrl(r) ?? r));
+  let added = 0;
+  for (const recipient of relaysPerRecipient) {
+    for (const relay of uniqueRelays(recipient)) {
+      if (added >= MAX_RECIPIENT_RELAYS) return result;
+      if (present.has(relay)) continue;
+      present.add(relay);
+      result.push(relay);
+      added += 1;
+    }
+  }
+  return result;
 }
 
 /**

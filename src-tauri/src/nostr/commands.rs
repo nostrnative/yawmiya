@@ -299,11 +299,14 @@ pub async fn fetch_profiles(
 }
 
 /// Relays an account advertises: its NIP-65 relay list (kind 10002, read and
-/// write markers alike) and its NIP-17 DM inbox relays (kind 10050).
+/// write markers alike), the subset of that list it reads from (read marker
+/// or no marker; where others deliver events that mention it) and its NIP-17
+/// DM inbox relays (kind 10050).
 #[derive(Debug, Default, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountRelayLists {
     pub nip65_relays: Vec<String>,
+    pub nip65_read_relays: Vec<String>,
     pub inbox_relays: Vec<String>,
 }
 
@@ -343,9 +346,12 @@ pub async fn fetch_relay_lists(
     };
     let mut lists = AccountRelayLists::default();
     if let Some(event) = newest(Kind::RelayList) {
-        lists.nip65_relays = nip65::extract_relay_list(event)
-            .map(|(url, _)| url.to_string())
-            .collect();
+        for (url, metadata) in nip65::extract_relay_list(event) {
+            if !matches!(metadata, Some(RelayMetadata::Write)) {
+                lists.nip65_read_relays.push(url.to_string());
+            }
+            lists.nip65_relays.push(url.to_string());
+        }
     }
     if let Some(event) = newest(Kind::InboxRelays) {
         lists.inbox_relays = event

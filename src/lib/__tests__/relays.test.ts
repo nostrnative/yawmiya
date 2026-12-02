@@ -2,11 +2,15 @@ import { describe, it, expect } from 'vitest';
 import {
   INDEXER_RELAYS,
   MAX_ACCOUNT_RELAYS,
+  MAX_RECIPIENT_RELAYS,
+  MAX_RELAYS_PER_RECIPIENT,
   mergeAccountRelays,
   normalizeRelayUrl,
+  recipientRelays,
   remoteSignerRelays,
   uniqueRelays,
   withIndexerRelays,
+  withRecipientRelays,
 } from '../relays';
 
 describe('normalizeRelayUrl', () => {
@@ -119,5 +123,56 @@ describe('mergeAccountRelays', () => {
     expect(mergeAccountRelays(['wss://nos.lol/', 'wss://nos.lol'], [])).toEqual(
       ['wss://nos.lol']
     );
+  });
+});
+
+describe('recipientRelays', () => {
+  it('prefers NIP-65 read relays, then inbox relays, capped per recipient', () => {
+    expect(
+      recipientRelays({
+        nip65ReadRelays: ['wss://read.one/', 'not a relay'],
+        inboxRelays: ['wss://read.one', 'wss://inbox.one', 'wss://inbox.two'],
+      })
+    ).toEqual(['wss://read.one', 'wss://inbox.one', 'wss://inbox.two']);
+    expect(
+      recipientRelays({
+        nip65ReadRelays: [
+          'wss://a.io',
+          'wss://b.io',
+          'wss://c.io',
+          'wss://d.io',
+        ],
+        inboxRelays: ['wss://inbox.one'],
+      })
+    ).toHaveLength(MAX_RELAYS_PER_RECIPIENT);
+  });
+});
+
+describe('withRecipientRelays', () => {
+  it('appends recipient relays the author does not already use', () => {
+    expect(
+      withRecipientRelays(
+        ['wss://nostr.oxtr.dev/', 'wss://relay.damus.io'],
+        [
+          ['wss://relay.damus.io', 'wss://bob.inbox'],
+          ['wss://bob.inbox', 'wss://carol.read'],
+        ]
+      )
+    ).toEqual([
+      'wss://nostr.oxtr.dev/',
+      'wss://relay.damus.io',
+      'wss://bob.inbox',
+      'wss://carol.read',
+    ]);
+  });
+
+  it('adds at most MAX_RECIPIENT_RELAYS relays', () => {
+    const recipients = Array.from({ length: 10 }, (_, i) => [
+      `wss://r${i}a.io`,
+      `wss://r${i}b.io`,
+    ]);
+    const relays = withRecipientRelays(['wss://own.io'], recipients);
+    expect(relays).toHaveLength(1 + MAX_RECIPIENT_RELAYS);
+    expect(relays[0]).toBe('wss://own.io');
   });
 });

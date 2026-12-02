@@ -407,6 +407,8 @@ export async function fetchProfiles(
 /** Relays an account advertises (NIP-65 kind 10002, NIP-17 kind 10050). */
 export interface AccountRelayLists {
   nip65Relays: string[];
+  /** The NIP-65 relays the account reads from (read marker or no marker). */
+  nip65ReadRelays: string[];
   inboxRelays: string[];
 }
 

@@ -688,7 +688,11 @@ async function runRelayDiscovery(pubkey: string): Promise<boolean> {
   const account = useAppStore.getState().accounts[pubkey];
   if (!account) return false;
 
-  let lists: AccountRelayLists = { nip65Relays: [], inboxRelays: [] };
+  let lists: AccountRelayLists = {
+    nip65Relays: [],
+    nip65ReadRelays: [],
+    inboxRelays: [],
+  };
   try {
     lists = await fetchRelayLists(pubkey, withIndexerRelays(account.relays));
   } catch (e) {
