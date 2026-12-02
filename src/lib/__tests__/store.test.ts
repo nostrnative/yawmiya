@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import {
   useAppStore,
   DEFAULT_CREATOR_LIGHTNING_ADDRESS,
+  discoverAccountRelays,
   migrateLegacySecrets,
   UserAccount,
 } from '../store';
@@ -52,6 +53,22 @@ describe('account store', () => {
     expect(s.accounts[PK_A].signerType).toBe('local');
     expect(s.accounts[PK_A].relays.length).toBeGreaterThan(0);
     expect(s.getnsec()).toBe(`keyref:${PK_A}`);
+  });
+
+  it('a re-login keeps the account relays and settings and replaces the signer', () => {
+    useAppStore.getState().addAccount(stored(PK_A));
+    useAppStore.getState().setRelays(['wss://nostr.oxtr.dev']);
+    useAppStore.getState().setSelectedCalendarId('work');
+
+    useAppStore.getState().addAccount(stored(PK_A, 'bunker', true));
+
+    const acct = useAppStore.getState().accounts[PK_A];
+    expect(acct.relays).toEqual(['wss://nostr.oxtr.dev']);
+    expect(acct.selectedCalendarId).toBe('work');
+    expect(acct.signerType).toBe('bunker');
+    expect(acct.clientNsec).toBe(`keyref:${PK_A}:client`);
+    expect(acct.remoteSignerUri).toBe(BUNKER);
+    expect(useAppStore.getState().activePubkey).toBe(PK_A);
   });
 
   it('adds a bunker account with its client key handle', () => {
@@ -189,6 +206,35 @@ describe('persisted state migration', () => {
   it('leaves current-version state untouched', () => {
     const state = { accounts: {}, activePubkey: null, zapSettings: { a: 1 } };
     expect(migrate(state, 4)).toBe(state);
+  });
+
+  it('v6 → v7 drops the dead relay.0xchat.com from every account', () => {
+    const migrated = migrate(
+      {
+        accounts: {
+          [PK_A]: {
+            pubkey: PK_A,
+            relays: ['wss://relay.damus.io', 'wss://relay.0xchat.com/'],
+          },
+          [PK_B]: { pubkey: PK_B, relays: ['wss://relay.0xchat.com'] },
+        },
+        activePubkey: PK_A,
+      },
+      6
+    ) as ReturnType<typeof useAppStore.getState>;
+    expect(migrated.accounts[PK_A].relays).toEqual(['wss://relay.damus.io']);
+    expect(migrated.accounts[PK_B].relays).toEqual([
+      'wss://relay.damus.io',
+      'wss://nos.lol',
+      'wss://relay.primal.net',
+    ]);
+  });
+
+  it('new accounts do not use relay.0xchat.com', () => {
+    useAppStore.getState().addAccount(stored(PK_A));
+    expect(useAppStore.getState().accounts[PK_A].relays).not.toContain(
+      'wss://relay.0xchat.com'
+    );
   });
 
   it('v5 → v6 records non-secret signer metadata', () => {
@@ -428,5 +474,60 @@ describe('persistence', () => {
     expect(useAppStore.getState().accounts[PK].cachedEvents[0].title).toBe(
       'Top secret dentist'
     );
+  });
+});
+
+describe('discoverAccountRelays (NIP-65 outbox)', () => {
+  beforeEach(resetStore);
+
+  it('merges NIP-65, signer and inbox relays and keeps user relays', async () => {
+    useAppStore.getState().addAccount(stored(PK_B, 'bunker'));
+    useAppStore.getState().setRelays(['wss://my.relay/']);
+    const queried: string[][] = [];
+    mockInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd !== 'fetch_relay_lists') return undefined;
+      queried.push((args as { relays: string[] }).relays);
+      return {
+        nip65Relays: ['wss://relay.primal.net/', 'wss://my.relay'],
+        inboxRelays: ['wss://inbox.example.com'],
+      };
+    });
+
+    await expect(discoverAccountRelays(PK_B)).resolves.toBe(true);
+
+    expect(queried[0]).toEqual([
+      'wss://my.relay',
+      'wss://purplepag.es',
+      'wss://user.kindpag.es',
+      'wss://relay.damus.io',
+    ]);
+    expect(useAppStore.getState().accounts[PK_B].relays).toEqual([
+      'wss://my.relay',
+      'wss://relay.primal.net',
+      'wss://relay.nsec.app',
+      'wss://inbox.example.com',
+    ]);
+    // A second run finds nothing new.
+    await expect(discoverAccountRelays(PK_B)).resolves.toBe(false);
+  });
+
+  it('still adds the signer relays when the relay lists cannot be fetched', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    useAppStore.getState().addAccount(stored(PK_B, 'bunker'));
+    useAppStore.getState().setRelays(['wss://nos.lol']);
+    mockInvoke.mockImplementation(async (cmd) => {
+      if (cmd === 'fetch_relay_lists') throw new Error('offline');
+      return undefined;
+    });
+
+    await expect(discoverAccountRelays(PK_B)).resolves.toBe(true);
+    expect(useAppStore.getState().accounts[PK_B].relays).toEqual([
+      'wss://nos.lol',
+      'wss://relay.nsec.app',
+    ]);
+  });
+
+  it('does nothing for an unknown account', async () => {
+    await expect(discoverAccountRelays(PK_A)).resolves.toBe(false);
   });
 });

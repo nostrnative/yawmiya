@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { nostrApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
+import { withRecipientOutboxRelays } from '@/lib/outbox';
 import { ParsedRSVP, parseRSVP } from '@/lib/nostr-utils';
 
 export function useRSVPs(eventCoordinate?: string, eventAuthor?: string) {
@@ -37,7 +38,7 @@ export function useRSVPs(eventCoordinate?: string, eventAuthor?: string) {
       if (!nsec || !eventCoordinate) throw new Error('Missing nsec or event');
       return nostrApi.publishRSVP(
         nsec,
-        getAllRelays(),
+        await withRecipientOutboxRelays(getAllRelays(), [eventAuthor], pubkey),
         eventCoordinate,
         params.status,
         eventAuthor,

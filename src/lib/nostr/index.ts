@@ -3,6 +3,7 @@
 // the Rust side (an in-app Tauri plugin) keeps the same command surface.
 
 import { invoke } from '@tauri-apps/api/core';
+import { withIndexerRelays } from '../relays';
 
 // ---------- Types ----------
 
@@ -392,11 +393,30 @@ export async function publishRsvp(
 
 // ---------- Profile ----------
 
+/** Profiles (kind 0) from `relays` plus the indexer relays. */
 export async function fetchProfiles(
   pubkeys: string[],
   relays: string[]
 ): Promise<UserProfile[]> {
-  return await invoke('fetch_profiles', { pubkeys, relays });
+  return await invoke('fetch_profiles', {
+    pubkeys,
+    relays: withIndexerRelays(relays),
+  });
+}
+
+/** Relays an account advertises (NIP-65 kind 10002, NIP-17 kind 10050). */
+export interface AccountRelayLists {
+  nip65Relays: string[];
+  /** The NIP-65 relays the account reads from (read marker or no marker). */
+  nip65ReadRelays: string[];
+  inboxRelays: string[];
+}
+
+export async function fetchRelayLists(
+  pubkey: string,
+  relays: string[]
+): Promise<AccountRelayLists> {
+  return await invoke('fetch_relay_lists', { pubkey, relays });
 }
 
 export async function fetchContactList(

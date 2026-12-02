@@ -13,6 +13,13 @@ import {
   StoredAccount,
 } from './secrets';
 import { redactBunkerUri, signerKind, SignerKind } from './signer';
+import { AccountRelayLists, fetchRelayLists } from './nostr';
+import {
+  mergeAccountRelays,
+  normalizeRelayUrl,
+  remoteSignerRelays,
+  withIndexerRelays,
+} from './relays';
 
 export const DEFAULT_CREATOR_LIGHTNING_ADDRESS =
   'gnarlyfinder777@walletofsatoshi.com';
@@ -149,8 +156,10 @@ const DEFAULT_RELAYS = [
   'wss://relay.damus.io',
   'wss://nos.lol',
   'wss://relay.primal.net',
-  'wss://relay.0xchat.com',
 ];
+
+/** Former default relay that no longer accepts connections. */
+const DEAD_DEFAULT_RELAY = 'wss://relay.0xchat.com';
 
 const createAccount = (stored: StoredAccount): UserAccount => ({
   nsec: stored.signerRef,
@@ -225,9 +234,21 @@ export const useAppStore = create<AppState>()(
       // Actions
       addAccount: (stored) => {
         const { accounts } = get();
-        const newAccount = createAccount(stored);
+        const existing = accounts[stored.pubkey];
+        const fresh = createAccount(stored);
+        // A re-login keeps the account's relays, caches and settings and
+        // only replaces its signer.
+        const account: UserAccount = existing
+          ? {
+              ...existing,
+              nsec: fresh.nsec,
+              clientNsec: fresh.clientNsec,
+              signerType: fresh.signerType,
+              remoteSignerUri: fresh.remoteSignerUri,
+            }
+          : fresh;
         set({
-          accounts: { ...accounts, [stored.pubkey]: newAccount },
+          accounts: { ...accounts, [stored.pubkey]: account },
           activePubkey: stored.pubkey,
         });
       },
@@ -474,7 +495,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'calendar-storage',
-      version: 6,
+      version: 7,
       // Never write decrypted private-event plaintext to disk: it is
       // re-decrypted (with the key or remote signer) after a restart.
       partialize: (state) => ({
@@ -587,6 +608,23 @@ export const useAppStore = create<AppState>()(
                 : null;
           }
         }
+        // v6 → v7: the former default relay.0xchat.com is dead; drop it
+        // from every account (falling back to the defaults if nothing is
+        // left).
+        if (version < 7) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const s = persistedState as any;
+          for (const account of Object.values(s.accounts ?? {}) as Array<
+            Partial<UserAccount>
+          >) {
+            if (!Array.isArray(account.relays)) continue;
+            const relays = account.relays.filter(
+              (relay) =>
+                (normalizeRelayUrl(relay) ?? relay) !== DEAD_DEFAULT_RELAY
+            );
+            account.relays = relays.length > 0 ? relays : [...DEFAULT_RELAYS];
+          }
+        }
         return persistedState;
       },
     }
@@ -659,4 +697,65 @@ async function runSecretMigration(): Promise<number> {
     }
   }
   return migrated;
+}
+
+const relayDiscoveryInFlight = new Map<string, Promise<boolean>>();
+
+/**
+ * NIP-65 outbox discovery: add the relays `pubkey` advertises (kind 10002
+ * read and write, kind 10050) and, for remote-signer accounts, the relays of
+ * the signer URI to the account's relay list. Relays already on the list are
+ * never removed; discovery only grows it up to `MAX_ACCOUNT_RELAYS`.
+ *
+ * Resolves to whether the account's relays changed. Never rejects: when the
+ * relay lists cannot be fetched only the signer relays are merged.
+ */
+export function discoverAccountRelays(pubkey: string): Promise<boolean> {
+  let inFlight = relayDiscoveryInFlight.get(pubkey);
+  if (!inFlight) {
+    inFlight = runRelayDiscovery(pubkey).finally(() => {
+      relayDiscoveryInFlight.delete(pubkey);
+    });
+    relayDiscoveryInFlight.set(pubkey, inFlight);
+  }
+  return inFlight;
+}
+
+async function runRelayDiscovery(pubkey: string): Promise<boolean> {
+  const account = useAppStore.getState().accounts[pubkey];
+  if (!account) return false;
+
+  let lists: AccountRelayLists = {
+    nip65Relays: [],
+    nip65ReadRelays: [],
+    inboxRelays: [],
+  };
+  try {
+    lists = await fetchRelayLists(pubkey, withIndexerRelays(account.relays));
+  } catch (e) {
+    console.warn('[relays] could not fetch relay lists', e);
+  }
+
+  let changed = false;
+  useAppStore.setState((state) => {
+    const current = state.accounts[pubkey];
+    if (!current) return {};
+    // Priority when the cap is hit: NIP-65 list, signer relays, DM inbox.
+    const relays = mergeAccountRelays(current.relays, [
+      ...lists.nip65Relays,
+      ...remoteSignerRelays(current.remoteSignerUri),
+      ...lists.inboxRelays,
+    ]);
+    if (
+      relays.length === current.relays.length &&
+      relays.every((relay, i) => relay === current.relays[i])
+    ) {
+      return {};
+    }
+    changed = true;
+    return {
+      accounts: { ...state.accounts, [pubkey]: { ...current, relays } },
+    };
+  });
+  return changed;
 }

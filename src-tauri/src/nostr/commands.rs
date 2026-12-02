@@ -298,6 +298,74 @@ pub async fn fetch_profiles(
     profile::fetch_profiles_core(pubkeys, &relays).await
 }
 
+/// Relays an account advertises: its NIP-65 relay list (kind 10002, read and
+/// write markers alike), the subset of that list it reads from (read marker
+/// or no marker; where others deliver events that mention it) and its NIP-17
+/// DM inbox relays (kind 10050).
+#[derive(Debug, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountRelayLists {
+    pub nip65_relays: Vec<String>,
+    pub nip65_read_relays: Vec<String>,
+    pub inbox_relays: Vec<String>,
+}
+
+/// Fetch the newest kind 10002 and kind 10050 events of `pubkey` from
+/// `relays`. Relays that fail to parse or connect are skipped so one dead
+/// relay cannot hide the lists held by the others.
+#[tauri::command]
+pub async fn fetch_relay_lists(
+    pubkey: String,
+    relays: Vec<String>,
+) -> Result<AccountRelayLists, String> {
+    use nostr_sdk::prelude::*;
+
+    let author = crate::nostr::utils::parse_public_key(&pubkey)?;
+    let client = Client::default();
+    for relay in &relays {
+        if let Err(e) = client.add_relay(relay).await {
+            eprintln!("[relays] skipping {relay}: {e}");
+        }
+    }
+    client.connect().await;
+
+    let filter = Filter::new()
+        .author(author)
+        .kinds([Kind::RelayList, Kind::InboxRelays]);
+    let fetched = client
+        .fetch_events(filter, std::time::Duration::from_secs(8))
+        .await;
+    client.shutdown().await;
+    let events = fetched.map_err(|e| e.to_string())?;
+
+    let newest = |kind: Kind| {
+        events
+            .iter()
+            .filter(|e| e.kind == kind)
+            .max_by_key(|e| e.created_at)
+    };
+    let mut lists = AccountRelayLists::default();
+    if let Some(event) = newest(Kind::RelayList) {
+        for (url, metadata) in nip65::extract_relay_list(event) {
+            if !matches!(metadata, Some(RelayMetadata::Write)) {
+                lists.nip65_read_relays.push(url.to_string());
+            }
+            lists.nip65_relays.push(url.to_string());
+        }
+    }
+    if let Some(event) = newest(Kind::InboxRelays) {
+        lists.inbox_relays = event
+            .tags
+            .iter()
+            .filter_map(|tag| match tag.as_standardized() {
+                Some(TagStandard::Relay(url)) => Some(url.to_string()),
+                _ => None,
+            })
+            .collect();
+    }
+    Ok(lists)
+}
+
 #[tauri::command]
 pub async fn fetch_contact_list(
     pubkey: String,

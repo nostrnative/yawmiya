@@ -129,6 +129,7 @@ export interface UserProfile {
 export type BunkerConnection = nostr.BunkerConnection;
 export type NostrConnectPairing = nostr.NostrConnectPairing;
 export type PairingStatus = nostr.PairingStatus;
+export type AccountRelayLists = nostr.AccountRelayLists;
 
 export const nostrApi = {
   verifyNsec: async (nsec: string, clientNsec?: string): Promise<string> => {
@@ -276,6 +277,13 @@ export const nostrApi = {
     relays: string[]
   ): Promise<UserProfile[]> => {
     return await nostr.fetchProfiles(pubkeys, relays);
+  },
+
+  fetchRelayLists: async (
+    pubkey: string,
+    relays: string[]
+  ): Promise<AccountRelayLists> => {
+    return await nostr.fetchRelayLists(pubkey, relays);
   },
 
   sendDirectMessage: async (

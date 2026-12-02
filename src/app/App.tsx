@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useAppStore } from '@/lib/store';
+import { discoverAccountRelays, useAppStore } from '@/lib/store';
 import Settings from '@/components/Settings';
 import Calendar from '@/components/Calendar';
 import { nostrApi, UserProfile } from '@/lib/api';
@@ -97,6 +97,15 @@ function AppContent() {
 
   // Initialize background subscription service
   useBackgroundSubscription();
+
+  // On login and app start, add the relays the account advertises (NIP-65)
+  // and its signer relays, then refetch what was loaded from the old list.
+  useEffect(() => {
+    if (!pubkey) return;
+    discoverAccountRelays(pubkey).then((changed) => {
+      if (changed) queryClient.invalidateQueries();
+    });
+  }, [pubkey]);
 
   useEffect(() => {
     import('@tauri-apps/api/event').then(({ listen }) => {

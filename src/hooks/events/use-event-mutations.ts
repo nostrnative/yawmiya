@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { nostrApi, CalendarEventRequest, NostrEvent } from '@/lib/api';
 import { ParsedEvent, parseNostrEvent } from '@/lib/nostr-utils';
 import { useAppStore } from '@/lib/store';
+import { withRecipientOutboxRelays } from '@/lib/outbox';
 
 const EVENT_QUERY_KEYS = ['events-view'];
 
@@ -55,6 +57,10 @@ export function useEventMutations() {
   const clientNsec = activeAccount?.clientNsec;
 
   const queryClient = useQueryClient();
+  // Invitees of events being deleted, by event id. `onMutate` records them
+  // before it drops the events from the query cache; the deletion is then
+  // also sent to their relays.
+  const deletedInvitees = useRef(new Map<string, string[]>());
 
   const publishEventMutation = useMutation({
     mutationFn: async (events: CalendarEventRequest[]) => {
@@ -93,7 +99,11 @@ export function useEventMutations() {
       if (normalEvents.length > 0) {
         const publishedIds = await nostrApi.publishBatchEvents(
           nsec,
-          getAllRelays(),
+          await withRecipientOutboxRelays(
+            getAllRelays(),
+            normalEvents.flatMap((e) => e.p_tags ?? []),
+            pubkey
+          ),
           normalEvents,
           clientNsec || undefined
         );
@@ -276,6 +286,7 @@ export function useEventMutations() {
       );
 
       const normalIds = [];
+      const normalInvitees: string[] = [];
       const invisibleEvents = [];
 
       for (const deleteId of idsToDelete) {
@@ -284,6 +295,8 @@ export function useEventMutations() {
           invisibleEvents.push(event);
         } else {
           normalIds.push(deleteId);
+          normalInvitees.push(...(deletedInvitees.current.get(deleteId) ?? []));
+          deletedInvitees.current.delete(deleteId);
         }
       }
 
@@ -299,7 +312,11 @@ export function useEventMutations() {
       if (normalIds.length > 0) {
         const result = await nostrApi.deleteEvent(
           nsec,
-          getAllRelays(),
+          await withRecipientOutboxRelays(
+            getAllRelays(),
+            normalInvitees,
+            pubkey
+          ),
           normalIds,
           clientNsec || undefined
         );
@@ -331,6 +348,9 @@ export function useEventMutations() {
         const events = data as ParsedEvent[] | undefined;
         if (events) {
           for (const event of events) {
+            if (idsToDelete.includes(event.id) && event.invitees?.length) {
+              deletedInvitees.current.set(event.id, event.invitees);
+            }
             if (idsToDelete.includes(event.id) && event.identifier) {
               identifiersToRemove.push(event.identifier);
             }
