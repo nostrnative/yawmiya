@@ -12,6 +12,7 @@ import { redactBunkerUri, signerKind, SignerKind } from './signer';
 import { AccountRelayLists, fetchRelayLists } from './nostr';
 import {
   mergeAccountRelays,
+  normalizeRelayUrl,
   remoteSignerRelays,
   withIndexerRelays,
 } from './relays';
@@ -151,8 +152,10 @@ const DEFAULT_RELAYS = [
   'wss://relay.damus.io',
   'wss://nos.lol',
   'wss://relay.primal.net',
-  'wss://relay.0xchat.com',
 ];
+
+/** Former default relay that no longer accepts connections. */
+const DEAD_DEFAULT_RELAY = 'wss://relay.0xchat.com';
 
 const createAccount = (stored: StoredAccount): UserAccount => ({
   nsec: stored.signerRef,
@@ -475,7 +478,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'calendar-storage',
-      version: 6,
+      version: 7,
       // Never write decrypted private-event plaintext to disk: it is
       // re-decrypted (with the key or remote signer) after a restart.
       partialize: (state) => ({
@@ -586,6 +589,23 @@ export const useAppStore = create<AppState>()(
               account.signerType === 'bunker' && account.nsec
                 ? redactBunkerUri(account.nsec)
                 : null;
+          }
+        }
+        // v6 → v7: the former default relay.0xchat.com is dead; drop it
+        // from every account (falling back to the defaults if nothing is
+        // left).
+        if (version < 7) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const s = persistedState as any;
+          for (const account of Object.values(s.accounts ?? {}) as Array<
+            Partial<UserAccount>
+          >) {
+            if (!Array.isArray(account.relays)) continue;
+            const relays = account.relays.filter(
+              (relay) =>
+                (normalizeRelayUrl(relay) ?? relay) !== DEAD_DEFAULT_RELAY
+            );
+            account.relays = relays.length > 0 ? relays : [...DEFAULT_RELAYS];
           }
         }
         return persistedState;

@@ -191,6 +191,35 @@ describe('persisted state migration', () => {
     expect(migrate(state, 4)).toBe(state);
   });
 
+  it('v6 → v7 drops the dead relay.0xchat.com from every account', () => {
+    const migrated = migrate(
+      {
+        accounts: {
+          [PK_A]: {
+            pubkey: PK_A,
+            relays: ['wss://relay.damus.io', 'wss://relay.0xchat.com/'],
+          },
+          [PK_B]: { pubkey: PK_B, relays: ['wss://relay.0xchat.com'] },
+        },
+        activePubkey: PK_A,
+      },
+      6
+    ) as ReturnType<typeof useAppStore.getState>;
+    expect(migrated.accounts[PK_A].relays).toEqual(['wss://relay.damus.io']);
+    expect(migrated.accounts[PK_B].relays).toEqual([
+      'wss://relay.damus.io',
+      'wss://nos.lol',
+      'wss://relay.primal.net',
+    ]);
+  });
+
+  it('new accounts do not use relay.0xchat.com', () => {
+    useAppStore.getState().addAccount(stored(PK_A));
+    expect(useAppStore.getState().accounts[PK_A].relays).not.toContain(
+      'wss://relay.0xchat.com'
+    );
+  });
+
   it('v5 → v6 records non-secret signer metadata', () => {
     const secretUri = `${BUNKER}&secret=onetime`;
     const migrated = migrate(
