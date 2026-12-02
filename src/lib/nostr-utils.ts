@@ -181,6 +181,24 @@ export function parseNostrEvent(event: NostrEvent): ParsedEvent {
   };
 }
 
+/**
+ * True when `incoming` is the undecrypted "Private Event" placeholder of the
+ * very event (same id) that `existing` already holds decrypted. Caches must
+ * keep `existing` then: e.g. the realtime subscription delivers private events
+ * without decrypting them, and its copy has the same createdAt.
+ */
+export function isPlaceholderOfDecrypted(
+  incoming: ParsedEvent,
+  existing: ParsedEvent | undefined
+): boolean {
+  return (
+    !!incoming.needsDecryption &&
+    !!existing &&
+    existing.id === incoming.id &&
+    !existing.needsDecryption
+  );
+}
+
 const PRIVATE_FIELD_TAGS = new Set(['title', 'location', 'description']);
 
 /**
