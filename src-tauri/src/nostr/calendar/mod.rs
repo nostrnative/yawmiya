@@ -731,6 +731,10 @@ pub async fn decrypt_private_events_core(
     })?;
 
     let mut results = Vec::with_capacity(events.len());
+    // Signer failures are only reported when nothing could be decrypted, so a
+    // single bad ciphertext does not hide the events that did decrypt.
+    let mut decrypted_fields = 0usize;
+    let mut first_signer_error: Option<String> = None;
 
     for event in events {
         let pubkey = match PublicKey::from_hex(&event.pubkey) {
@@ -759,10 +763,12 @@ pub async fn decrypt_private_events_core(
             match signer.nip44_decrypt(&pubkey, encrypted_title).await {
                 Ok(decrypted) => {
                     eprintln!("[bunker] nip44_decrypt title OK");
+                    decrypted_fields += 1;
                     title = Some(decrypted.trim().to_string());
                 }
                 Err(e) => {
                     eprintln!("[bunker] nip44_decrypt title FAILED: {e}");
+                    first_signer_error.get_or_insert_with(|| e.to_string());
                 }
             }
         }
@@ -774,6 +780,7 @@ pub async fn decrypt_private_events_core(
                 match signer.nip44_decrypt(&pubkey, encrypted_content).await {
                     Ok(decrypted) => {
                         eprintln!("[bunker] nip44_decrypt content OK");
+                        decrypted_fields += 1;
                         let trimmed = decrypted.trim().to_string();
                         // Old format: content was a JSON payload with "title" and "description"
                         if let Ok(json_content) =
@@ -792,6 +799,7 @@ pub async fn decrypt_private_events_core(
                     }
                     Err(e) => {
                         eprintln!("[bunker] nip44_decrypt content FAILED: {e}");
+                        first_signer_error.get_or_insert_with(|| e.to_string());
                     }
                 }
             }
@@ -807,10 +815,12 @@ pub async fn decrypt_private_events_core(
             match signer.nip44_decrypt(&pubkey, encrypted_loc).await {
                 Ok(decrypted) => {
                     eprintln!("[bunker] nip44_decrypt location OK");
+                    decrypted_fields += 1;
                     location = Some(decrypted);
                 }
                 Err(e) => {
                     eprintln!("[bunker] nip44_decrypt location FAILED: {e}");
+                    first_signer_error.get_or_insert_with(|| e.to_string());
                 }
             }
         }
@@ -823,5 +833,93 @@ pub async fn decrypt_private_events_core(
         });
     }
 
+    if decrypted_fields == 0
+        && let Some(e) = first_signer_error
+    {
+        return Err(crate::nostr::utils::describe_signer_call_error(
+            "decrypt events",
+            e,
+        ));
+    }
     Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::nostr::utils::SIGNER_ERROR_PREFIX;
+
+    fn request(id: &str, keys: &Keys, title: &str) -> DecryptEventRequest {
+        DecryptEventRequest {
+            id: id.to_string(),
+            pubkey: keys.public_key().to_hex(),
+            encrypted_title: Some(title.to_string()),
+            encrypted_content: None,
+            encrypted_location: None,
+        }
+    }
+
+    fn encrypt_to_self(keys: &Keys, plaintext: &str) -> String {
+        nip44::encrypt(
+            keys.secret_key(),
+            &keys.public_key(),
+            plaintext,
+            nip44::Version::default(),
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn decrypt_reports_signer_error_when_nothing_decrypts() {
+        let keys = Keys::generate();
+        let nsec = keys.secret_key().to_bech32().unwrap();
+        let err = decrypt_private_events_core(
+            &nsec,
+            &[],
+            vec![
+                request("a", &keys, "not-a-ciphertext"),
+                request("b", &keys, "also-garbage"),
+            ],
+            None,
+        )
+        .await
+        .expect_err("all decryptions failed");
+        assert!(err.starts_with(SIGNER_ERROR_PREFIX), "{err}");
+        assert!(err.contains("decrypt events"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn decrypt_keeps_partial_successes() {
+        let keys = Keys::generate();
+        let nsec = keys.secret_key().to_bech32().unwrap();
+        let decrypted = decrypt_private_events_core(
+            &nsec,
+            &[],
+            vec![
+                request("good", &keys, &encrypt_to_self(&keys, "Secret meeting")),
+                request("bad", &keys, "not-a-ciphertext"),
+            ],
+            None,
+        )
+        .await
+        .expect("one event decrypted");
+        assert_eq!(decrypted.len(), 2);
+        assert_eq!(decrypted[0].id, "good");
+        assert_eq!(decrypted[0].title.as_deref(), Some("Secret meeting"));
+        assert_eq!(decrypted[1].id, "bad");
+        assert_eq!(decrypted[1].title, None);
+    }
+
+    #[tokio::test]
+    async fn decrypt_without_ciphertexts_is_not_an_error() {
+        let keys = Keys::generate();
+        let nsec = keys.secret_key().to_bech32().unwrap();
+        let mut empty = request("empty", &keys, "");
+        empty.encrypted_title = None;
+        let decrypted = decrypt_private_events_core(&nsec, &[], vec![empty], None)
+            .await
+            .expect("nothing to decrypt");
+        assert_eq!(decrypted.len(), 1);
+        assert_eq!(decrypted[0].description.as_deref(), Some(""));
+    }
 }

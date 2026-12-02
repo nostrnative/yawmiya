@@ -12,7 +12,7 @@ use std::time::Duration;
 use nostr::nips::nip46::ResponseResult;
 use nostr_connect::prelude::*;
 use nostr_relay_builder::prelude::*;
-use nostr_sdk::Client;
+use nostr_sdk::{Client, RelayPoolNotification};
 use tauri_template_lib::nostr::bunker::{self, PairingStatus};
 use tauri_template_lib::nostr::calendar;
 use tauri_template_lib::nostr::keys;
@@ -373,4 +373,74 @@ async fn signer_denial_is_reported_as_signer_refusal() {
         err.contains("Signer refused: ") && err.to_lowercase().contains("reject"),
         "{err}"
     );
+}
+
+/// A signer that answers every request like nsec.app does for a reused
+/// one-time secret: `{"result":"","error":<error>}`. nostr 0.44 cannot parse
+/// that reply, so this exercises the path that recovers the real error.
+async fn serve_erroring_signer(url: &str, signer: Keys, error: &'static str) {
+    let client = Client::new(signer.clone());
+    client.add_relay(url).await.unwrap();
+    client.try_connect(Duration::from_secs(5)).await;
+    let filter = Filter::new()
+        .kind(Kind::NostrConnect)
+        .pubkey(signer.public_key())
+        .limit(0);
+    let mut notifications = client.notifications();
+    client
+        .subscribe(filter, None)
+        .await
+        .expect("signer subscribes");
+    tokio::spawn(async move {
+        while let Ok(notification) = notifications.recv().await {
+            let RelayPoolNotification::Event { event, .. } = notification else {
+                continue;
+            };
+            let request = nip44::decrypt(signer.secret_key(), &event.pubkey, &event.content)
+                .expect("request decrypts");
+            let request: serde_json::Value = serde_json::from_str(&request).unwrap();
+            let reply = serde_json::json!({ "id": request["id"], "result": "", "error": error });
+            let content = nip44::encrypt(
+                signer.secret_key(),
+                &event.pubkey,
+                reply.to_string(),
+                nip44::Version::default(),
+            )
+            .unwrap();
+            let reply = EventBuilder::new(Kind::NostrConnect, content)
+                .tag(Tag::public_key(event.pubkey))
+                .sign_with_keys(&signer)
+                .unwrap();
+            client.send_event(&reply).await.expect("reply sent");
+        }
+    });
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn bunker_handshake_surfaces_signer_error_reply() {
+    let (_relay, url) = start_relay().await;
+
+    // nsec.app's reply to a reused one-time secret gets actionable guidance.
+    let reused = Keys::generate();
+    let uri = format!(
+        "bunker://{}?relay={url}&secret=used-secret",
+        reused.public_key().to_hex()
+    );
+    serve_erroring_signer(&url, reused, "already connected").await;
+    let err = bunker::connect_with_timeout(&uri, None, &[], Duration::from_secs(10))
+        .await
+        .unwrap_err();
+    assert!(err.starts_with(bunker::REUSED_BUNKER_URL_ERROR), "{err}");
+    assert!(err.contains("already connected"), "{err}");
+    assert!(!err.contains("Unexpected response"), "{err}");
+    assert!(!bunker::has_session(&uri, None).await);
+
+    // Any other signer error is shown verbatim.
+    let refusing = Keys::generate();
+    let uri = format!("bunker://{}?relay={url}", refusing.public_key().to_hex());
+    serve_erroring_signer(&url, refusing, "client not allowed").await;
+    let err = bunker::connect_with_timeout(&uri, None, &[], Duration::from_secs(10))
+        .await
+        .unwrap_err();
+    assert_eq!(err, "Remote signer error: client not allowed");
 }

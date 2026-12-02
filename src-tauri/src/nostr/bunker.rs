@@ -27,6 +27,14 @@ pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(60);
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
 /// How long a `nostrconnect://` pairing stays open waiting for a signer.
 pub const PAIRING_TIMEOUT: Duration = Duration::from_secs(300);
+/// How long a failed handshake waits for [`HandshakeObserver`] to decode the
+/// signer reply that caused the failure.
+const SIGNER_ERROR_GRACE: Duration = Duration::from_secs(3);
+
+/// Shown when the signer refuses a `bunker://` URI whose one-time secret was
+/// already consumed (nsec.app answers `already connected`).
+pub const REUSED_BUNKER_URL_ERROR: &str =
+    "This bunker URL was already used. Generate a new connection URL in your signer and try again.";
 
 const BUNKER_SCHEME: &str = "bunker://";
 const NOSTRCONNECT_SCHEME: &str = "nostrconnect://";
@@ -174,6 +182,105 @@ fn describe_signer_error(e: impl std::fmt::Display) -> String {
     }
 }
 
+/// User-facing error for a failed `bunker://` handshake.
+///
+/// `signer_error` is the `error` field of the signer's reply, when one was
+/// observed; it is preferred over the library error, which for replies such as
+/// `{"result":"","error":"already connected"}` only reads
+/// "Unexpected response: method=connect, …".
+fn describe_handshake_error(signer_error: Option<&str>, e: impl std::fmt::Display) -> String {
+    let msg = signer_error.map_or_else(|| e.to_string(), str::to_string);
+    let lower = msg.to_lowercase();
+    if lower.contains("already connected") || lower.contains("secret") {
+        format!("{REUSED_BUNKER_URL_ERROR} (signer: {msg})")
+    } else if signer_error.is_none() && lower.contains("unexpected response: method=connect") {
+        format!("The remote signer rejected the connection request. {REUSED_BUNKER_URL_ERROR}")
+    } else {
+        describe_signer_error(msg)
+    }
+}
+
+/// The `error` of a NIP-46 response JSON, unless empty or an `auth_url`
+/// challenge (which carries a URL, not an error, in that field).
+fn signer_error_from_response(json: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(json).ok()?;
+    if value.get("result").and_then(serde_json::Value::as_str) == Some("auth_url") {
+        return None;
+    }
+    let error = value.get("error")?.as_str()?.trim();
+    (!error.is_empty()).then(|| error.to_string())
+}
+
+/// Independently decrypts the signer's replies during a `bunker://` handshake.
+///
+/// nostr 0.44 parses a response's `result` before its `error`, so a reply such
+/// as `{"result":"","error":"already connected"}` fails as an unexpected
+/// `connect` result and the signer's message is dropped. This listener keeps
+/// the first error the signer sent so it can be shown instead.
+struct HandshakeObserver {
+    client: Client,
+    signer_error: tokio::sync::watch::Receiver<Option<String>>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl HandshakeObserver {
+    async fn start(uri: &NostrConnectURI, remote: PublicKey, client_keys: &Keys) -> Option<Self> {
+        let client = Client::default();
+        for relay in uri.relays() {
+            client.add_relay(relay).await.ok()?;
+        }
+        client.connect().await;
+        let filter = Filter::new()
+            .kind(Kind::NostrConnect)
+            .author(remote)
+            .pubkey(client_keys.public_key())
+            .limit(0);
+        let mut notifications = client.notifications();
+        if client.subscribe(filter, None).await.is_err() {
+            client.shutdown().await;
+            return None;
+        }
+
+        let (sender, signer_error) = tokio::sync::watch::channel(None);
+        let secret_key = client_keys.secret_key().clone();
+        let task = tokio::spawn(async move {
+            while let Ok(notification) = notifications.recv().await {
+                let RelayPoolNotification::Event { event, .. } = notification else {
+                    continue;
+                };
+                if event.kind != Kind::NostrConnect || event.pubkey != remote {
+                    continue;
+                }
+                let Ok(json) = nip44::decrypt(&secret_key, &event.pubkey, &event.content) else {
+                    continue;
+                };
+                if let Some(error) = signer_error_from_response(&json) {
+                    sender.send_if_modified(|slot| slot.is_none() && slot.replace(error).is_none());
+                }
+            }
+        });
+        Some(Self {
+            client,
+            signer_error,
+            task,
+        })
+    }
+
+    /// The signer's error, waiting up to `grace` for it to be decoded.
+    async fn signer_error(&mut self, grace: Duration) -> Option<String> {
+        tokio::time::timeout(grace, self.signer_error.wait_for(Option::is_some))
+            .await
+            .ok()?
+            .ok()?
+            .clone()
+    }
+
+    async fn stop(self) {
+        self.task.abort();
+        self.client.shutdown().await;
+    }
+}
+
 async fn ensure_relays(client: &Client, relays: &[String]) {
     for relay in relays {
         let _ = client.add_relay(relay).await;
@@ -272,18 +379,29 @@ pub async fn connect_with_timeout(
         return Ok(session.clone());
     }
 
-    let mut signer = NostrConnect::new(uri, client_keys.clone(), REQUEST_TIMEOUT, None)
+    let mut signer = NostrConnect::new(uri.clone(), client_keys.clone(), REQUEST_TIMEOUT, None)
         .map_err(describe_signer_error)?;
     signer.auth_url_handler(AuthUrlCollector {
         key: client_keys.public_key().to_hex(),
     });
 
-    let user_pubkey = tokio::time::timeout(handshake_timeout, signer.get_public_key())
-        .await
-        .map_err(|_| {
-            "Timed out waiting for the remote signer to approve the connection. Open your signer app and approve this client, then try again.".to_string()
-        })?
-        .map_err(describe_signer_error)?;
+    let mut observer = HandshakeObserver::start(&uri, remote, &client_keys).await;
+    let handshake = tokio::time::timeout(handshake_timeout, signer.get_public_key()).await;
+    let handshake = match handshake {
+        Err(_) => Err("Timed out waiting for the remote signer to approve the connection. Open your signer app and approve this client, then try again.".to_string()),
+        Ok(Ok(user_pubkey)) => Ok(user_pubkey),
+        Ok(Err(e)) => {
+            let signer_error = match observer.as_mut() {
+                Some(observer) => observer.signer_error(SIGNER_ERROR_GRACE).await,
+                None => None,
+            };
+            Err(describe_handshake_error(signer_error.as_deref(), e))
+        }
+    };
+    if let Some(observer) = observer {
+        observer.stop().await;
+    }
+    let user_pubkey = handshake?;
 
     let session = build_session(signer, &client_keys, user_pubkey, relays).await?;
     *guard = Some(session.clone());
@@ -555,6 +673,56 @@ mod tests {
             keys.public_key().to_hex()
         );
         assert!(auth_url_token_for_client("junk").is_err());
+    }
+
+    #[test]
+    fn signer_error_is_read_even_when_result_is_empty() {
+        assert_eq!(
+            signer_error_from_response(r#"{"id":"1","result":"","error":"already connected"}"#)
+                .as_deref(),
+            Some("already connected")
+        );
+        assert_eq!(
+            signer_error_from_response(r#"{"id":"1","result":"ack","error":null}"#),
+            None
+        );
+        assert_eq!(
+            signer_error_from_response(r#"{"id":"1","result":"ack","error":"  "}"#),
+            None
+        );
+        assert_eq!(
+            signer_error_from_response(
+                r#"{"id":"1","result":"auth_url","error":"https://nsec.app/confirm"}"#
+            ),
+            None
+        );
+        assert_eq!(signer_error_from_response("not json"), None);
+    }
+
+    #[test]
+    fn reused_bunker_secret_gets_actionable_message() {
+        let library_error =
+            "Unexpected response: method=connect, expected=, received=ack".to_string();
+        let msg = describe_handshake_error(Some("already connected"), &library_error);
+        assert!(msg.starts_with(REUSED_BUNKER_URL_ERROR), "{msg}");
+        assert!(msg.contains("already connected"), "{msg}");
+        assert!(!msg.contains("Unexpected response"), "{msg}");
+
+        let msg = describe_handshake_error(Some("invalid secret"), &library_error);
+        assert!(msg.starts_with(REUSED_BUNKER_URL_ERROR), "{msg}");
+
+        // Without an observed reply the library error still maps to guidance.
+        let msg = describe_handshake_error(None, &library_error);
+        assert!(msg.contains(REUSED_BUNKER_URL_ERROR), "{msg}");
+        assert!(!msg.contains("expected="), "{msg}");
+    }
+
+    #[test]
+    fn other_signer_errors_are_surfaced_verbatim() {
+        let msg = describe_handshake_error(Some("permission denied"), "Unexpected response");
+        assert_eq!(msg, "Remote signer error: permission denied");
+        let msg = describe_handshake_error(None, "relay unreachable");
+        assert_eq!(msg, "Remote signer error: relay unreachable");
     }
 
     #[test]
