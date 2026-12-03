@@ -107,40 +107,9 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
         });
       }
 
-      // Invisible events live in relay-synced group calendars. Always
-      // fetched (no device-local toggle) so every device sees them; a
-      // failure there must never hide the public calendar.
-      const noGroupSync: GroupSync = { events: [], deleted: [] };
-      const [relayEvents, groupSync] = await Promise.all([
-        nostrApi.fetchEvents(...commonArgs, allFilters),
-        nsec
-          ? nostrApi
-              .fetchGroupEvents(nsec, relays, clientNsec || undefined)
-              .catch((error) => {
-                console.error(
-                  '[useEventQueries] Group calendar sync failed:',
-                  error instanceof Error ? error.message : String(error)
-                );
-                return noGroupSync;
-              })
-          : Promise.resolve(noGroupSync),
-      ]);
-      // Events of shared calendars keep their author's pubkey (the member
-      // who wrote them) and carry the group they live in.
-      const groupEvents = toInvisibleEvents(groupSync);
-      // Re-keyed calendars waiting for their new key drive the banner; a
-      // failed sync proves nothing, so keep the last known state then.
-      if (groupSync !== noGroupSync) {
-        queryClient.setQueryData(
-          rekeyPendingKey(pubkey),
-          groupSync.rekey_pending ?? []
-        );
-      }
-      // Invisible events are only ever removed by an explicit tombstone: a
-      // slow relay can return a partial result, which proves nothing.
-      const deletedInvisible = new Set(groupSync.deleted);
-
-      let rawEvents = [...relayEvents, ...groupEvents];
+      // Invisible (group calendar) events come from the separate group sync
+      // query, so a slow group sync never delays this view.
+      let rawEvents = await nostrApi.fetchEvents(...commonArgs, allFilters);
 
       // Decrypt private events. Results are memoised per (account, event id)
       // so a remote signer is asked once per event, not on every refetch.
@@ -232,18 +201,16 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       // Any cached event whose start falls within this fetch range
       // but wasn't returned by the relay has been deleted.
       // GRACE PERIOD: Don't prune events created in the last 5 minutes to allow for relay propagation.
-      // Invisible events are pruned only when the group sync reports them deleted.
+      // Invisible events are pruned only by the group sync (see fetchGroupSync).
       const now = Math.floor(Date.now() / 1000);
       const freshIdentifiers = new Set(uniqueMap.keys());
       const stale = cached.filter(
         (e) =>
-          e.is_invisible
-            ? deletedInvisible.has(e.identifier) &&
-              !freshIdentifiers.has(e.identifier)
-            : e.start >= rangeStart &&
-              e.start <= rangeEnd &&
-              !freshIdentifiers.has(e.identifier) &&
-              now - e.createdAt > 300 // 5 minute grace period
+          !e.is_invisible &&
+          e.start >= rangeStart &&
+          e.start <= rangeEnd &&
+          !freshIdentifiers.has(e.identifier) &&
+          now - e.createdAt > 300 // 5 minute grace period
       );
 
       if (stale.length > 0) {
@@ -271,6 +238,74 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       queryClient,
     ]
   );
+
+  // Invisible events live in relay-synced group calendars. Always fetched
+  // (no device-local toggle) so every device sees them. The sync is range
+  // independent and runs beside the view query, never in front of it.
+  const fetchGroupSync = useCallback(async (): Promise<ParsedEvent[]> => {
+    if (!pubkey || !nsec) return [];
+    let groupSync: GroupSync;
+    try {
+      groupSync = await nostrApi.fetchGroupEvents(
+        nsec,
+        getAllRelays(),
+        clientNsec || undefined
+      );
+    } catch (error) {
+      // A failed sync proves nothing: the query keeps its last data and the
+      // re-key banner keeps its last known state.
+      console.error(
+        '[useEventQueries] Group calendar sync failed:',
+        error instanceof Error ? error.message : String(error)
+      );
+      throw error;
+    }
+    // Re-keyed calendars waiting for their new key drive the banner.
+    queryClient.setQueryData(
+      rekeyPendingKey(pubkey),
+      groupSync.rekey_pending ?? []
+    );
+    // Events of shared calendars keep their author's pubkey (the member who
+    // wrote them) and carry the group they live in.
+    const parsed = toInvisibleEvents(groupSync).map(parseNostrEvent);
+
+    // Invisible events are only ever removed by an explicit tombstone: a
+    // slow relay can return a partial result, which proves nothing.
+    const freshIdentifiers = new Set(parsed.map((e) => e.identifier));
+    const deleted = new Set(groupSync.deleted);
+    const cached = useAppStore.getState().accounts[pubkey]?.cachedEvents || [];
+    const staleIdentifiers = new Set(
+      cached
+        .filter(
+          (e) =>
+            e.is_invisible &&
+            deleted.has(e.identifier) &&
+            !freshIdentifiers.has(e.identifier)
+        )
+        .map((e) => e.identifier)
+    );
+    if (staleIdentifiers.size > 0) {
+      removeCachedEvents(Array.from(staleIdentifiers));
+      queryClient.setQueriesData<ParsedEvent[]>(
+        { queryKey: ['events-view', pubkey] },
+        (current) =>
+          current?.filter(
+            (e) => !(e.is_invisible && staleIdentifiers.has(e.identifier))
+          )
+      );
+    }
+
+    setCachedEvents(parsed);
+    return parsed;
+  }, [
+    pubkey,
+    nsec,
+    clientNsec,
+    getAllRelays,
+    setCachedEvents,
+    removeCachedEvents,
+    queryClient,
+  ]);
 
   // --- View-based fetch params ---
   const viewParams = useMemo(
@@ -308,6 +343,33 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     ...(useBackgroundFetch && { placeholderData: keepPreviousData }),
   });
 
+  // Under the 'events-view' prefix so every events refresh (manual refresh,
+  // publish, group changes) also re-syncs the group calendars, as before.
+  const groupSyncQuery = useQuery({
+    queryKey: ['events-view', pubkey, relaysKey, 'group-sync'],
+    queryFn: fetchGroupSync,
+    enabled: !!pubkey && !!nsec,
+    staleTime: 5 * 60_000,
+    gcTime: 1000 * 60 * 60 * 24,
+    refetchInterval: 5 * 60_000,
+    retry: false,
+  });
+
+  const viewEvents = viewQuery.data;
+  const groupEvents = groupSyncQuery.data;
+  const events = useMemo(() => {
+    if (!groupEvents?.length) return viewEvents || [];
+    const byIdentifier = new Map<string, ParsedEvent>();
+    for (const e of viewEvents || []) byIdentifier.set(e.identifier, e);
+    for (const e of groupEvents) {
+      const existing = byIdentifier.get(e.identifier);
+      if (!existing || e.createdAt >= existing.createdAt) {
+        byIdentifier.set(e.identifier, e);
+      }
+    }
+    return Array.from(byIdentifier.values());
+  }, [viewEvents, groupEvents]);
+
   // --- User RSVPs for filtering ---
   const userRSVPsQuery = useQuery({
     queryKey: ['userRSVPs', pubkey],
@@ -335,7 +397,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
   }, [userRSVPsQuery.data]);
 
   const eventsQuery = {
-    data: viewQuery.data || [],
+    data: events,
     // Only show loading on initial fetch (no data yet),
     // not on background refetches when navigating between dates
     isLoading: useBackgroundFetch

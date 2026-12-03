@@ -1,0 +1,128 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { invoke } from '@tauri-apps/api/core';
+import type { ReactNode } from 'react';
+import { useEventQueries } from '../use-event-queries';
+import { useAppStore } from '@/lib/store';
+import type { GroupSync, NostrEvent } from '@/lib/api';
+
+const ME = 'a'.repeat(64);
+const mockInvoke = vi.mocked(invoke);
+const JUNE_15 = new Date('2026-06-15T12:00:00.000Z');
+
+function calendarEvent(identifier: string, start: number): NostrEvent {
+  return {
+    id: `${identifier}-id`.padEnd(64, '0'),
+    pubkey: ME,
+    created_at: 1_780_000_000,
+    kind: 31923,
+    tags: [
+      ['d', identifier],
+      ['title', identifier],
+      ['start', String(start)],
+    ],
+    content: '',
+    is_private: false,
+  } as NostrEvent;
+}
+
+function wrapper({ children }: { children: ReactNode }) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+describe('useEventQueries', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    const s = useAppStore.getState();
+    for (const pk of Object.keys(s.accounts)) s.removeAccount(pk);
+    s.addAccount({
+      pubkey: ME,
+      signerRef: `keyref:${ME}`,
+      clientRef: null,
+      signerType: 'local',
+      remoteSignerUri: null,
+    });
+    useAppStore.getState().setRelays(['wss://relay.example']);
+  });
+
+  it('shows relay events before the group calendar sync resolves', async () => {
+    const groupSync = deferred<GroupSync>();
+    const publicEvent = calendarEvent('public', 1_781_524_800);
+    const invisibleEvent = calendarEvent('shared', 1_781_611_200);
+    mockInvoke.mockImplementation(async (cmd) => {
+      if (cmd === 'fetch_calendar_events') return [publicEvent];
+      if (cmd === 'fetch_group_events') return groupSync.promise;
+      return [];
+    });
+
+    const { result } = renderHook(() => useEventQueries(JUNE_15, 'month'), {
+      wrapper,
+    });
+
+    await waitFor(() =>
+      expect(result.current.eventsQuery.data.map((e) => e.identifier)).toEqual([
+        'public',
+      ])
+    );
+    expect(mockInvoke).toHaveBeenCalledWith(
+      'fetch_group_events',
+      expect.anything()
+    );
+
+    groupSync.resolve({ events: [invisibleEvent], deleted: [] });
+    await waitFor(() =>
+      expect(
+        result.current.eventsQuery.data.map((e) => e.identifier).sort()
+      ).toEqual(['public', 'shared'])
+    );
+    const shared = result.current.eventsQuery.data.find(
+      (e) => e.identifier === 'shared'
+    );
+    expect(shared?.is_invisible).toBe(true);
+  });
+
+  it('removes a cached invisible event only on a group tombstone', async () => {
+    const gone = calendarEvent('gone', 1_781_524_800);
+    const kept = calendarEvent('kept', 1_781_611_200);
+    mockInvoke.mockImplementation(async (cmd) => {
+      if (cmd === 'fetch_group_events') {
+        return { events: [gone, kept], deleted: [] };
+      }
+      return [];
+    });
+    const first = renderHook(() => useEventQueries(JUNE_15, 'month'), {
+      wrapper,
+    });
+    await waitFor(() =>
+      expect(first.result.current.eventsQuery.data).toHaveLength(2)
+    );
+    first.unmount();
+
+    mockInvoke.mockImplementation(async (cmd) => {
+      if (cmd === 'fetch_group_events')
+        return { events: [], deleted: ['gone'] };
+      return [];
+    });
+    const { result } = renderHook(() => useEventQueries(JUNE_15, 'month'), {
+      wrapper,
+    });
+    await waitFor(() =>
+      expect(
+        useAppStore
+          .getState()
+          .accounts[ME].cachedEvents.map((e) => e.identifier)
+      ).toEqual(['kept'])
+    );
+    expect(result.current.eventsQuery.data.map((e) => e.identifier)).toEqual([
+      'kept',
+    ]);
+  });
+});
