@@ -1,4 +1,5 @@
 use nostr_sdk::prelude::*;
+use std::time::Duration;
 
 pub fn parse_public_key(pk: &str) -> Result<PublicKey, String> {
     let mut clean_pk = pk.trim();
@@ -29,6 +30,32 @@ pub async fn get_client(keys: &Keys, relays: &[String]) -> Result<Client, String
     }
     client.connect().await;
     Ok(client)
+}
+
+/// Upper bound on the websocket handshakes of [`get_connected_client`].
+pub const RELAY_CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Build a client and wait at most [`RELAY_CONNECT_TIMEOUT`] for its relays.
+///
+/// Returns the client and the relays that connected; query only those, so a
+/// dead relay costs the connect bound instead of the whole REQ timeout.
+/// Relays that failed are not retried by this client.
+pub async fn get_connected_client(
+    keys: &Keys,
+    relays: &[String],
+) -> Result<(Client, Vec<RelayUrl>), String> {
+    let client = Client::new(keys.clone());
+    for relay in relays {
+        client.add_relay(relay).await.map_err(|e| e.to_string())?;
+    }
+    let output = client.try_connect(RELAY_CONNECT_TIMEOUT).await;
+    if output.success.is_empty() {
+        return Err(format!(
+            "Could not connect to any relay within {}s",
+            RELAY_CONNECT_TIMEOUT.as_secs()
+        ));
+    }
+    Ok((client, output.success.into_iter().collect()))
 }
 
 /// Maps an opaque secret reference (for example a handle to an OS keychain

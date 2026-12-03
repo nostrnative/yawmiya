@@ -11,7 +11,7 @@ use crate::nostr::models::{
     CalendarEventRequest, CalendarEventResponse, CalendarRequest, DecryptEventRequest,
     DecryptedEventFields, PnsDerivedKeys,
 };
-use crate::nostr::utils::{get_client, get_event_bech32, parse_public_key};
+use crate::nostr::utils::{get_client, get_connected_client, get_event_bech32, parse_public_key};
 
 const SALT: &[u8] = b"app-sync-v1";
 
@@ -72,7 +72,7 @@ pub async fn fetch_calendar_events_core(
     } else {
         Keys::generate()
     };
-    let client = get_client(&app_keys, relays).await?;
+    let (client, connected_relays) = get_connected_client(&app_keys, relays).await?;
 
     let mut authors_pks = vec![public_key];
     if let Some(auths) = &authors {
@@ -104,21 +104,19 @@ pub async fn fetch_calendar_events_core(
         final_filters.push(Filter::new().kinds(kinds).pubkey(public_key));
     }
 
-    let mut seen_ids = std::collections::HashSet::new();
-    let mut all_events = Vec::new();
-    for filter in final_filters.iter() {
-        let events = client
-            .fetch_events(filter.clone(), Duration::from_secs(10))
-            .await
-            .map_err(|e| e.to_string())?;
-        for e in events {
-            if seen_ids.insert(e.id) {
-                all_events.push(e);
-            }
-        }
-    }
-
-    let events = all_events;
+    // One REQ carrying every filter: sequential REQs made each later filter
+    // wait the full timeout on relays that had dropped in the meantime.
+    // The pool de-duplicates events by id across filters and relays.
+    let events = client
+        .pool()
+        .fetch_events_from(
+            connected_relays,
+            final_filters,
+            Duration::from_secs(10),
+            ReqExitPolicy::ExitOnEOSE,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
 
     let mut response = Vec::new();
     for e in events {
