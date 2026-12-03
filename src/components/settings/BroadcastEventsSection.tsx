@@ -5,22 +5,44 @@ import { useAppStore } from '@/lib/store';
 import { remoteSignerRelays, uniqueRelays } from '@/lib/relays';
 import ConfirmationModal from '../shared/ConfirmationModal';
 
-/** "Sent 82 events to 9/10 relays": a relay counts once it accepted them all. */
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * "9 relays already up to date · sent 37 events to 3 relays · 2 relays
+ * failed": each relay is sent only the events it was missing.
+ */
 function describeBroadcast(summary: BroadcastSummary): string {
   if (summary.eventsFound === 0) {
     return 'No calendar events found on your relays.';
   }
-  const complete = summary.relays.filter(
-    (r) => r.failed === 0 && r.accepted === summary.eventsFound
-  ).length;
-  const events = summary.eventsFound === 1 ? 'event' : 'events';
-  return `Sent ${summary.eventsFound} ${events} to ${complete}/${summary.relays.length} relays`;
+  const ok = summary.relays.filter((r) => r.failed === 0);
+  const upToDate = ok.filter((r) => r.sent === 0).length;
+  const updated = ok.filter((r) => r.sent > 0);
+  const failed = summary.relays.length - ok.length;
+  const sentEvents = updated.reduce((total, r) => total + r.sent, 0);
+  const parts: string[] = [];
+  if (upToDate > 0) {
+    parts.push(`${plural(upToDate, 'relay')} already up to date`);
+  }
+  if (updated.length > 0) {
+    parts.push(
+      `sent ${plural(sentEvents, 'event')} to ${plural(updated.length, 'relay')}`
+    );
+  }
+  if (failed > 0) {
+    parts.push(`${plural(failed, 'relay')} failed`);
+  }
+  const line = parts.join(' · ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
 /**
  * Copies the active account's own signed calendar events from every relay it
- * knows (plus its remote signer's relays) to all relays in its list. Runs
- * only on an explicit, confirmed click: it publishes to external relays.
+ * knows (plus its remote signer's relays) to the relays in its list missing
+ * them. Runs only on an explicit, confirmed click: it publishes to external
+ * relays.
  */
 export function BroadcastEventsSection() {
   const activePubkey = useAppStore((s) => s.activePubkey);
@@ -56,7 +78,7 @@ export function BroadcastEventsSection() {
         setIncomplete(
           summary.relays
             .filter((r) => r.failed > 0)
-            .map((r) => `${r.relay}: ${r.accepted}/${summary.eventsFound}`)
+            .map((r) => `${r.relay}: ${r.accepted}/${r.sent}`)
         );
       }
     } catch (e) {
@@ -71,7 +93,7 @@ export function BroadcastEventsSection() {
       <ConfirmationModal
         isOpen={confirming}
         title='Broadcast events?'
-        description={`This publishes copies of your signed calendar events, RSVPs, deletions and relay lists to all ${targets.length} relays in your list. Nothing is re-signed.`}
+        description={`This checks the ${targets.length} relays in your list and publishes copies of your signed calendar events, RSVPs, deletions and relay lists only to the relays missing them. Nothing is re-signed.`}
         confirmLabel='Broadcast'
         variant='warning'
         onConfirm={broadcast}
@@ -90,7 +112,7 @@ export function BroadcastEventsSection() {
         {running ? 'Broadcasting…' : 'Broadcast events'}
       </button>
       <p className='text-center text-xs text-zinc-500'>
-        Copy your calendar events to all your relays
+        Copy your calendar events to relays missing them
       </p>
       {result && (
         <p role='status' className='text-center text-xs font-medium'>

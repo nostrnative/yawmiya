@@ -445,6 +445,12 @@ pub async fn send_direct_message(
 const BROADCAST_KINDS: [u16; 7] = [31922, 31923, 31924, 31925, 5, 10002, 10050];
 const BROADCAST_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 const BROADCAST_FETCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+/// Bounds the per-relay check for events it already holds; a relay that
+/// cannot be checked in time is sent every event.
+const BROADCAST_CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
+/// How long to wait for a relay to answer a NIP-77 negentropy request before
+/// comparing by REQ instead.
+const BROADCAST_NEGENTROPY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 /// Bounds the whole send phase; events still unacknowledged then count as
 /// failed for the relays that did not accept them.
 const BROADCAST_SEND_DEADLINE: std::time::Duration = std::time::Duration::from_secs(45);
@@ -454,8 +460,16 @@ const BROADCAST_SENDS_IN_FLIGHT: usize = 8;
 #[serde(rename_all = "camelCase")]
 pub struct RelayBroadcastResult {
     pub relay: String,
+    /// Events the relay already held: the same id, or the same or a newer
+    /// version of a replaceable/addressable event.
+    pub already_had: usize,
+    /// Events the relay was missing and that were sent to it (all events
+    /// when `check_failed`).
+    pub sent: usize,
     pub accepted: usize,
     pub failed: usize,
+    /// The relay could not be checked for the events it holds.
+    pub check_failed: bool,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -482,18 +496,12 @@ pub fn latest_broadcast_events(
         if event.pubkey != *author || !BROADCAST_KINDS.contains(&event.kind.as_u16()) {
             continue;
         }
-        let Some(coordinate) = event.coordinate() else {
+        let Some(key) = coordinate_key(&event) else {
             by_id.insert(event.id, event);
             continue;
         };
-        let key = (
-            *coordinate.kind,
-            coordinate.identifier.unwrap_or_default().to_string(),
-        );
         match latest.get(&key) {
-            Some(kept)
-                if (kept.created_at, std::cmp::Reverse(kept.id))
-                    >= (event.created_at, std::cmp::Reverse(event.id)) => {}
+            Some(kept) if version_rank(kept) >= version_rank(&event) => {}
             _ => {
                 latest.insert(key, event);
             }
@@ -531,11 +539,130 @@ pub fn latest_broadcast_events(
     kept
 }
 
+/// Kind and `d` identifier of a replaceable/addressable event.
+fn coordinate_key(event: &nostr_sdk::Event) -> Option<(nostr_sdk::Kind, String)> {
+    let coordinate = event.coordinate()?;
+    Some((
+        *coordinate.kind,
+        coordinate.identifier.unwrap_or_default().to_string(),
+    ))
+}
+
+/// NIP-01 order of versions of one coordinate: newer wins, ties go to the
+/// lowest id.
+fn version_rank(
+    event: &nostr_sdk::Event,
+) -> (nostr_sdk::Timestamp, std::cmp::Reverse<nostr_sdk::EventId>) {
+    (event.created_at, std::cmp::Reverse(event.id))
+}
+
+/// The `candidates` a relay holding `held` still lacks: not held by id, and
+/// not superseded by a held same-or-newer version of the same coordinate.
+fn missing_from_held<'a>(
+    author: &nostr_sdk::PublicKey,
+    candidates: impl IntoIterator<Item = &'a nostr_sdk::Event>,
+    held: &[nostr_sdk::Event],
+) -> Vec<nostr_sdk::Event> {
+    use std::collections::{HashMap, HashSet};
+
+    let held_ids: HashSet<nostr_sdk::EventId> = held.iter().map(|e| e.id).collect();
+    let mut newest_held = HashMap::new();
+    for event in held.iter().filter(|e| e.pubkey == *author) {
+        if let Some(key) = coordinate_key(event) {
+            let rank = version_rank(event);
+            newest_held
+                .entry(key)
+                .and_modify(|kept| {
+                    if rank > *kept {
+                        *kept = rank;
+                    }
+                })
+                .or_insert(rank);
+        }
+    }
+    candidates
+        .into_iter()
+        .filter(|event| {
+            !held_ids.contains(&event.id)
+                && !coordinate_key(event)
+                    .and_then(|key| newest_held.get(&key))
+                    .is_some_and(|rank| *rank >= version_rank(event))
+        })
+        .cloned()
+        .collect()
+}
+
+/// The `events` the connected relay `url` lacks. Uses NIP-77 negentropy
+/// (reconciliation only, nothing is transferred) and falls back to comparing
+/// with a REQ for the account's events where the relay does not support it.
+async fn events_missing_on(
+    sink: &nostr_sdk::Client,
+    url: &nostr_sdk::RelayUrl,
+    author: nostr_sdk::PublicKey,
+    events: &[nostr_sdk::Event],
+) -> Result<Vec<nostr_sdk::Event>, String> {
+    use nostr_sdk::prelude::*;
+
+    let filter = Filter::new()
+        .author(author)
+        .kinds(BROADCAST_KINDS.map(Kind::from));
+    let relay = sink.relay(url).await.map_err(|e| e.to_string())?;
+    let items = events.iter().map(|e| (e.id, e.created_at)).collect();
+    let opts = SyncOptions::new()
+        .direction(SyncDirection::Up)
+        .dry_run()
+        .initial_timeout(BROADCAST_NEGENTROPY_TIMEOUT);
+    match relay.sync_with_items(filter.clone(), items, &opts).await {
+        Ok(reconciliation) => {
+            let candidates: Vec<&Event> = events
+                .iter()
+                .filter(|e| reconciliation.local.contains(&e.id))
+                .collect();
+            // Negentropy only compares ids: a replaceable event the relay
+            // lacks may be superseded by a newer version only it holds.
+            let replaceable: Vec<&Event> = candidates
+                .iter()
+                .copied()
+                .filter(|e| coordinate_key(e).is_some())
+                .collect();
+            let held = match replaceable.iter().map(|e| e.created_at).min() {
+                Some(since) if !reconciliation.remote.is_empty() => sink
+                    .fetch_events_from(
+                        [url],
+                        Filter::new()
+                            .author(author)
+                            .kinds(replaceable.iter().map(|e| e.kind))
+                            .since(since),
+                        BROADCAST_CHECK_TIMEOUT,
+                    )
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .into_iter()
+                    .collect(),
+                _ => Vec::new(),
+            };
+            Ok(missing_from_held(&author, candidates, &held))
+        }
+        Err(e) => {
+            eprintln!("[broadcast] no negentropy on {url} ({e}), comparing by REQ");
+            let held: Vec<Event> = sink
+                .fetch_events_from([url], filter, BROADCAST_CHECK_TIMEOUT)
+                .await
+                .map_err(|e| e.to_string())?
+                .into_iter()
+                .collect();
+            Ok(missing_from_held(&author, events, &held))
+        }
+    }
+}
+
 /// Copy the account's own, already signed calendar events (see
 /// `BROADCAST_KINDS`) found on `source_relays` to every `target_relays` relay,
-/// unchanged. No signer is involved, so this works for local-key and bunker
-/// accounts alike. Unreachable relays are skipped; every phase is bounded so
-/// a dead relay cannot hang the caller.
+/// unchanged. Each relay is first checked for the events it already holds
+/// (`events_missing_on`) and is sent only the missing ones; a relay that
+/// cannot be checked is sent all of them. No signer is involved, so this
+/// works for local-key and bunker accounts alike. Unreachable relays are
+/// skipped; every phase is bounded so a dead relay cannot hang the caller.
 #[tauri::command]
 pub async fn broadcast_account_events(
     pubkey: String,
@@ -576,7 +703,7 @@ pub async fn broadcast_account_events(
         let url = RelayUrl::parse(&relay).ok();
         targets.push((relay, url));
     }
-    let mut accepted: HashMap<RelayUrl, usize> = HashMap::new();
+    let mut outcomes: HashMap<RelayUrl, RelayBroadcastResult> = HashMap::new();
     if events_found > 0 {
         let sink = Client::default();
         for url in targets.iter().filter_map(|(_, url)| url.as_ref()) {
@@ -586,16 +713,34 @@ pub async fn broadcast_account_events(
         }
         // A relay that did not connect would hold every send until its OK
         // timeout, so only connected relays get events. Each relay runs its
-        // own pipeline: a slow relay cannot delay the others.
+        // own check and send pipeline: a slow relay cannot delay the others.
         let connected = sink.try_connect(BROADCAST_CONNECT_TIMEOUT).await.success;
         let events = std::sync::Arc::new(events);
         let mut pipelines = tokio::task::JoinSet::new();
         for url in connected {
             let (sink, events) = (sink.clone(), events.clone());
             pipelines.spawn(async move {
+                let check = tokio::time::timeout(
+                    BROADCAST_CHECK_TIMEOUT,
+                    events_missing_on(&sink, &url, author, &events),
+                )
+                .await;
+                let missing = match check {
+                    Ok(Ok(missing)) => Some(missing),
+                    Ok(Err(e)) => {
+                        eprintln!("[broadcast] check failed for {url}: {e}");
+                        None
+                    }
+                    Err(_) => {
+                        eprintln!("[broadcast] check timed out for {url}");
+                        None
+                    }
+                };
+                let check_failed = missing.is_none();
+                let to_send = missing.unwrap_or_else(|| events.to_vec());
                 let mut ok = 0;
                 let send_all = async {
-                    for chunk in events.chunks(BROADCAST_SENDS_IN_FLIGHT) {
+                    for chunk in to_send.chunks(BROADCAST_SENDS_IN_FLIGHT) {
                         let mut sends = tokio::task::JoinSet::new();
                         for event in chunk {
                             let (sink, url, event) = (sink.clone(), url.clone(), event.clone());
@@ -614,12 +759,20 @@ pub async fn broadcast_account_events(
                 {
                     eprintln!("[broadcast] send deadline reached for {url}");
                 }
-                (url, ok)
+                let outcome = RelayBroadcastResult {
+                    relay: url.to_string(),
+                    already_had: events.len() - to_send.len(),
+                    sent: to_send.len(),
+                    accepted: ok,
+                    failed: to_send.len() - ok,
+                    check_failed,
+                };
+                (url, outcome)
             });
         }
         while let Some(pipeline) = pipelines.join_next().await {
-            if let Ok((url, ok)) = pipeline {
-                accepted.insert(url, ok);
+            if let Ok((url, outcome)) = pipeline {
+                outcomes.insert(url, outcome);
             }
         }
         sink.shutdown().await;
@@ -628,11 +781,17 @@ pub async fn broadcast_account_events(
     let relays = targets
         .into_iter()
         .map(|(relay, url)| {
-            let ok = url.and_then(|u| accepted.get(&u).copied()).unwrap_or(0);
-            RelayBroadcastResult {
-                relay,
-                accepted: ok,
-                failed: events_found - ok,
+            match url.and_then(|u| outcomes.get(&u).cloned()) {
+                Some(outcome) => RelayBroadcastResult { relay, ..outcome },
+                // Not reached: nothing was checked or sent.
+                None => RelayBroadcastResult {
+                    relay,
+                    already_had: 0,
+                    sent: events_found,
+                    accepted: 0,
+                    failed: events_found,
+                    check_failed: events_found > 0,
+                },
             }
         })
         .collect();
@@ -640,4 +799,48 @@ pub async fn broadcast_account_events(
         events_found,
         relays,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::missing_from_held;
+    use nostr_sdk::prelude::*;
+
+    fn calendar_event(keys: &Keys, d: &str, at: u64) -> Event {
+        EventBuilder::new(Kind::from(31923), "")
+            .tags([Tag::identifier(d)])
+            .custom_created_at(Timestamp::from(at))
+            .sign_with_keys(keys)
+            .unwrap()
+    }
+
+    #[test]
+    fn missing_from_held_keeps_only_events_without_a_same_or_newer_copy() {
+        let keys = Keys::generate();
+        let other = Keys::generate();
+        let held_same = calendar_event(&keys, "same", 1_000);
+        let ours_newer = calendar_event(&keys, "older-held", 2_000);
+        let held_older = calendar_event(&keys, "older-held", 1_000);
+        let ours_older = calendar_event(&keys, "newer-held", 1_000);
+        let held_newer = calendar_event(&keys, "newer-held", 2_000);
+        let ours_absent = calendar_event(&keys, "absent", 1_000);
+        // Another author's newer version of the same coordinate is no copy.
+        let ours_foreign = calendar_event(&keys, "foreign", 1_000);
+        let held_foreign = calendar_event(&other, "foreign", 2_000);
+
+        let missing = missing_from_held(
+            &keys.public_key(),
+            [
+                &held_same,
+                &ours_newer,
+                &ours_older,
+                &ours_absent,
+                &ours_foreign,
+            ],
+            &[held_same.clone(), held_older, held_newer, held_foreign],
+        );
+
+        let missing: Vec<EventId> = missing.iter().map(|e| e.id).collect();
+        assert_eq!(missing, [ours_newer.id, ours_absent.id, ours_foreign.id]);
+    }
 }
