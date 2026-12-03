@@ -303,10 +303,8 @@ async fn build_session(
         .to_string();
     let client = Client::builder().signer(signer.clone()).build();
     ensure_relays(&client, relays).await;
-    let client_nsec = client_keys
-        .secret_key()
-        .to_bech32()
-        .map_err(|e| e.to_string())?;
+    // `SecretKey::to_bech32` is infallible.
+    let Ok(client_nsec) = client_keys.secret_key().to_bech32();
     Ok(BunkerSession {
         client,
         signer,
@@ -482,10 +480,8 @@ pub async fn start_pairing(
     let client_keys = Keys::generate();
     let uri = NostrConnectURI::client(client_keys.public_key(), relay_urls, app_name);
     let token = client_keys.public_key().to_hex();
-    let client_nsec = client_keys
-        .secret_key()
-        .to_bech32()
-        .map_err(|e| e.to_string())?;
+    // `SecretKey::to_bech32` is infallible.
+    let Ok(client_nsec) = client_keys.secret_key().to_bech32();
 
     let mut signer = NostrConnect::new(uri.clone(), client_keys.clone(), REQUEST_TIMEOUT, None)
         .map_err(describe_signer_error)?;

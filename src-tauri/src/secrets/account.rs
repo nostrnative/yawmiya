@@ -94,10 +94,8 @@ pub fn redact_bunker_uri(uri: &str) -> String {
 
 /// Create a fresh local-key account without the key ever leaving Rust.
 pub fn generate_account(store: &SecretStore) -> Result<StoredAccount, String> {
-    let nsec = Keys::generate()
-        .secret_key()
-        .to_bech32()
-        .map_err(|e| e.to_string())?;
+    // `SecretKey::to_bech32` is infallible.
+    let Ok(nsec) = Keys::generate().secret_key().to_bech32();
     persist_account(store, verify::verify_local(&nsec, None, None)?)
 }
 
@@ -112,11 +110,9 @@ pub fn reveal_nsec(store: &SecretStore, pubkey: &str) -> Result<String, String> 
             "This account uses a remote signer; its private key is not on this device".to_string(),
         );
     }
-    Keys::parse(&secret)
-        .map_err(|e| format!("Stored key is invalid: {e}"))?
-        .secret_key()
-        .to_bech32()
-        .map_err(|e| e.to_string())
+    let keys = Keys::parse(&secret).map_err(|e| format!("Stored key is invalid: {e}"))?;
+    let Ok(nsec) = keys.secret_key().to_bech32();
+    Ok(nsec)
 }
 
 #[cfg(test)]

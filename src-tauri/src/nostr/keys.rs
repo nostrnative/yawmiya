@@ -15,7 +15,8 @@ pub fn parse_pubkey(pubkey: &str) -> Result<String, String> {
 
 pub fn hex_to_npub(hex: &str) -> Result<String, String> {
     let pk = PublicKey::from_hex(hex.trim()).map_err(|e| e.to_string())?;
-    pk.to_bech32().map_err(|e| e.to_string())
+    let Ok(npub) = pk.to_bech32();
+    Ok(npub)
 }
 
 pub fn npub_to_hex(npub: &str) -> Result<String, String> {

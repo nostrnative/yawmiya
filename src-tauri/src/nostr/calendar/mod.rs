@@ -44,9 +44,10 @@ pub fn derive_calendar_keys_core(device_key_hex: &str) -> Result<PnsDerivedKeys,
     let pns_key_bytes = derive_pns_key_raw(&device_key_bytes);
     let keys = Keys::parse(&hex::encode(pns_key_bytes)).map_err(|e| e.to_string())?;
 
+    let Ok(secret_key) = keys.secret_key().to_bech32();
     Ok(PnsDerivedKeys {
         public_key: keys.public_key().to_hex(),
-        secret_key: keys.secret_key().to_bech32().map_err(|e| e.to_string())?,
+        secret_key,
     })
 }
 
