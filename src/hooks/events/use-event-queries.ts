@@ -16,8 +16,10 @@ import { rekeyPendingKey, toInvisibleEvents } from '@/lib/groups';
 import { useAppStore } from '@/lib/store';
 import {
   applyDecrypted,
-  decryptVisibleFirst,
+  buildDecryptRequest,
+  decryptInBatches,
   memoisedPlaintext,
+  type DecryptedFields,
 } from './decrypt-private';
 import { getViewFetchParams, FetchParams } from './fetch-params';
 
@@ -379,45 +381,47 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       .map((e) => rawPrivateById.get(e.id)!);
     if (pending.length === 0) return;
     const key = viewQueryKey(viewParams.keyRange);
-    const { rangeStart, rangeEnd } = viewParams;
     const relays = getAllRelays();
-    const timer = setTimeout(async () => {
-      try {
-        const { visible } = decryptVisibleFirst(
-          pubkey,
-          pending,
-          rangeStart,
-          rangeEnd,
-          (requests) =>
-            nostrApi.decryptPrivateEvents(
-              nsec,
-              relays,
-              requests,
-              clientNsec || undefined
-            ),
-          () => {},
-          { decryptRest: false }
-        );
-        const decrypted = await visible;
-        if (useAppStore.getState().activePubkey !== pubkey) return;
-        const late = applyDecrypted(
-          pending.filter((e) => decrypted.has(e.id)),
-          decrypted
-        ).map(parseNostrEvent);
-        if (late.length === 0) return;
-        setCachedEvents(late);
-        const lateById = new Map(late.map((e) => [e.id, e]));
-        queryClient.setQueryData<ParsedEvent[]>(key, (current) =>
-          current?.map((e) => lateById.get(e.id) ?? e)
-        );
-      } catch (error) {
+    let cancelled = false;
+    // Patch each small batch in as soon as it is decrypted.
+    const apply = (decrypted: Map<string, DecryptedFields>) => {
+      if (useAppStore.getState().activePubkey !== pubkey) return;
+      const late = applyDecrypted(
+        pending.filter((e) => decrypted.has(e.id)),
+        decrypted
+      ).map(parseNostrEvent);
+      if (late.length === 0) return;
+      setCachedEvents(late);
+      const lateById = new Map(late.map((e) => [e.id, e]));
+      queryClient.setQueryData<ParsedEvent[]>(key, (current) =>
+        current?.map((e) => lateById.get(e.id) ?? e)
+      );
+    };
+    const timer = setTimeout(() => {
+      decryptInBatches(
+        pubkey,
+        pending.map(buildDecryptRequest),
+        (requests) =>
+          nostrApi.decryptPrivateEvents(
+            nsec,
+            relays,
+            requests,
+            clientNsec || undefined
+          ),
+        apply,
+        // Leaving the view stops further signer calls for it.
+        () => cancelled
+      ).catch((error) =>
         console.error(
           '[useEventQueries] Decryption failed:',
           error instanceof Error ? error.message : String(error)
-        );
-      }
+        )
+      );
     }, DECRYPT_SETTLE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [
     shownEvents,
     pubkey,

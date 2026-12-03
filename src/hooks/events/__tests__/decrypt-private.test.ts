@@ -4,6 +4,7 @@ import {
   buildDecryptRequest,
   clearDecryptCache,
   DECRYPT_BATCH_SIZE,
+  decryptInBatches,
   decryptVisibleFirst,
   decryptWithCache,
   FAILED_RETRY_MS,
@@ -210,6 +211,25 @@ describe('decryptVisibleFirst', () => {
     });
     return { calls, decrypt };
   }
+
+  it('decryptInBatches stops calling the signer once cancelled', async () => {
+    const events = Array.from({ length: 3 * DECRYPT_BATCH_SIZE }, (_, i) =>
+      timedEvent(`e-${i}`, RANGE_START + i * 3600)
+    );
+    const { calls, decrypt } = recordingDecrypt();
+    let cancelled = false;
+    const shown = await decryptInBatches(
+      ME,
+      events.map(buildDecryptRequest),
+      decrypt,
+      () => {
+        cancelled = true; // the user left the view after the first batch
+      },
+      () => cancelled
+    );
+    expect(calls).toHaveLength(1);
+    expect(shown.size).toBe(DECRYPT_BATCH_SIZE);
+  });
 
   it('with decryptRest: false never asks the signer for off-screen events', async () => {
     const events = [

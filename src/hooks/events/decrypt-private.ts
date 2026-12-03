@@ -157,23 +157,31 @@ export async function decryptWithCache(
   return out;
 }
 
-/** Events per decrypt call; the backend decrypts a call's fields concurrently. */
-export const DECRYPT_BATCH_SIZE = 16;
+/**
+ * Events per decrypt call; the backend decrypts a call's fields concurrently.
+ * Kept small because a request sent to a remote signer cannot be recalled:
+ * once the user leaves a view, at most one small batch is still in flight
+ * in front of the next view's events.
+ */
+export const DECRYPT_BATCH_SIZE = 4;
 
 /**
  * Decrypt `requests` via {@link decryptWithCache} in calls of at most
  * {@link DECRYPT_BATCH_SIZE} events, in order, passing each call's results to
  * `onBatch`. A failing call stops the run; it rethrows only when nothing was
  * decrypted, so earlier batches are not hidden by a later signer error.
+ * When `isCancelled` returns true, no further calls are made.
  */
-async function decryptInBatches(
+export async function decryptInBatches(
   viewer: string,
   requests: DecryptRequest[],
   decrypt: DecryptFn,
-  onBatch?: (decrypted: Map<string, DecryptedFields>) => void
+  onBatch?: (decrypted: Map<string, DecryptedFields>) => void,
+  isCancelled?: () => boolean
 ): Promise<Map<string, DecryptedFields>> {
   const out = new Map<string, DecryptedFields>();
   for (let i = 0; i < requests.length; i += DECRYPT_BATCH_SIZE) {
+    if (isCancelled?.()) break;
     let batch: Map<string, DecryptedFields>;
     try {
       batch = await decryptWithCache(
