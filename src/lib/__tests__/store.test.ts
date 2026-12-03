@@ -7,6 +7,7 @@ import {
   migrateLegacySecrets,
   UserAccount,
 } from '../store';
+import { MAX_ACCOUNT_RELAYS } from '../relays';
 import { secretsApi, StoredAccount } from '../secrets';
 import type { ParsedEvent } from '../nostr-utils';
 
@@ -514,7 +515,7 @@ describe('persistence', () => {
 describe('discoverAccountRelays (NIP-65 outbox)', () => {
   beforeEach(resetStore);
 
-  it('merges NIP-65, signer and inbox relays and keeps user relays', async () => {
+  it('merges signer, NIP-65 and inbox relays and keeps user relays', async () => {
     useAppStore.getState().addAccount(stored(PK_B, 'bunker'));
     useAppStore.getState().setRelays(['wss://my.relay/']);
     const queried: string[][] = [];
@@ -537,12 +538,35 @@ describe('discoverAccountRelays (NIP-65 outbox)', () => {
     ]);
     expect(useAppStore.getState().accounts[PK_B].relays).toEqual([
       'wss://my.relay',
-      'wss://relay.primal.net',
       'wss://relay.nsec.app',
+      'wss://relay.primal.net',
       'wss://inbox.example.com',
     ]);
     // A second run finds nothing new.
     await expect(discoverAccountRelays(PK_B)).resolves.toBe(false);
+  });
+
+  it('keeps the signer relays when a long NIP-65 list fills the cap', async () => {
+    useAppStore.getState().addAccount(stored(PK_B, 'bunker'));
+    useAppStore.getState().setRelays(['wss://my.relay']);
+    const nip65Relays = Array.from(
+      { length: 12 },
+      (_, i) => `wss://nip65-${i}.example.com`
+    );
+    mockInvoke.mockImplementation(async (cmd) => {
+      if (cmd !== 'fetch_relay_lists') return undefined;
+      return { nip65Relays, nip65ReadRelays: nip65Relays, inboxRelays: [] };
+    });
+
+    await expect(discoverAccountRelays(PK_B)).resolves.toBe(true);
+
+    const relays = useAppStore.getState().accounts[PK_B].relays;
+    expect(relays).toHaveLength(MAX_ACCOUNT_RELAYS);
+    expect(relays.slice(0, 2)).toEqual([
+      'wss://my.relay',
+      'wss://relay.nsec.app',
+    ]);
+    expect(relays.slice(2)).toEqual(nip65Relays.slice(0, 8));
   });
 
   it('still adds the signer relays when the relay lists cannot be fetched', async () => {

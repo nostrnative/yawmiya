@@ -755,10 +755,12 @@ async function runRelayDiscovery(pubkey: string): Promise<boolean> {
   useAppStore.setState((state) => {
     const current = state.accounts[pubkey];
     if (!current) return {};
-    // Priority when the cap is hit: NIP-65 list, signer relays, DM inbox.
+    // Priority when the cap is hit: signer relays, NIP-65 list, DM inbox.
+    // The signer relays come first because a bunker account's events may
+    // live only there, while a long NIP-65 list alone can fill the cap.
     const relays = mergeAccountRelays(current.relays, [
-      ...lists.nip65Relays,
       ...remoteSignerRelays(current.remoteSignerUri),
+      ...lists.nip65Relays,
       ...lists.inboxRelays,
     ]);
     if (
