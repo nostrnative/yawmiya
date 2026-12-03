@@ -301,18 +301,42 @@ pub async fn fetch_profiles(
 /// Relays an account advertises: its NIP-65 relay list (kind 10002, read and
 /// write markers alike), the subset of that list it reads from (read marker
 /// or no marker; where others deliver events that mention it) and its NIP-17
-/// DM inbox relays (kind 10050).
+/// DM inbox relays (kind 10050). `unreachable_relays` are the relays of those
+/// lists that did not accept a connection within `RELAY_PROBE_TIMEOUT`.
 #[derive(Debug, Default, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountRelayLists {
     pub nip65_relays: Vec<String>,
     pub nip65_read_relays: Vec<String>,
     pub inbox_relays: Vec<String>,
+    pub unreachable_relays: Vec<String>,
+}
+
+/// How long a listed relay gets to accept a connection before
+/// `fetch_relay_lists` reports it as unreachable.
+const RELAY_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// The relays among `relays` that do not accept a connection within
+/// `RELAY_PROBE_TIMEOUT`. All are tried at once, so this takes at most that
+/// long.
+async fn unreachable_relays(relays: &[String]) -> Vec<String> {
+    let client = nostr_sdk::Client::default();
+    let mut unreachable = Vec::new();
+    for relay in relays {
+        if client.add_relay(relay).await.is_err() {
+            unreachable.push(relay.clone());
+        }
+    }
+    let output = client.try_connect(RELAY_PROBE_TIMEOUT).await;
+    client.shutdown().await;
+    unreachable.extend(output.failed.into_keys().map(|url| url.to_string()));
+    unreachable
 }
 
 /// Fetch the newest kind 10002 and kind 10050 events of `pubkey` from
 /// `relays`. Relays that fail to parse or connect are skipped so one dead
-/// relay cannot hide the lists held by the others.
+/// relay cannot hide the lists held by the others. The relays the lists name
+/// are then probed so discovery can leave out the ones that are down.
 #[tauri::command]
 pub async fn fetch_relay_lists(
     pubkey: String,
@@ -362,6 +386,15 @@ pub async fn fetch_relay_lists(
                 _ => None,
             })
             .collect();
+    }
+    let mut listed = lists.nip65_relays.clone();
+    for relay in &lists.inbox_relays {
+        if !listed.contains(relay) {
+            listed.push(relay.clone());
+        }
+    }
+    if !listed.is_empty() {
+        lists.unreachable_relays = unreachable_relays(&listed).await;
     }
     Ok(lists)
 }

@@ -410,6 +410,8 @@ export interface AccountRelayLists {
   /** The NIP-65 relays the account reads from (read marker or no marker). */
   nip65ReadRelays: string[];
   inboxRelays: string[];
+  /** Relays of these lists that refused a connection when fetched. */
+  unreachableRelays: string[];
 }
 
 export async function fetchRelayLists(

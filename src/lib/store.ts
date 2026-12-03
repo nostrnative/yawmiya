@@ -18,6 +18,7 @@ import {
   mergeAccountRelays,
   normalizeRelayUrl,
   remoteSignerRelays,
+  uniqueRelays,
   withIndexerRelays,
 } from './relays';
 
@@ -720,7 +721,8 @@ const relayDiscoveryInFlight = new Map<string, Promise<boolean>>();
  * NIP-65 outbox discovery: add the relays `pubkey` advertises (kind 10002
  * read and write, kind 10050) and, for remote-signer accounts, the relays of
  * the signer URI to the account's relay list. Relays already on the list are
- * never removed; discovery only grows it up to `MAX_ACCOUNT_RELAYS`.
+ * never removed; discovery only grows it up to `MAX_ACCOUNT_RELAYS`. Listed
+ * relays that refused a connection are not added.
  *
  * Resolves to whether the account's relays changed. Never rejects: when the
  * relay lists cannot be fetched only the signer relays are merged.
@@ -744,6 +746,7 @@ async function runRelayDiscovery(pubkey: string): Promise<boolean> {
     nip65Relays: [],
     nip65ReadRelays: [],
     inboxRelays: [],
+    unreachableRelays: [],
   };
   try {
     lists = await fetchRelayLists(pubkey, withIndexerRelays(account.relays));
@@ -755,13 +758,17 @@ async function runRelayDiscovery(pubkey: string): Promise<boolean> {
   useAppStore.setState((state) => {
     const current = state.accounts[pubkey];
     if (!current) return {};
+    const unreachable = new Set(uniqueRelays(lists.unreachableRelays));
+    const listed = uniqueRelays([
+      ...lists.nip65Relays,
+      ...lists.inboxRelays,
+    ]).filter((relay) => !unreachable.has(relay));
     // Priority when the cap is hit: signer relays, NIP-65 list, DM inbox.
     // The signer relays come first because a bunker account's events may
     // live only there, while a long NIP-65 list alone can fill the cap.
     const relays = mergeAccountRelays(current.relays, [
       ...remoteSignerRelays(current.remoteSignerUri),
-      ...lists.nip65Relays,
-      ...lists.inboxRelays,
+      ...listed,
     ]);
     if (
       relays.length === current.relays.length &&

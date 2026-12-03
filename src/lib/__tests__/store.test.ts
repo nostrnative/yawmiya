@@ -524,7 +524,9 @@ describe('discoverAccountRelays (NIP-65 outbox)', () => {
       queried.push((args as { relays: string[] }).relays);
       return {
         nip65Relays: ['wss://relay.primal.net/', 'wss://my.relay'],
+        nip65ReadRelays: [],
         inboxRelays: ['wss://inbox.example.com'],
+        unreachableRelays: [],
       };
     });
 
@@ -555,7 +557,12 @@ describe('discoverAccountRelays (NIP-65 outbox)', () => {
     );
     mockInvoke.mockImplementation(async (cmd) => {
       if (cmd !== 'fetch_relay_lists') return undefined;
-      return { nip65Relays, nip65ReadRelays: nip65Relays, inboxRelays: [] };
+      return {
+        nip65Relays,
+        nip65ReadRelays: nip65Relays,
+        inboxRelays: [],
+        unreachableRelays: [],
+      };
     });
 
     await expect(discoverAccountRelays(PK_B)).resolves.toBe(true);
@@ -567,6 +574,35 @@ describe('discoverAccountRelays (NIP-65 outbox)', () => {
       'wss://relay.nsec.app',
     ]);
     expect(relays.slice(2)).toEqual(nip65Relays.slice(0, 8));
+  });
+
+  it('skips listed relays that refused a connection but keeps user relays', async () => {
+    useAppStore.getState().addAccount(stored(PK_B));
+    useAppStore.getState().setRelays(['wss://down.example.com']);
+    mockInvoke.mockImplementation(async (cmd) => {
+      if (cmd !== 'fetch_relay_lists') return undefined;
+      return {
+        nip65Relays: [
+          'wss://down.example.com',
+          'wss://relay.0xchat.com',
+          'wss://nos.lol',
+        ],
+        nip65ReadRelays: [],
+        inboxRelays: ['wss://dead-inbox.example.com'],
+        unreachableRelays: [
+          'wss://down.example.com/',
+          'wss://relay.0xchat.com/',
+          'wss://dead-inbox.example.com/',
+        ],
+      };
+    });
+
+    await expect(discoverAccountRelays(PK_B)).resolves.toBe(true);
+
+    expect(useAppStore.getState().accounts[PK_B].relays).toEqual([
+      'wss://down.example.com',
+      'wss://nos.lol',
+    ]);
   });
 
   it('still adds the signer relays when the relay lists cannot be fetched', async () => {
