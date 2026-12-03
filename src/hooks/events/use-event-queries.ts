@@ -1,4 +1,5 @@
-import { useMemo, useCallback, useRef } from 'react';
+import { useMemo, useCallback, useEffect, useRef } from 'react';
+import { addMonths } from 'date-fns';
 import {
   useQuery,
   useQueryClient,
@@ -21,6 +22,9 @@ import {
 import { getViewFetchParams, FetchParams } from './fetch-params';
 
 type ViewType = 'year' | 'month' | 'week' | 'day';
+
+const VIEW_STALE_TIME = 5 * 60_000;
+const VIEW_GC_TIME = 1000 * 60 * 60 * 24;
 
 /**
  * View-based event fetching:
@@ -322,12 +326,12 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
   // Relays are part of the key so switching relays refetches immediately.
   const relaysKey = getAllRelays().join(',');
 
-  const viewQuery = useQuery({
-    queryKey: [
+  const viewQueryKey = useCallback(
+    (keyRange: string) => [
       'events-view',
       pubkey,
       relaysKey,
-      viewParams.keyRange,
+      keyRange,
       onlyContacts,
       useDifferentTimestamp,
       selectedCalendarId,
@@ -335,13 +339,65 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       publicContactPubkeys,
       privateContactPubkeys,
     ],
+    [
+      pubkey,
+      relaysKey,
+      onlyContacts,
+      useDifferentTimestamp,
+      selectedCalendarId,
+      selectedContactPubkeys,
+      publicContactPubkeys,
+      privateContactPubkeys,
+    ]
+  );
+
+  const viewQuery = useQuery({
+    queryKey: viewQueryKey(viewParams.keyRange),
     queryFn: ({ queryKey }) => fetchEvents(viewParams, queryKey),
     enabled: !!pubkey,
-    staleTime: 5 * 60_000,
-    gcTime: 1000 * 60 * 60 * 24,
+    staleTime: VIEW_STALE_TIME,
+    gcTime: VIEW_GC_TIME,
     refetchInterval: 5 * 60_000,
     ...(useBackgroundFetch && { placeholderData: keepPreviousData }),
   });
+
+  // Once a month has loaded, prefetch the previous and next month one after
+  // the other, so prev/next navigation finds fresh data in the cache.
+  // Background refetches of the current month do not re-trigger this.
+  const monthLoaded =
+    view === 'month' && viewQuery.isSuccess && !viewQuery.isPlaceholderData;
+  const currentTime = currentDate.getTime();
+  useEffect(() => {
+    if (!pubkey || !monthLoaded) return;
+    let cancelled = false;
+    (async () => {
+      for (const offset of [-1, 1]) {
+        if (cancelled) return;
+        const params = getViewFetchParams(
+          addMonths(currentTime, offset),
+          'month',
+          weekStartsOn
+        );
+        await queryClient.prefetchQuery({
+          queryKey: viewQueryKey(params.keyRange),
+          queryFn: ({ queryKey }) => fetchEvents(params, queryKey),
+          staleTime: VIEW_STALE_TIME,
+          gcTime: VIEW_GC_TIME,
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    pubkey,
+    monthLoaded,
+    currentTime,
+    weekStartsOn,
+    queryClient,
+    viewQueryKey,
+    fetchEvents,
+  ]);
 
   // Under the 'events-view' prefix so every events refresh (manual refresh,
   // publish, group changes) also re-syncs the group calendars, as before.
@@ -349,8 +405,8 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     queryKey: ['events-view', pubkey, relaysKey, 'group-sync'],
     queryFn: fetchGroupSync,
     enabled: !!pubkey && !!nsec,
-    staleTime: 5 * 60_000,
-    gcTime: 1000 * 60 * 60 * 24,
+    staleTime: VIEW_STALE_TIME,
+    gcTime: VIEW_GC_TIME,
     refetchInterval: 5 * 60_000,
     retry: false,
   });

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { invoke } from '@tauri-apps/api/core';
 import type { ReactNode } from 'react';
 import { useEventQueries } from '../use-event-queries';
+import { getMonthFetchParams } from '../fetch-params';
 import { useAppStore } from '@/lib/store';
 import type { GroupSync, NostrEvent } from '@/lib/api';
 
@@ -87,6 +88,45 @@ describe('useEventQueries', () => {
       (e) => e.identifier === 'shared'
     );
     expect(shared?.is_invisible).toBe(true);
+  });
+
+  it('prefetches the previous and next month after the current one', async () => {
+    mockInvoke.mockImplementation(async (cmd) => {
+      if (cmd === 'fetch_group_events') return { events: [], deleted: [] };
+      return [];
+    });
+    const fetchedRangeStarts = () =>
+      mockInvoke.mock.calls
+        .filter(([cmd]) => cmd === 'fetch_calendar_events')
+        .map(([, args]) => (args as { rangeStart: number }).rangeStart);
+    const monthStart = (iso: string) =>
+      getMonthFetchParams(new Date(iso)).rangeStart;
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { rerender } = renderHook(
+      ({ date }) => useEventQueries(date, 'month'),
+      {
+        initialProps: { date: JUNE_15 },
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+
+    await waitFor(() =>
+      expect(fetchedRangeStarts()).toEqual([
+        monthStart('2026-06-15T12:00:00Z'),
+        monthStart('2026-05-15T12:00:00Z'),
+        monthStart('2026-07-15T12:00:00Z'),
+      ])
+    );
+
+    // Moving to the prefetched July fetches only August.
+    rerender({ date: new Date('2026-07-15T12:00:00.000Z') });
+    await waitFor(() => expect(fetchedRangeStarts()).toHaveLength(4));
+    expect(fetchedRangeStarts()[3]).toBe(monthStart('2026-08-15T12:00:00Z'));
   });
 
   it('removes a cached invisible event only on a group tombstone', async () => {
