@@ -50,6 +50,34 @@ async fn start_relay() -> (LocalRelay, String) {
     (relay, url)
 }
 
+/// Wait for the test signer to service a request before advertising it as ready.
+/// Its subscription starts at `now`, so requests sent before startup can be lost.
+async fn wait_for_signer_ready(url: &str, signer_pubkey: PublicKey, actions: &AutoApprove) {
+    let probe_keys = Keys::generate();
+    let probe = Client::new(probe_keys.clone());
+    probe.add_relay(url).await.expect("probe relay");
+    probe.connect().await;
+
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let mut retry = tokio::time::interval(Duration::from_millis(50));
+        while actions.requests.load(Ordering::SeqCst) == 0 {
+            retry.tick().await;
+            let ping = EventBuilder::nostr_connect(
+                &probe_keys,
+                signer_pubkey,
+                NostrConnectMessage::request(&NostrConnectRequest::Ping),
+            )
+            .expect("ping builder")
+            .sign_with_keys(&probe_keys)
+            .expect("ping signed");
+            probe.send_event(&ping).await.expect("ping sent");
+        }
+    })
+    .await
+    .expect("test signer did not become ready");
+    probe.shutdown().await;
+}
+
 fn signer_keys() -> NostrConnectKeys {
     NostrConnectKeys {
         signer: Keys::generate(),
@@ -112,6 +140,7 @@ async fn bunker_login_signs_and_encrypts_through_remote_signer() {
         let _ = remote.serve(serve_actions).await;
     });
 
+    wait_for_signer_ready(&url, nc_keys.signer.public_key(), &actions).await;
     let client_nsec = keys::generate_new_nsec();
 
     // 1. Login (verify) performs the handshake.
@@ -236,8 +265,12 @@ async fn nostrconnect_pairing_connects_when_signer_scans() {
     let actions = AutoApprove::new();
     let serve_actions = actions.clone();
     tokio::spawn(async move {
+        // Regression: a slow signer starts after the client is listening.
+        // An ack sent before this subscription starts loses get_public_key.
+        tokio::time::sleep(Duration::from_millis(1500)).await;
         let _ = remote.serve(serve_actions).await;
     });
+    wait_for_signer_ready(&url, nc_keys.signer.public_key(), &actions).await;
 
     // Per NIP-46, a signer that scans a nostrconnect:// URI answers with a
     // `connect` *response* (ack). nostr-connect's bundled remote signer sends
