@@ -421,6 +421,34 @@ export async function fetchRelayLists(
   return await invoke('fetch_relay_lists', { pubkey, relays });
 }
 
+export interface RelayBroadcastResult {
+  relay: string;
+  accepted: number;
+  failed: number;
+}
+
+export interface BroadcastSummary {
+  eventsFound: number;
+  relays: RelayBroadcastResult[];
+}
+
+/**
+ * Re-send the account's own signed calendar events, RSVPs, deletions and
+ * relay lists found on `sourceRelays` to every relay in `targetRelays`,
+ * unchanged (no signing).
+ */
+export async function broadcastAccountEvents(
+  pubkey: string,
+  sourceRelays: string[],
+  targetRelays: string[]
+): Promise<BroadcastSummary> {
+  return await invoke('broadcast_account_events', {
+    pubkey,
+    sourceRelays,
+    targetRelays,
+  });
+}
+
 export async function fetchContactList(
   pubkey: string,
   relays: string[]

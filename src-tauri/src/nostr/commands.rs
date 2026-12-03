@@ -436,3 +436,208 @@ pub async fn send_direct_message(
     )
     .await
 }
+
+// ---------- broadcast ----------
+
+/// Kinds `broadcast_account_events` copies: NIP-52 calendars and calendar
+/// events, RSVPs, deletions (so deleted events stay deleted on the target
+/// relays) and the account's relay lists.
+const BROADCAST_KINDS: [u16; 7] = [31922, 31923, 31924, 31925, 5, 10002, 10050];
+const BROADCAST_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+const BROADCAST_FETCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+/// Bounds the whole send phase; events still unacknowledged then count as
+/// failed for the relays that did not accept them.
+const BROADCAST_SEND_DEADLINE: std::time::Duration = std::time::Duration::from_secs(45);
+const BROADCAST_SENDS_IN_FLIGHT: usize = 8;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RelayBroadcastResult {
+    pub relay: String,
+    pub accepted: usize,
+    pub failed: usize,
+}
+
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BroadcastSummary {
+    pub events_found: usize,
+    pub relays: Vec<RelayBroadcastResult>,
+}
+
+/// The events of `author` worth re-sending: only `BROADCAST_KINDS`, the newest
+/// version of each replaceable/addressable coordinate (ties go to the lowest
+/// id, as in NIP-01), every deletion, and nothing those deletions remove.
+/// Sorted oldest first.
+pub fn latest_broadcast_events(
+    author: &nostr_sdk::PublicKey,
+    events: impl IntoIterator<Item = nostr_sdk::Event>,
+) -> Vec<nostr_sdk::Event> {
+    use nostr_sdk::prelude::*;
+    use std::collections::{HashMap, HashSet};
+
+    let mut latest: HashMap<(Kind, String), Event> = HashMap::new();
+    let mut by_id: HashMap<EventId, Event> = HashMap::new();
+    for event in events {
+        if event.pubkey != *author || !BROADCAST_KINDS.contains(&event.kind.as_u16()) {
+            continue;
+        }
+        let Some(coordinate) = event.coordinate() else {
+            by_id.insert(event.id, event);
+            continue;
+        };
+        let key = (
+            *coordinate.kind,
+            coordinate.identifier.unwrap_or_default().to_string(),
+        );
+        match latest.get(&key) {
+            Some(kept)
+                if (kept.created_at, std::cmp::Reverse(kept.id))
+                    >= (event.created_at, std::cmp::Reverse(event.id)) => {}
+            _ => {
+                latest.insert(key, event);
+            }
+        }
+    }
+
+    let deletions: Vec<&Event> = by_id
+        .values()
+        .filter(|e| e.kind == Kind::EventDeletion)
+        .collect();
+    let deleted_ids: HashSet<EventId> = deletions
+        .iter()
+        .flat_map(|d| d.tags.event_ids().copied())
+        .collect();
+    let is_deleted = |event: &Event| {
+        if deleted_ids.contains(&event.id) {
+            return true;
+        }
+        let identifier = event.tags.identifier().unwrap_or_default();
+        deletions.iter().any(|d| {
+            d.created_at >= event.created_at
+                && d.tags.coordinates().any(|c| {
+                    c.kind == event.kind && c.public_key == *author && c.identifier == identifier
+                })
+        })
+    };
+    let mut kept: Vec<Event> = latest
+        .values()
+        .chain(by_id.values().filter(|e| e.kind != Kind::EventDeletion))
+        .filter(|e| !is_deleted(e))
+        .chain(deletions.iter().copied())
+        .cloned()
+        .collect();
+    kept.sort_by_key(|e| (e.created_at, e.id));
+    kept
+}
+
+/// Copy the account's own, already signed calendar events (see
+/// `BROADCAST_KINDS`) found on `source_relays` to every `target_relays` relay,
+/// unchanged. No signer is involved, so this works for local-key and bunker
+/// accounts alike. Unreachable relays are skipped; every phase is bounded so
+/// a dead relay cannot hang the caller.
+#[tauri::command]
+pub async fn broadcast_account_events(
+    pubkey: String,
+    source_relays: Vec<String>,
+    target_relays: Vec<String>,
+) -> Result<BroadcastSummary, String> {
+    use nostr_sdk::prelude::*;
+    use std::collections::HashMap;
+
+    let author = crate::nostr::utils::parse_public_key(&pubkey)?;
+    if target_relays.is_empty() {
+        return Err("No relays to broadcast to".to_string());
+    }
+
+    let source = Client::default();
+    for relay in &source_relays {
+        if let Err(e) = source.add_relay(relay).await {
+            eprintln!("[broadcast] skipping source {relay}: {e}");
+        }
+    }
+    source.try_connect(BROADCAST_CONNECT_TIMEOUT).await;
+    let kinds = BROADCAST_KINDS.map(Kind::from);
+    let fetched = source
+        .fetch_events(
+            Filter::new().author(author).kinds(kinds),
+            BROADCAST_FETCH_TIMEOUT,
+        )
+        .await;
+    source.shutdown().await;
+    let events = latest_broadcast_events(&author, fetched.map_err(|e| e.to_string())?);
+    let events_found = events.len();
+
+    let mut targets: Vec<(String, Option<RelayUrl>)> = Vec::new();
+    for relay in target_relays {
+        if targets.iter().any(|(r, _)| *r == relay) {
+            continue;
+        }
+        let url = RelayUrl::parse(&relay).ok();
+        targets.push((relay, url));
+    }
+    let mut accepted: HashMap<RelayUrl, usize> = HashMap::new();
+    if events_found > 0 {
+        let sink = Client::default();
+        for url in targets.iter().filter_map(|(_, url)| url.as_ref()) {
+            if let Err(e) = sink.add_relay(url).await {
+                eprintln!("[broadcast] skipping target {url}: {e}");
+            }
+        }
+        // A relay that did not connect would hold every send until its OK
+        // timeout, so only connected relays get events. Each relay runs its
+        // own pipeline: a slow relay cannot delay the others.
+        let connected = sink.try_connect(BROADCAST_CONNECT_TIMEOUT).await.success;
+        let events = std::sync::Arc::new(events);
+        let mut pipelines = tokio::task::JoinSet::new();
+        for url in connected {
+            let (sink, events) = (sink.clone(), events.clone());
+            pipelines.spawn(async move {
+                let mut ok = 0;
+                let send_all = async {
+                    for chunk in events.chunks(BROADCAST_SENDS_IN_FLIGHT) {
+                        let mut sends = tokio::task::JoinSet::new();
+                        for event in chunk {
+                            let (sink, url, event) = (sink.clone(), url.clone(), event.clone());
+                            sends.spawn(async move { sink.send_event_to([url], &event).await });
+                        }
+                        while let Some(sent) = sends.join_next().await {
+                            if matches!(sent, Ok(Ok(output)) if !output.success.is_empty()) {
+                                ok += 1;
+                            }
+                        }
+                    }
+                };
+                if tokio::time::timeout(BROADCAST_SEND_DEADLINE, send_all)
+                    .await
+                    .is_err()
+                {
+                    eprintln!("[broadcast] send deadline reached for {url}");
+                }
+                (url, ok)
+            });
+        }
+        while let Some(pipeline) = pipelines.join_next().await {
+            if let Ok((url, ok)) = pipeline {
+                accepted.insert(url, ok);
+            }
+        }
+        sink.shutdown().await;
+    }
+
+    let relays = targets
+        .into_iter()
+        .map(|(relay, url)| {
+            let ok = url.and_then(|u| accepted.get(&u).copied()).unwrap_or(0);
+            RelayBroadcastResult {
+                relay,
+                accepted: ok,
+                failed: events_found - ok,
+            }
+        })
+        .collect();
+    Ok(BroadcastSummary {
+        events_found,
+        relays,
+    })
+}

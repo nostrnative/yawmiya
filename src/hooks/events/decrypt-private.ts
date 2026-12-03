@@ -8,6 +8,7 @@
  * session instead of on every background refetch.
  */
 import type { NostrEvent } from '@/lib/api';
+import { parseNostrEvent } from '@/lib/nostr-utils';
 
 export interface DecryptRequest {
   id: string;
@@ -141,6 +142,96 @@ export async function decryptWithCache(
 
   await Promise.all(waiting);
   return out;
+}
+
+/** Events per decrypt call; the backend decrypts a call's fields concurrently. */
+export const DECRYPT_BATCH_SIZE = 16;
+
+/**
+ * Decrypt `requests` via {@link decryptWithCache} in calls of at most
+ * {@link DECRYPT_BATCH_SIZE} events, in order, passing each call's results to
+ * `onBatch`. A failing call stops the run; it rethrows only when nothing was
+ * decrypted, so earlier batches are not hidden by a later signer error.
+ */
+async function decryptInBatches(
+  viewer: string,
+  requests: DecryptRequest[],
+  decrypt: DecryptFn,
+  onBatch?: (decrypted: Map<string, DecryptedFields>) => void
+): Promise<Map<string, DecryptedFields>> {
+  const out = new Map<string, DecryptedFields>();
+  for (let i = 0; i < requests.length; i += DECRYPT_BATCH_SIZE) {
+    let batch: Map<string, DecryptedFields>;
+    try {
+      batch = await decryptWithCache(
+        viewer,
+        requests.slice(i, i + DECRYPT_BATCH_SIZE),
+        decrypt
+      );
+    } catch (error) {
+      if (out.size === 0) throw error;
+      console.error(
+        '[decryptInBatches] Stopped after a failed batch:',
+        error instanceof Error ? error.message : String(error)
+      );
+      break;
+    }
+    for (const [id, fields] of batch) out.set(id, fields);
+    onBatch?.(batch);
+  }
+  return out;
+}
+
+function overlapsRange(e: NostrEvent, rangeStart: number, rangeEnd: number) {
+  const { start, end } = parseNostrEvent(e);
+  return start <= rangeEnd && (end ?? start) >= rangeStart;
+}
+
+/**
+ * Decrypt private `events` so the ones on screen come first.
+ *
+ * `visible` resolves with the plaintext of the events overlapping
+ * [rangeStart, rangeEnd] (unix seconds) plus any already memoised plaintext.
+ * Only then are the remaining events decrypted, batch by batch, each batch
+ * reported to `onRestBatch`; `rest` settles when that run ends and never
+ * rejects (errors are logged). If `visible` rejects, the rest is skipped.
+ */
+export function decryptVisibleFirst(
+  viewer: string,
+  events: NostrEvent[],
+  rangeStart: number,
+  rangeEnd: number,
+  decrypt: DecryptFn,
+  onRestBatch: (decrypted: Map<string, DecryptedFields>) => void
+): { visible: Promise<Map<string, DecryptedFields>>; rest: Promise<void> } {
+  const visibleRequests: DecryptRequest[] = [];
+  const restRequests: DecryptRequest[] = [];
+  const memoised = new Map<string, DecryptedFields>();
+  for (const e of events) {
+    const hit = hits.get(keyOf(viewer, e.id));
+    if (hit) memoised.set(e.id, hit);
+    else if (overlapsRange(e, rangeStart, rangeEnd))
+      visibleRequests.push(buildDecryptRequest(e));
+    else restRequests.push(buildDecryptRequest(e));
+  }
+
+  const visible = decryptInBatches(viewer, visibleRequests, decrypt).then(
+    (decrypted) => new Map([...memoised, ...decrypted])
+  );
+  const rest = visible.then(
+    async () => {
+      try {
+        await decryptInBatches(viewer, restRequests, decrypt, onRestBatch);
+      } catch (error) {
+        console.error(
+          '[decryptVisibleFirst] Decrypting off-screen events failed:',
+          error instanceof Error ? error.message : String(error)
+        );
+      }
+    },
+    () => undefined
+  );
+  return { visible, rest };
 }
 
 /** Return copies of `events` with decrypted title / description / location applied. */

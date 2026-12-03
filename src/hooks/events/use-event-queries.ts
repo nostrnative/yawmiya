@@ -15,8 +15,8 @@ import { rekeyPendingKey, toInvisibleEvents } from '@/lib/groups';
 import { useAppStore } from '@/lib/store';
 import {
   applyDecrypted,
-  buildDecryptRequest,
-  decryptWithCache,
+  decryptVisibleFirst,
+  type DecryptedFields,
 } from './decrypt-private';
 import { getViewFetchParams, FetchParams } from './fetch-params';
 
@@ -69,7 +69,10 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
   const queryClient = useQueryClient();
 
   const fetchEvents = useCallback(
-    async (params: FetchParams): Promise<ParsedEvent[]> => {
+    async (
+      params: FetchParams,
+      queryKey: readonly unknown[]
+    ): Promise<ParsedEvent[]> => {
       if (!pubkey) return [];
 
       const { rangeStart, rangeEnd, isoDates, dTags } = params;
@@ -141,23 +144,43 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
 
       // Decrypt private events. Results are memoised per (account, event id)
       // so a remote signer is asked once per event, not on every refetch.
+      // Events in the viewed range are decrypted before the view resolves;
+      // the others follow in the background and are patched in afterwards.
       const freshPrivateEvents = rawEvents.filter((e) => e.is_private);
       if (freshPrivateEvents.length > 0) {
         privateRawEventsRef.current = freshPrivateEvents;
         if (nsec) {
+          const applyOffscreenDecrypted = (
+            decrypted: Map<string, DecryptedFields>
+          ) => {
+            if (useAppStore.getState().activePubkey !== pubkey) return;
+            const late = applyDecrypted(
+              freshPrivateEvents.filter((e) => decrypted.has(e.id)),
+              decrypted
+            ).map(parseNostrEvent);
+            if (late.length === 0) return;
+            setCachedEvents(late);
+            const lateById = new Map(late.map((e) => [e.id, e]));
+            queryClient.setQueryData<ParsedEvent[]>(queryKey, (current) =>
+              current?.map((e) => lateById.get(e.id) ?? e)
+            );
+          };
           try {
-            const decrypted = await decryptWithCache(
+            const { visible } = decryptVisibleFirst(
               pubkey,
-              freshPrivateEvents.map(buildDecryptRequest),
+              freshPrivateEvents,
+              rangeStart,
+              rangeEnd,
               (requests) =>
                 nostrApi.decryptPrivateEvents(
                   nsec,
                   relays,
                   requests,
                   clientNsec || undefined
-                )
+                ),
+              applyOffscreenDecrypted
             );
-            rawEvents = applyDecrypted(rawEvents, decrypted);
+            rawEvents = applyDecrypted(rawEvents, await visible);
           } catch (error) {
             console.error(
               '[useEventQueries] Decryption failed:',
@@ -277,7 +300,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       publicContactPubkeys,
       privateContactPubkeys,
     ],
-    queryFn: () => fetchEvents(viewParams),
+    queryFn: ({ queryKey }) => fetchEvents(viewParams, queryKey),
     enabled: !!pubkey,
     staleTime: 5 * 60_000,
     gcTime: 1000 * 60 * 60 * 24,

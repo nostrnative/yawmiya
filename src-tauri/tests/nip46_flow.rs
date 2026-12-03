@@ -477,3 +477,144 @@ async fn bunker_handshake_surfaces_signer_error_reply() {
         .unwrap_err();
     assert_eq!(err, "Remote signer error: client not allowed");
 }
+
+#[derive(Debug, Default)]
+struct InFlight {
+    current: AtomicUsize,
+    max: AtomicUsize,
+}
+
+/// A remote signer that answers each request after `delay`, handling requests
+/// concurrently like a real bunker behind a relay round trip. Records how many
+/// requests were in flight at once.
+async fn serve_slow_signer(
+    url: &str,
+    keys: NostrConnectKeys,
+    delay: Duration,
+    in_flight: Arc<InFlight>,
+) {
+    let client = Client::new(keys.signer.clone());
+    client.add_relay(url).await.unwrap();
+    client.try_connect(Duration::from_secs(5)).await;
+    let filter = Filter::new()
+        .kind(Kind::NostrConnect)
+        .pubkey(keys.signer.public_key())
+        .limit(0);
+    let mut notifications = client.notifications();
+    client
+        .subscribe(filter, None)
+        .await
+        .expect("signer subscribes");
+    tokio::spawn(async move {
+        while let Ok(notification) = notifications.recv().await {
+            let RelayPoolNotification::Event { event, .. } = notification else {
+                continue;
+            };
+            let (client, keys, in_flight) = (client.clone(), keys.clone(), in_flight.clone());
+            tokio::spawn(async move {
+                let msg = nip44::decrypt(keys.signer.secret_key(), &event.pubkey, &event.content)
+                    .expect("request decrypts");
+                let msg = NostrConnectMessage::from_json(msg).expect("request parses");
+                let id = msg.id().to_string();
+                let response = match msg.to_request().expect("is a request") {
+                    NostrConnectRequest::Connect { .. } => {
+                        NostrConnectResponse::with_result(ResponseResult::Ack)
+                    }
+                    NostrConnectRequest::GetPublicKey => NostrConnectResponse::with_result(
+                        ResponseResult::GetPublicKey(keys.user.public_key()),
+                    ),
+                    NostrConnectRequest::Ping => {
+                        NostrConnectResponse::with_result(ResponseResult::Pong)
+                    }
+                    NostrConnectRequest::Nip44Decrypt {
+                        public_key,
+                        ciphertext,
+                    } => {
+                        let running = in_flight.current.fetch_add(1, Ordering::SeqCst) + 1;
+                        in_flight.max.fetch_max(running, Ordering::SeqCst);
+                        tokio::time::sleep(delay).await;
+                        in_flight.current.fetch_sub(1, Ordering::SeqCst);
+                        let plaintext =
+                            nip44::decrypt(keys.user.secret_key(), &public_key, ciphertext)
+                                .expect("ciphertext decrypts");
+                        NostrConnectResponse::with_result(ResponseResult::Nip44Decrypt {
+                            plaintext,
+                        })
+                    }
+                    _ => NostrConnectResponse::with_error("unsupported"),
+                };
+                let reply = EventBuilder::nostr_connect(
+                    &keys.signer,
+                    event.pubkey,
+                    NostrConnectMessage::response(id, response),
+                )
+                .unwrap()
+                .sign_with_keys(&keys.signer)
+                .unwrap();
+                client.send_event(&reply).await.expect("reply sent");
+            });
+        }
+    });
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn private_event_decrypts_overlap_on_remote_signer() {
+    let (_relay, url) = start_relay().await;
+    let nc_keys = signer_keys();
+    let user = nc_keys.user.clone();
+    let in_flight = Arc::new(InFlight::default());
+    let delay = Duration::from_millis(200);
+    serve_slow_signer(&url, nc_keys.clone(), delay, in_flight.clone()).await;
+
+    let uri = format!(
+        "bunker://{}?relay={url}",
+        nc_keys.signer.public_key().to_hex()
+    );
+    let encrypt = |plaintext: &str| {
+        nip44::encrypt(
+            user.secret_key(),
+            &user.public_key(),
+            plaintext,
+            nip44::Version::default(),
+        )
+        .unwrap()
+    };
+    let count = 12;
+    let requests = (0..count)
+        .map(|i| DecryptEventRequest {
+            id: format!("event-{i}"),
+            pubkey: user.public_key().to_hex(),
+            encrypted_title: Some(encrypt(&format!("Title {i}"))),
+            encrypted_content: Some(encrypt(&format!("Description {i}"))),
+            encrypted_location: None,
+        })
+        .collect();
+
+    let started = std::time::Instant::now();
+    let decrypted = calendar::decrypt_private_events_core(
+        &uri,
+        std::slice::from_ref(&url),
+        requests,
+        Some(&keys::generate_new_nsec()),
+    )
+    .await
+    .expect("decrypt through slow bunker");
+    let elapsed = started.elapsed();
+
+    assert_eq!(decrypted.len(), count);
+    for (i, fields) in decrypted.iter().enumerate() {
+        assert_eq!(fields.id, format!("event-{i}"));
+        assert_eq!(fields.title, Some(format!("Title {i}")));
+        assert_eq!(fields.description, Some(format!("Description {i}")));
+    }
+    let max_in_flight = in_flight.max.load(Ordering::SeqCst);
+    eprintln!(
+        "{} remote decrypts took {elapsed:?} with up to {max_in_flight} in flight",
+        count * 2
+    );
+    assert!(max_in_flight > 1, "decrypt requests were serialized");
+    assert!(
+        elapsed < delay * (count as u32 * 2) / 2,
+        "{elapsed:?} is not faster than sequential round trips"
+    );
+}
