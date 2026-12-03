@@ -310,24 +310,16 @@ export default function Calendar() {
                   />
                 </button>
                 <button
-                  onClick={async () => {
-                    handleNavigate('prev');
-                    setIsRefreshing(true);
-                    await refetch();
-                    setIsRefreshing(false);
-                  }}
+                  onClick={() => handleNavigate('prev')}
                   className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  aria-label='Previous'
                 >
                   <ChevronLeft className='h-5 w-5' />
                 </button>
                 <button
-                  onClick={async () => {
-                    handleNavigate('next');
-                    setIsRefreshing(true);
-                    await refetch();
-                    setIsRefreshing(false);
-                  }}
+                  onClick={() => handleNavigate('next')}
                   className='touch-manipulation rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  aria-label='Next'
                 >
                   <ChevronRight className='h-5 w-5' />
                 </button>
