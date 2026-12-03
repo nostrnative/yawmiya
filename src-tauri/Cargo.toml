@@ -1,6 +1,6 @@
 [package]
 name = "yawmiya"
-version = "0.1.12-beta"
+version = "0.1.13"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2024"
