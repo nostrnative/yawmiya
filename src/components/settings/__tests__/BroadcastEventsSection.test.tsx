@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BroadcastEventsSection } from '../BroadcastEventsSection';
 import { nostrApi } from '@/lib/api';
+import type { RelayBroadcastResult } from '@/lib/nostr';
 import { useAppStore, type UserAccount } from '@/lib/store';
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -14,6 +15,24 @@ vi.mock('@/lib/api', async (importOriginal) => {
 });
 
 const broadcast = vi.mocked(nostrApi.broadcastAccountEvents);
+
+/** A relay result; `accepted` defaults to everything sent minus failures. */
+function result(
+  relay: string,
+  counts: Partial<Omit<RelayBroadcastResult, 'relay'>>
+): RelayBroadcastResult {
+  const sent = counts.sent ?? 0;
+  const failed = counts.failed ?? 0;
+  return {
+    relay,
+    alreadyHad: 0,
+    accepted: sent - failed,
+    checkFailed: false,
+    ...counts,
+    sent,
+    failed,
+  };
+}
 const PK = 'a'.repeat(64);
 
 function useAccount(relays: string[], remoteSignerUri: string | null) {
@@ -45,8 +64,8 @@ describe('BroadcastEventsSection', () => {
     broadcast.mockResolvedValue({
       eventsFound: 82,
       relays: [
-        { relay: 'wss://nostr.oxtr.dev', accepted: 82, failed: 0 },
-        { relay: 'wss://relay.damus.io', accepted: 0, failed: 82 },
+        result('wss://nostr.oxtr.dev', { alreadyHad: 45, sent: 37 }),
+        result('wss://relay.damus.io', { sent: 82, failed: 82 }),
       ],
     });
     const user = userEvent.setup();
@@ -58,7 +77,7 @@ describe('BroadcastEventsSection', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Sent 82 events to 1/2 relays'
+        'Sent 37 events to 1 relay · 1 relay failed'
       )
     );
     expect(broadcast).toHaveBeenCalledWith(
@@ -67,6 +86,7 @@ describe('BroadcastEventsSection', () => {
       ['wss://nostr.oxtr.dev', 'wss://relay.damus.io']
     );
     expect(screen.getByText('wss://relay.damus.io: 0/82')).toBeInTheDocument();
+    expect(screen.queryByText(/nostr\.oxtr\.dev:/)).not.toBeInTheDocument();
   });
 
   it('cancelling the confirmation publishes nothing', async () => {
@@ -95,11 +115,11 @@ describe('BroadcastEventsSection', () => {
     ).toBeDisabled();
     finish({
       eventsFound: 1,
-      relays: [{ relay: 'wss://relay.damus.io', accepted: 1, failed: 0 }],
+      relays: [result('wss://relay.damus.io', { sent: 1 })],
     });
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Sent 1 event to 1/1 relays'
+        'Sent 1 event to 1 relay'
       )
     );
   });
@@ -108,7 +128,7 @@ describe('BroadcastEventsSection', () => {
     useAccount(['wss://relay.damus.io'], null);
     broadcast.mockResolvedValue({
       eventsFound: 0,
-      relays: [{ relay: 'wss://relay.damus.io', accepted: 0, failed: 0 }],
+      relays: [result('wss://relay.damus.io', {})],
     });
     const user = userEvent.setup();
     render(<BroadcastEventsSection />);
@@ -121,5 +141,32 @@ describe('BroadcastEventsSection', () => {
         'No calendar events found on your relays.'
       )
     );
+  });
+
+  it('summarises up-to-date, updated and failed relays together', async () => {
+    useAccount(['wss://a.example', 'wss://b.example', 'wss://c.example'], null);
+    broadcast.mockResolvedValue({
+      eventsFound: 40,
+      relays: [
+        result('wss://a.example', { alreadyHad: 40 }),
+        result('wss://b.example', { alreadyHad: 3, sent: 37 }),
+        result('wss://c.example', { sent: 40, failed: 30, checkFailed: true }),
+      ],
+    });
+    const user = userEvent.setup();
+    render(<BroadcastEventsSection />);
+
+    await user.click(screen.getByRole('button', { name: /broadcast events/i }));
+    expect(
+      screen.getByText(/only to the relays missing them/)
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Broadcast' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '1 relay already up to date · sent 37 events to 1 relay · 1 relay failed'
+      )
+    );
+    expect(screen.getByText('wss://c.example: 10/40')).toBeInTheDocument();
   });
 });

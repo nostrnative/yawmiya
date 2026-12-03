@@ -423,8 +423,14 @@ export async function fetchRelayLists(
 
 export interface RelayBroadcastResult {
   relay: string;
+  /** Events the relay already held (same or newer version). */
+  alreadyHad: number;
+  /** Events the relay was missing and was sent (all when `checkFailed`). */
+  sent: number;
   accepted: number;
   failed: number;
+  /** The relay could not be checked, so it was sent every event. */
+  checkFailed: boolean;
 }
 
 export interface BroadcastSummary {
@@ -434,8 +440,8 @@ export interface BroadcastSummary {
 
 /**
  * Re-send the account's own signed calendar events, RSVPs, deletions and
- * relay lists found on `sourceRelays` to every relay in `targetRelays`,
- * unchanged (no signing).
+ * relay lists found on `sourceRelays` to each relay in `targetRelays` that
+ * is missing them, unchanged (no signing).
  */
 export async function broadcastAccountEvents(
   pubkey: string,
