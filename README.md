@@ -112,6 +112,10 @@ npm run tauri build
 - `src/lib`: State management and API abstractions.
 - `src-tauri/src`: Performant Rust backend for Nostr, sync, and notifications.
 
+## 🤖 Agent skill
+
+[`skills/calendar`](skills/calendar/SKILL.md) lets AI agents read and write Yawmiya's calendar data (events, calendars, invitations, RSVPs, deletions) without the UI, with any Nostr signer. The wire schema is in [`REFERENCE.md`](skills/calendar/REFERENCE.md) and the tested `nak` commands are in [`NAK.md`](skills/calendar/NAK.md).
+
 ---
 
 ## 🕊️ Reclaim your Yawmiya
