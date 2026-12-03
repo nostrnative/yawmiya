@@ -37,7 +37,8 @@ const isAllDay = !!f.isAllDay;
 const tags = [['d', f.identifier || randomUUID()]];
 
 if (isAllDay) {
-  if (!DATE_ONLY.test(f.startDate ?? '')) fail('all-day needs startDate YYYY-MM-DD');
+  if (!DATE_ONLY.test(f.startDate ?? ''))
+    fail('all-day needs startDate YYYY-MM-DD');
   const endDate = f.endDate ?? f.startDate;
   if (!DATE_ONLY.test(endDate)) fail('endDate must be YYYY-MM-DD');
   if (endDate < f.startDate) fail('endDate is before startDate');
@@ -45,7 +46,8 @@ if (isAllDay) {
   pushTitle();
   tags.push(['end', endDate]);
 } else {
-  if (!Number.isInteger(f.start)) fail('timed event needs integer start (unix seconds)');
+  if (!Number.isInteger(f.start))
+    fail('timed event needs integer start (unix seconds)');
   if (f.end !== undefined && (!Number.isInteger(f.end) || f.end < f.start)) {
     fail('end must be an integer >= start');
   }
@@ -81,7 +83,8 @@ if (!isAllDay) {
   tags.push(['start_tzid', startTzid], ['end_tzid', f.endTzid || startTzid]);
 }
 if (f.calendarId) {
-  if (!/^[0-9a-f]{64}$/.test(f.pubkey ?? '')) fail('calendarId needs pubkey (author hex)');
+  if (!/^[0-9a-f]{64}$/.test(f.pubkey ?? ''))
+    fail('calendarId needs pubkey (author hex)');
   tags.push(['a', `31924:${f.pubkey}:${f.calendarId}`]);
 }
 

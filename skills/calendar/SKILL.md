@@ -47,11 +47,24 @@ Wire protocol of this repo's calendar app, as Nostr filters + event templates. T
 ## Event template (timed)
 
 ```json
-{"kind":31923,"content":"<description, markdown>","tags":[
- ["d","<uuid v4>"],["start","<unix>"],["D","<floor(start/86400)>"],["title","<title>"],
- ["end","<unix>"],["location","<text or empty>"],["reminder","<minutes>"],["color","#3b82f6"],
- ["p","<invitee hex>"],["start_tzid","Europe/Berlin"],["end_tzid","Europe/Berlin"],
- ["a","31924:<author hex>:<calendar d>"]]}
+{
+  "kind": 31923,
+  "content": "<description, markdown>",
+  "tags": [
+    ["d", "<uuid v4>"],
+    ["start", "<unix>"],
+    ["D", "<floor(start/86400)>"],
+    ["title", "<title>"],
+    ["end", "<unix>"],
+    ["location", "<text or empty>"],
+    ["reminder", "<minutes>"],
+    ["color", "#3b82f6"],
+    ["p", "<invitee hex>"],
+    ["start_tzid", "Europe/Berlin"],
+    ["end_tzid", "Europe/Berlin"],
+    ["a", "31924:<author hex>:<calendar d>"]
+  ]
+}
 ```
 
 All-day: kind 31922, `start`/`end` as `YYYY-MM-DD`, **end = inclusive last day**, no `D`/tz.
@@ -59,18 +72,18 @@ Optional tags only when set. `scripts/build-event.mjs` emits the exact app forma
 
 ## Actions
 
-| Action | Do |
-|---|---|
-| Create | New `d` (UUID v4); template above; publish to own relays + invitees' read relays |
-| Update | Fetch latest, republish **all** fields with the same `d` (replacement, not patch). Kind changed timed↔all-day → also delete the old-kind version |
-| Invite / uninvite | Update with `p` tags added / removed |
-| Move to calendar | Update with/without `["a","31924:<me>:<cal d>"]` |
-| Recurring | One event per occurrence, each new `d`, shared `parent` UUID + `freq` (`daily`/`weekly`/`monthly`/`yearly`) + `until` |
-| Delete | kind 5 `[["e",id],["a","K:me:d"],["k","K"]]` (app sends `e` only; both forms are safer) |
-| RSVP | kind 31925 `[["a",coord],["status",s],["fb","free"/"busy"],["p",organizer],["d",random 64-hex]]`, content = note; `s` ∈ accepted/tentative/declined; no `fb` when declined |
-| Calendar | kind 31924 `[["d",uuid],["name",n],["description",d]]`; delete: kind 5 `[["a","31924:me:d"],["k","31924"]]` |
-| Private event | `["private","true"]` + NIP-44-to-self of title, content, non-empty location; no `p` tags |
-| Send reminder | kind 4, `["p",to]`, NIP-44 content (app quirk) |
+| Action            | Do                                                                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create            | New `d` (UUID v4); template above; publish to own relays + invitees' read relays                                                                                           |
+| Update            | Fetch latest, republish **all** fields with the same `d` (replacement, not patch). Kind changed timed↔all-day → also delete the old-kind version                           |
+| Invite / uninvite | Update with `p` tags added / removed                                                                                                                                       |
+| Move to calendar  | Update with/without `["a","31924:<me>:<cal d>"]`                                                                                                                           |
+| Recurring         | One event per occurrence, each new `d`, shared `parent` UUID + `freq` (`daily`/`weekly`/`monthly`/`yearly`) + `until`                                                      |
+| Delete            | kind 5 `[["e",id],["a","K:me:d"],["k","K"]]` (app sends `e` only; both forms are safer)                                                                                    |
+| RSVP              | kind 31925 `[["a",coord],["status",s],["fb","free"/"busy"],["p",organizer],["d",random 64-hex]]`, content = note; `s` ∈ accepted/tentative/declined; no `fb` when declined |
+| Calendar          | kind 31924 `[["d",uuid],["name",n],["description",d]]`; delete: kind 5 `[["a","31924:me:d"],["k","31924"]]`                                                                |
+| Private event     | `["private","true"]` + NIP-44-to-self of title, content, non-empty location; no `p` tags                                                                                   |
+| Send reminder     | kind 4, `["p",to]`, NIP-44 content (app quirk)                                                                                                                             |
 
 Group ("invisible") calendars, contact lists and zaps: `REFERENCE.md`.
 

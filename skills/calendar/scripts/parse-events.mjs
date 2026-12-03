@@ -205,7 +205,8 @@ function main() {
 
   const contactLists = latestBy(
     live.filter(
-      (e) => e.kind === 30000 && (firstTag(e, 'd') ?? '').startsWith('calendar-')
+      (e) =>
+        e.kind === 30000 && (firstTag(e, 'd') ?? '').startsWith('calendar-')
     ),
     (e) => `${e.pubkey}:${firstTag(e, 'd')}`
   ).map((e) => ({
@@ -223,8 +224,11 @@ function main() {
   };
 
   process.stdout.write(
-    JSON.stringify({ events, calendars, rsvps, contactLists, deletions: deleted }, null, 2) +
-      '\n'
+    JSON.stringify(
+      { events, calendars, rsvps, contactLists, deletions: deleted },
+      null,
+      2
+    ) + '\n'
   );
 }
 
