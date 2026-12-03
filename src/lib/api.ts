@@ -130,6 +130,7 @@ export type BunkerConnection = nostr.BunkerConnection;
 export type NostrConnectPairing = nostr.NostrConnectPairing;
 export type PairingStatus = nostr.PairingStatus;
 export type AccountRelayLists = nostr.AccountRelayLists;
+export type BroadcastSummary = nostr.BroadcastSummary;
 
 export const nostrApi = {
   verifyNsec: async (nsec: string, clientNsec?: string): Promise<string> => {
@@ -284,6 +285,18 @@ export const nostrApi = {
     relays: string[]
   ): Promise<AccountRelayLists> => {
     return await nostr.fetchRelayLists(pubkey, relays);
+  },
+
+  broadcastAccountEvents: async (
+    pubkey: string,
+    sourceRelays: string[],
+    targetRelays: string[]
+  ): Promise<BroadcastSummary> => {
+    return await nostr.broadcastAccountEvents(
+      pubkey,
+      sourceRelays,
+      targetRelays
+    );
   },
 
   sendDirectMessage: async (

@@ -1,4 +1,5 @@
 import { SettingPage, SettingItem } from './shared';
+import { BroadcastEventsSection } from './BroadcastEventsSection';
 import { RefreshCw, Clock, Link, Globe, Database, Trash2 } from 'lucide-react';
 
 interface SyncSettingsProps {
@@ -138,6 +139,7 @@ export function SyncSettings({
           <Database size={16} /> Full Sync
         </button>
       </div>
+      <BroadcastEventsSection />
       <div className='py-2'>
         <button
           onClick={handleClearCache}

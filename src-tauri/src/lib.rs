@@ -229,6 +229,7 @@ pub fn run() {
             // nostr: profile
             crate::nostr::fetch_profiles,
             crate::nostr::fetch_relay_lists,
+            crate::nostr::broadcast_account_events,
             crate::nostr::fetch_contact_list,
             crate::nostr::update_contact_list,
             // nostr: messages
