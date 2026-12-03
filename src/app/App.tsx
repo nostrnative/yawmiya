@@ -11,6 +11,7 @@ import Settings from '@/components/Settings';
 import Calendar from '@/components/Calendar';
 import { nostrApi, UserProfile } from '@/lib/api';
 import { useBackgroundSubscription } from '@/hooks/useBackgroundSubscription';
+import { useRefetchOnRelayChange } from '@/hooks/useRefetchOnRelayChange';
 import RealtimeNotifications from '@/components/RealtimeNotifications';
 
 // Settings sub-pages
@@ -99,13 +100,14 @@ function AppContent() {
   useBackgroundSubscription();
 
   // On login and app start, add the relays the account advertises (NIP-65)
-  // and its signer relays, then refetch what was loaded from the old list.
+  // and its signer relays.
   useEffect(() => {
     if (!pubkey) return;
-    discoverAccountRelays(pubkey).then((changed) => {
-      if (changed) queryClient.invalidateQueries();
-    });
+    discoverAccountRelays(pubkey);
   }, [pubkey]);
+
+  // Discovery and manual edits in Settings both refetch from the new list.
+  useRefetchOnRelayChange(pubkey, relays);
 
   useEffect(() => {
     import('@tauri-apps/api/event').then(({ listen }) => {
