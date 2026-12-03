@@ -576,6 +576,33 @@ describe('discoverAccountRelays (NIP-65 outbox)', () => {
     expect(relays.slice(2)).toEqual(nip65Relays.slice(0, 8));
   });
 
+  it('adds the signer relays to a list that is already full', async () => {
+    useAppStore.getState().addAccount(stored(PK_B, 'bunker'));
+    const full = Array.from(
+      { length: MAX_ACCOUNT_RELAYS },
+      (_, i) => `wss://full-${i}.example.com`
+    );
+    useAppStore.getState().setRelays(full);
+    mockInvoke.mockImplementation(async (cmd) => {
+      if (cmd !== 'fetch_relay_lists') return undefined;
+      return {
+        nip65Relays: ['wss://extra.example.com'],
+        nip65ReadRelays: [],
+        inboxRelays: [],
+        unreachableRelays: [],
+      };
+    });
+
+    await expect(discoverAccountRelays(PK_B)).resolves.toBe(true);
+
+    // Accounts filled up by an earlier discovery still pick up the signer
+    // relays, but the NIP-65 list does not grow the list past the cap.
+    expect(useAppStore.getState().accounts[PK_B].relays).toEqual([
+      ...full,
+      'wss://relay.nsec.app',
+    ]);
+  });
+
   it('skips listed relays that refused a connection but keeps user relays', async () => {
     useAppStore.getState().addAccount(stored(PK_B));
     useAppStore.getState().setRelays(['wss://down.example.com']);

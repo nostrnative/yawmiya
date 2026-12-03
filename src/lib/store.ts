@@ -763,13 +763,19 @@ async function runRelayDiscovery(pubkey: string): Promise<boolean> {
       ...lists.nip65Relays,
       ...lists.inboxRelays,
     ]).filter((relay) => !unreachable.has(relay));
-    // Priority when the cap is hit: signer relays, NIP-65 list, DM inbox.
-    // The signer relays come first because a bunker account's events may
-    // live only there, while a long NIP-65 list alone can fill the cap.
-    const relays = mergeAccountRelays(current.relays, [
-      ...remoteSignerRelays(current.remoteSignerUri),
-      ...listed,
-    ]);
+    // Signer relays are always added, even past the cap: a bunker account's
+    // events may live only there, and an account whose list already filled
+    // up (e.g. from a long NIP-65 list) must still pick them up. A bunker URI
+    // carries only a handful of relays. The NIP-65 list and DM inbox then
+    // fill any remaining room.
+    const relays = mergeAccountRelays(
+      mergeAccountRelays(
+        current.relays,
+        remoteSignerRelays(current.remoteSignerUri),
+        Infinity
+      ),
+      listed
+    );
     if (
       relays.length === current.relays.length &&
       relays.every((relay, i) => relay === current.relays[i])
