@@ -21,8 +21,10 @@ import {
   withIndexerRelays,
 } from './relays';
 
-export const DEFAULT_CREATOR_LIGHTNING_ADDRESS =
-  'gnarlyfinder777@walletofsatoshi.com';
+export const DEFAULT_CREATOR_LIGHTNING_ADDRESS = 'thefux@minibits.cash';
+
+/** Previous default, replaced in persisted state by the v7 → v8 migration. */
+const FORMER_CREATOR_LIGHTNING_ADDRESS = 'gnarlyfinder777@walletofsatoshi.com';
 
 export interface UserAccount {
   /**
@@ -495,7 +497,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'calendar-storage',
-      version: 7,
+      version: 8,
       // Never write decrypted private-event plaintext to disk: it is
       // re-decrypted (with the key or remote signer) after a restart.
       partialize: (state) => ({
@@ -623,6 +625,19 @@ export const useAppStore = create<AppState>()(
                 (normalizeRelayUrl(relay) ?? relay) !== DEAD_DEFAULT_RELAY
             );
             account.relays = relays.length > 0 ? relays : [...DEFAULT_RELAYS];
+          }
+        }
+        // v7 → v8: the creator lightning address changed; move users still
+        // on the former default, but keep any address they set themselves.
+        if (version < 8) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const s = persistedState as any;
+          if (
+            s.zapSettings?.creatorLightningAddress ===
+            FORMER_CREATOR_LIGHTNING_ADDRESS
+          ) {
+            s.zapSettings.creatorLightningAddress =
+              DEFAULT_CREATOR_LIGHTNING_ADDRESS;
           }
         }
         return persistedState;

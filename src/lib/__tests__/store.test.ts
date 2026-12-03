@@ -208,6 +208,40 @@ describe('persisted state migration', () => {
     expect(migrate(state, 4)).toBe(state);
   });
 
+  it('v7 → v8 moves the former default creator address', () => {
+    const migrated = migrate(
+      {
+        accounts: {},
+        activePubkey: null,
+        zapSettings: {
+          creatorLightningAddress: 'gnarlyfinder777@walletofsatoshi.com',
+          creatorPubkey: '',
+        },
+      },
+      7
+    ) as ReturnType<typeof useAppStore.getState>;
+    expect(migrated.zapSettings.creatorLightningAddress).toBe(
+      'thefux@minibits.cash'
+    );
+  });
+
+  it('v7 → v8 keeps a custom creator address', () => {
+    const migrated = migrate(
+      {
+        accounts: {},
+        activePubkey: null,
+        zapSettings: {
+          creatorLightningAddress: 'someone@example.org',
+          creatorPubkey: '',
+        },
+      },
+      7
+    ) as ReturnType<typeof useAppStore.getState>;
+    expect(migrated.zapSettings.creatorLightningAddress).toBe(
+      'someone@example.org'
+    );
+  });
+
   it('v6 → v7 drops the dead relay.0xchat.com from every account', () => {
     const migrated = migrate(
       {
