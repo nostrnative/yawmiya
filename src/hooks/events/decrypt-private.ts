@@ -195,6 +195,8 @@ function overlapsRange(e: NostrEvent, rangeStart: number, rangeEnd: number) {
  * Only then are the remaining events decrypted, batch by batch, each batch
  * reported to `onRestBatch`; `rest` settles when that run ends and never
  * rejects (errors are logged). If `visible` rejects, the rest is skipped.
+ * With `decryptRest: false` the off-screen events are not decrypted at all
+ * (only already memoised plaintext is returned for them).
  */
 export function decryptVisibleFirst(
   viewer: string,
@@ -202,7 +204,8 @@ export function decryptVisibleFirst(
   rangeStart: number,
   rangeEnd: number,
   decrypt: DecryptFn,
-  onRestBatch: (decrypted: Map<string, DecryptedFields>) => void
+  onRestBatch: (decrypted: Map<string, DecryptedFields>) => void,
+  { decryptRest = true }: { decryptRest?: boolean } = {}
 ): { visible: Promise<Map<string, DecryptedFields>>; rest: Promise<void> } {
   const visibleRequests: DecryptRequest[] = [];
   const restRequests: DecryptRequest[] = [];
@@ -212,7 +215,7 @@ export function decryptVisibleFirst(
     if (hit) memoised.set(e.id, hit);
     else if (overlapsRange(e, rangeStart, rangeEnd))
       visibleRequests.push(buildDecryptRequest(e));
-    else restRequests.push(buildDecryptRequest(e));
+    else if (decryptRest) restRequests.push(buildDecryptRequest(e));
   }
 
   const visible = decryptInBatches(viewer, visibleRequests, decrypt).then(

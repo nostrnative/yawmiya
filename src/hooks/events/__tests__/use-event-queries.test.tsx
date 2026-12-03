@@ -129,6 +129,66 @@ describe('useEventQueries', () => {
     expect(fetchedRangeStarts()[3]).toBe(monthStart('2026-08-15T12:00:00Z'));
   });
 
+  it('prefetching a month never asks the signer to decrypt', async () => {
+    // A private event in July (next month): prefetch must not decrypt it.
+    const julyPrivate = {
+      ...calendarEvent('july-private', 1_783_944_000),
+      is_private: true,
+    } as NostrEvent;
+    mockInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === 'fetch_group_events') return { events: [], deleted: [] };
+      if (cmd === 'decrypt_private_events') {
+        const reqs = (args as { events: { id: string }[] }).events;
+        return reqs.map((r) => ({ id: r.id, title: 'Plain' }));
+      }
+      if (cmd === 'fetch_calendar_events') {
+        const { rangeStart } = args as { rangeStart: number };
+        return rangeStart ===
+          getMonthFetchParams(new Date('2026-07-15T12:00:00Z')).rangeStart
+          ? [julyPrivate]
+          : [];
+      }
+      return [];
+    });
+    const decryptCalls = () =>
+      mockInvoke.mock.calls.filter(([cmd]) => cmd === 'decrypt_private_events');
+    const fetchCalls = () =>
+      mockInvoke.mock.calls.filter(([cmd]) => cmd === 'fetch_calendar_events');
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result, rerender } = renderHook(
+      ({ date }) => useEventQueries(date, 'month'),
+      {
+        initialProps: { date: JUNE_15 },
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(fetchCalls()).toHaveLength(3));
+    expect(decryptCalls()).toHaveLength(0);
+
+    // Showing July reuses the prefetched relay response and only then
+    // decrypts July's private event.
+    rerender({ date: new Date('2026-07-15T12:00:00.000Z') });
+    await waitFor(() =>
+      expect(
+        result.current.eventsQuery.data.find(
+          (e) => e.identifier === 'july-private'
+        )?.title
+      ).toBe('Plain')
+    );
+    expect(decryptCalls()).toHaveLength(1);
+    const julyFetches = fetchCalls().filter(
+      ([, a]) =>
+        (a as { rangeStart: number }).rangeStart ===
+        getMonthFetchParams(new Date('2026-07-15T12:00:00Z')).rangeStart
+    );
+    expect(julyFetches).toHaveLength(1);
+  });
+
   it('removes a cached invisible event only on a group tombstone', async () => {
     const gone = calendarEvent('gone', 1_781_524_800);
     const kept = calendarEvent('kept', 1_781_611_200);

@@ -211,6 +211,29 @@ describe('decryptVisibleFirst', () => {
     return { calls, decrypt };
   }
 
+  it('with decryptRest: false never asks the signer for off-screen events', async () => {
+    const events = [
+      timedEvent('in', RANGE_START + 3600),
+      timedEvent('out', RANGE_END + 5 * DAY),
+    ];
+    const { calls, decrypt } = recordingDecrypt();
+    const restBatches: string[][] = [];
+
+    const { visible, rest } = decryptVisibleFirst(
+      ME,
+      events,
+      RANGE_START,
+      RANGE_END,
+      decrypt,
+      (batch) => restBatches.push([...batch.keys()]),
+      { decryptRest: false }
+    );
+    expect([...(await visible).keys()]).toEqual(['in']);
+    await rest;
+    expect(calls).toEqual([['in']]);
+    expect(restBatches).toEqual([]);
+  });
+
   it('decrypts the viewed range before the rest, in bounded batches', async () => {
     const count = 2 * DECRYPT_BATCH_SIZE + 4;
     // Interleave so input order alone would mix visible and off-screen events.

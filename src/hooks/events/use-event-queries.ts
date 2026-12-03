@@ -25,6 +25,23 @@ type ViewType = 'year' | 'month' | 'week' | 'day';
 
 const VIEW_STALE_TIME = 5 * 60_000;
 const VIEW_GC_TIME = 1000 * 60 * 60 * 24;
+/** How long a prefetched relay response may stand in for a fresh fetch. */
+const RAW_PREFETCH_TTL = 2 * 60_000;
+
+/**
+ * Relay responses for neighbouring months, fetched ahead of navigation.
+ * Only the network round trip is done ahead of time: decrypting private
+ * events waits until the month is actually shown, so prefetching never
+ * queues remote-signer requests in front of the month on screen.
+ */
+const rawPrefetch = new Map<string, { at: number; events: NostrEvent[] }>();
+
+function takeRawPrefetch(key: string): NostrEvent[] | undefined {
+  const hit = rawPrefetch.get(key);
+  rawPrefetch.delete(key);
+  if (!hit || Date.now() - hit.at > RAW_PREFETCH_TTL) return undefined;
+  return hit.events;
+}
 
 /**
  * View-based event fetching:
@@ -72,13 +89,10 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
   const privateRawEventsRef = useRef<NostrEvent[]>([]);
   const queryClient = useQueryClient();
 
-  const fetchEvents = useCallback(
-    async (
-      params: FetchParams,
-      queryKey: readonly unknown[]
-    ): Promise<ParsedEvent[]> => {
+  /** The relay round trip for one view range, without decryption. */
+  const fetchRawEvents = useCallback(
+    async (params: FetchParams): Promise<NostrEvent[]> => {
       if (!pubkey) return [];
-
       const { rangeStart, rangeEnd, isoDates, dTags } = params;
 
       const authors: string[] =
@@ -113,12 +127,38 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
 
       // Invisible (group calendar) events come from the separate group sync
       // query, so a slow group sync never delays this view.
-      let rawEvents = await nostrApi.fetchEvents(...commonArgs, allFilters);
+      return nostrApi.fetchEvents(...commonArgs, allFilters);
+    },
+    [
+      pubkey,
+      nsec,
+      clientNsec,
+      selectedContactPubkeys,
+      selectedCalendarId,
+      getAllRelays,
+    ]
+  );
+
+  const fetchEvents = useCallback(
+    async (
+      params: FetchParams,
+      queryKey: readonly unknown[]
+    ): Promise<ParsedEvent[]> => {
+      if (!pubkey) return [];
+
+      const { rangeStart, rangeEnd } = params;
+      const relays = getAllRelays();
+
+      let rawEvents =
+        takeRawPrefetch(JSON.stringify(queryKey)) ??
+        (await fetchRawEvents(params));
 
       // Decrypt private events. Results are memoised per (account, event id)
       // so a remote signer is asked once per event, not on every refetch.
-      // Events in the viewed range are decrypted before the view resolves;
-      // the others follow in the background and are patched in afterwards.
+      // Only events in the viewed range are decrypted; events of other months
+      // are decrypted when those months are shown. A remote signer answers
+      // roughly one request at a time, so decrypting off-screen events here
+      // would queue them in front of the month the user navigates to next.
       const freshPrivateEvents = rawEvents.filter((e) => e.is_private);
       if (freshPrivateEvents.length > 0) {
         privateRawEventsRef.current = freshPrivateEvents;
@@ -151,7 +191,8 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
                   requests,
                   clientNsec || undefined
                 ),
-              applyOffscreenDecrypted
+              applyOffscreenDecrypted,
+              { decryptRest: false }
             );
             rawEvents = applyDecrypted(rawEvents, await visible);
           } catch (error) {
@@ -232,11 +273,10 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     },
     [
       pubkey,
+      fetchRawEvents,
       getAllRelays,
       nsec,
       clientNsec,
-      selectedContactPubkeys,
-      selectedCalendarId,
       setCachedEvents,
       removeCachedEvents,
       queryClient,
@@ -378,12 +418,19 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
           'month',
           weekStartsOn
         );
-        await queryClient.prefetchQuery({
-          queryKey: viewQueryKey(params.keyRange),
-          queryFn: ({ queryKey }) => fetchEvents(params, queryKey),
-          staleTime: VIEW_STALE_TIME,
-          gcTime: VIEW_GC_TIME,
-        });
+        const key = viewQueryKey(params.keyRange);
+        const state = queryClient.getQueryState(key);
+        if (state?.data && Date.now() - state.dataUpdatedAt < VIEW_STALE_TIME)
+          continue;
+        // Prefetch only the relay response; the month's query decrypts its
+        // private events when the month is actually shown.
+        try {
+          const events = await fetchRawEvents(params);
+          if (!cancelled)
+            rawPrefetch.set(JSON.stringify(key), { at: Date.now(), events });
+        } catch (error) {
+          console.warn('[useEventQueries] Prefetch failed:', error);
+        }
       }
     })();
     return () => {
@@ -396,7 +443,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     weekStartsOn,
     queryClient,
     viewQueryKey,
-    fetchEvents,
+    fetchRawEvents,
   ]);
 
   // Under the 'events-view' prefix so every events refresh (manual refresh,
