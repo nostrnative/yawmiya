@@ -59,6 +59,19 @@ function hasPlaintext(f: DecryptedFields | undefined): f is DecryptedFields {
   return !!f && (!!f.title || !!f.description || !!f.location);
 }
 
+/** Plaintext already decrypted this session for `viewer`, without asking the signer. */
+export function memoisedPlaintext(
+  viewer: string,
+  events: NostrEvent[]
+): Map<string, DecryptedFields> {
+  const out = new Map<string, DecryptedFields>();
+  for (const e of events) {
+    const hit = hits.get(keyOf(viewer, e.id));
+    if (hit) out.set(e.id, hit);
+  }
+  return out;
+}
+
 export function buildDecryptRequest(e: NostrEvent): DecryptRequest {
   return {
     id: e.id,

@@ -1,4 +1,4 @@
-import { useMemo, useCallback, useEffect, useRef } from 'react';
+import { useMemo, useCallback, useEffect } from 'react';
 import { addMonths } from 'date-fns';
 import {
   useQuery,
@@ -17,7 +17,7 @@ import { useAppStore } from '@/lib/store';
 import {
   applyDecrypted,
   decryptVisibleFirst,
-  type DecryptedFields,
+  memoisedPlaintext,
 } from './decrypt-private';
 import { getViewFetchParams, FetchParams } from './fetch-params';
 
@@ -35,6 +35,28 @@ const RAW_PREFETCH_TTL = 2 * 60_000;
  * queues remote-signer requests in front of the month on screen.
  */
 const rawPrefetch = new Map<string, { at: number; events: NostrEvent[] }>();
+
+/**
+ * How long a view must stay on screen before its private events are sent to
+ * the signer. A remote signer answers roughly one request at a time, so months
+ * the user only skips through must not queue requests in front of the month
+ * they stop on.
+ */
+export const DECRYPT_SETTLE_MS = 500;
+
+/** Raw (encrypted) private events by id, for decrypting whatever is shown. */
+const rawPrivateById = new Map<string, NostrEvent>();
+
+function rememberRawPrivate(events: NostrEvent[]): void {
+  if (rawPrivateById.size > 5000) rawPrivateById.clear();
+  for (const e of events) rawPrivateById.set(e.id, e);
+}
+
+/** Forget prefetched relay responses and raw private events (tests). */
+export function resetEventQueryCaches(): void {
+  rawPrefetch.clear();
+  rawPrivateById.clear();
+}
 
 function takeRawPrefetch(key: string): NostrEvent[] | undefined {
   const hit = rawPrefetch.get(key);
@@ -85,8 +107,6 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     [activeAccount?.privateContactPubkeys]
   );
 
-  // Store raw private events from the last fetch for the decrypt query
-  const privateRawEventsRef = useRef<NostrEvent[]>([]);
   const queryClient = useQueryClient();
 
   /** The relay round trip for one view range, without decryption. */
@@ -147,65 +167,21 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
       if (!pubkey) return [];
 
       const { rangeStart, rangeEnd } = params;
-      const relays = getAllRelays();
 
       let rawEvents =
         takeRawPrefetch(JSON.stringify(queryKey)) ??
         (await fetchRawEvents(params));
 
-      // Decrypt private events. Results are memoised per (account, event id)
-      // so a remote signer is asked once per event, not on every refetch.
-      // Only events in the viewed range are decrypted; events of other months
-      // are decrypted when those months are shown. A remote signer answers
-      // roughly one request at a time, so decrypting off-screen events here
-      // would queue them in front of the month the user navigates to next.
+      // Private events resolve with plaintext decrypted earlier this session
+      // or a placeholder; the signer is only asked once a view has settled on
+      // screen (see the decrypt effect below). Never show ciphertext.
       const freshPrivateEvents = rawEvents.filter((e) => e.is_private);
       if (freshPrivateEvents.length > 0) {
-        privateRawEventsRef.current = freshPrivateEvents;
-        if (nsec) {
-          const applyOffscreenDecrypted = (
-            decrypted: Map<string, DecryptedFields>
-          ) => {
-            if (useAppStore.getState().activePubkey !== pubkey) return;
-            const late = applyDecrypted(
-              freshPrivateEvents.filter((e) => decrypted.has(e.id)),
-              decrypted
-            ).map(parseNostrEvent);
-            if (late.length === 0) return;
-            setCachedEvents(late);
-            const lateById = new Map(late.map((e) => [e.id, e]));
-            queryClient.setQueryData<ParsedEvent[]>(queryKey, (current) =>
-              current?.map((e) => lateById.get(e.id) ?? e)
-            );
-          };
-          try {
-            const { visible } = decryptVisibleFirst(
-              pubkey,
-              freshPrivateEvents,
-              rangeStart,
-              rangeEnd,
-              (requests) =>
-                nostrApi.decryptPrivateEvents(
-                  nsec,
-                  relays,
-                  requests,
-                  clientNsec || undefined
-                ),
-              applyOffscreenDecrypted,
-              { decryptRest: false }
-            );
-            rawEvents = applyDecrypted(rawEvents, await visible);
-          } catch (error) {
-            console.error(
-              '[useEventQueries] Decryption failed:',
-              error instanceof Error ? error.message : String(error)
-            );
-            // Never show ciphertext: fall back to the placeholder.
-            rawEvents = applyDecrypted(rawEvents, new Map());
-          }
-        } else {
-          rawEvents = applyDecrypted(rawEvents, new Map());
-        }
+        rememberRawPrivate(freshPrivateEvents);
+        rawEvents = applyDecrypted(
+          rawEvents,
+          memoisedPlaintext(pubkey, freshPrivateEvents)
+        );
       }
 
       const parsed = rawEvents.map(parseNostrEvent);
@@ -271,16 +247,7 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
 
       return Array.from(resultMap.values());
     },
-    [
-      pubkey,
-      fetchRawEvents,
-      getAllRelays,
-      nsec,
-      clientNsec,
-      setCachedEvents,
-      removeCachedEvents,
-      queryClient,
-    ]
+    [pubkey, fetchRawEvents, setCachedEvents, removeCachedEvents]
   );
 
   // Invisible events live in relay-synced group calendars. Always fetched
@@ -400,6 +367,68 @@ export function useEventQueries(currentDate: Date, view: ViewType = 'month') {
     refetchInterval: 5 * 60_000,
     ...(useBackgroundFetch && { placeholderData: keepPreviousData }),
   });
+
+  // Decrypt the private events of the view on screen, once it has stayed on
+  // screen for DECRYPT_SETTLE_MS. Results are memoised per (account, event)
+  // and patched into this view's data and the persisted cache.
+  const shownEvents = viewQuery.isPlaceholderData ? undefined : viewQuery.data;
+  useEffect(() => {
+    if (!pubkey || !nsec || !shownEvents) return;
+    const pending = shownEvents
+      .filter((e) => e.needsDecryption && rawPrivateById.has(e.id))
+      .map((e) => rawPrivateById.get(e.id)!);
+    if (pending.length === 0) return;
+    const key = viewQueryKey(viewParams.keyRange);
+    const { rangeStart, rangeEnd } = viewParams;
+    const relays = getAllRelays();
+    const timer = setTimeout(async () => {
+      try {
+        const { visible } = decryptVisibleFirst(
+          pubkey,
+          pending,
+          rangeStart,
+          rangeEnd,
+          (requests) =>
+            nostrApi.decryptPrivateEvents(
+              nsec,
+              relays,
+              requests,
+              clientNsec || undefined
+            ),
+          () => {},
+          { decryptRest: false }
+        );
+        const decrypted = await visible;
+        if (useAppStore.getState().activePubkey !== pubkey) return;
+        const late = applyDecrypted(
+          pending.filter((e) => decrypted.has(e.id)),
+          decrypted
+        ).map(parseNostrEvent);
+        if (late.length === 0) return;
+        setCachedEvents(late);
+        const lateById = new Map(late.map((e) => [e.id, e]));
+        queryClient.setQueryData<ParsedEvent[]>(key, (current) =>
+          current?.map((e) => lateById.get(e.id) ?? e)
+        );
+      } catch (error) {
+        console.error(
+          '[useEventQueries] Decryption failed:',
+          error instanceof Error ? error.message : String(error)
+        );
+      }
+    }, DECRYPT_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [
+    shownEvents,
+    pubkey,
+    nsec,
+    clientNsec,
+    viewParams,
+    viewQueryKey,
+    getAllRelays,
+    setCachedEvents,
+    queryClient,
+  ]);
 
   // Once a month has loaded, prefetch the previous and next month one after
   // the other, so prev/next navigation finds fresh data in the cache.

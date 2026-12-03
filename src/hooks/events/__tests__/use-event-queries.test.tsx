@@ -3,7 +3,8 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { invoke } from '@tauri-apps/api/core';
 import type { ReactNode } from 'react';
-import { useEventQueries } from '../use-event-queries';
+import { resetEventQueryCaches, useEventQueries } from '../use-event-queries';
+import { clearDecryptCache } from '../decrypt-private';
 import { getMonthFetchParams } from '../fetch-params';
 import { useAppStore } from '@/lib/store';
 import type { GroupSync, NostrEvent } from '@/lib/api';
@@ -42,6 +43,8 @@ function deferred<T>() {
 describe('useEventQueries', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetEventQueryCaches();
+    clearDecryptCache();
     const s = useAppStore.getState();
     for (const pk of Object.keys(s.accounts)) s.removeAccount(pk);
     s.addAccount({
@@ -129,6 +132,75 @@ describe('useEventQueries', () => {
     expect(fetchedRangeStarts()[3]).toBe(monthStart('2026-08-15T12:00:00Z'));
   });
 
+  it('decrypts only a month that stays on screen, not one skipped through', async () => {
+    const juneStart = getMonthFetchParams(JUNE_15).rangeStart;
+    const augStart = getMonthFetchParams(
+      new Date('2026-08-15T12:00:00Z')
+    ).rangeStart;
+    const junePrivate = {
+      ...calendarEvent('june-private', 1_781_524_800),
+      is_private: true,
+    } as NostrEvent;
+    const augPrivate = {
+      ...calendarEvent('aug-private', 1_786_795_200),
+      is_private: true,
+    } as NostrEvent;
+    mockInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === 'fetch_group_events') return { events: [], deleted: [] };
+      if (cmd === 'decrypt_private_events') {
+        const reqs = (args as { events: { id: string }[] }).events;
+        return reqs.map((r) => ({ id: r.id, title: 'Plain' }));
+      }
+      if (cmd === 'fetch_calendar_events') {
+        const { rangeStart } = args as { rangeStart: number };
+        if (rangeStart === juneStart) return [junePrivate];
+        if (rangeStart === augStart) return [augPrivate];
+      }
+      return [];
+    });
+    const decryptedIds = () =>
+      mockInvoke.mock.calls
+        .filter(([cmd]) => cmd === 'decrypt_private_events')
+        .flatMap(([, a]) =>
+          (a as { events: { id: string }[] }).events.map((r) => r.id)
+        );
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result, rerender } = renderHook(
+      ({ date }) => useEventQueries(date, 'month'),
+      {
+        initialProps: { date: JUNE_15 },
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    // June is shown (as a placeholder) but the user moves on at once.
+    await waitFor(() =>
+      expect(
+        result.current.eventsQuery.data.some(
+          (e) => e.identifier === 'june-private'
+        )
+      ).toBe(true)
+    );
+    rerender({ date: new Date('2026-07-15T12:00:00.000Z') });
+    rerender({ date: new Date('2026-08-15T12:00:00.000Z') });
+
+    // August stays on screen and gets decrypted; June never reached the signer.
+    await waitFor(
+      () =>
+        expect(
+          result.current.eventsQuery.data.find(
+            (e) => e.identifier === 'aug-private'
+          )?.title
+        ).toBe('Plain'),
+      { timeout: 3000 }
+    );
+    expect(decryptedIds()).toEqual([augPrivate.id]);
+  });
+
   it('prefetching a month never asks the signer to decrypt', async () => {
     // A private event in July (next month): prefetch must not decrypt it.
     const julyPrivate = {
@@ -173,12 +245,14 @@ describe('useEventQueries', () => {
     // Showing July reuses the prefetched relay response and only then
     // decrypts July's private event.
     rerender({ date: new Date('2026-07-15T12:00:00.000Z') });
-    await waitFor(() =>
-      expect(
-        result.current.eventsQuery.data.find(
-          (e) => e.identifier === 'july-private'
-        )?.title
-      ).toBe('Plain')
+    await waitFor(
+      () =>
+        expect(
+          result.current.eventsQuery.data.find(
+            (e) => e.identifier === 'july-private'
+          )?.title
+        ).toBe('Plain'),
+      { timeout: 3000 }
     );
     expect(decryptCalls()).toHaveLength(1);
     const julyFetches = fetchCalls().filter(
