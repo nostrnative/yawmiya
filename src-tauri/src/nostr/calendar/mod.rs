@@ -711,12 +711,53 @@ pub async fn publish_calendar_contact_list_core(
     Ok(id.to_hex())
 }
 
+/// Maximum NIP-44 decrypt requests in flight at once. Each request to a remote
+/// (NIP-46) signer is a relay round trip, so overlapping them hides latency;
+/// the bound keeps a large calendar from flooding the signer.
+const DECRYPT_CONCURRENCY: usize = 8;
+
+#[derive(Clone, Copy, Debug)]
+enum EncryptedField {
+    Title,
+    Content,
+    Location,
+}
+
+impl EncryptedField {
+    fn label(self) -> &'static str {
+        match self {
+            EncryptedField::Title => "title",
+            EncryptedField::Content => "content",
+            EncryptedField::Location => "location",
+        }
+    }
+}
+
+/// Apply a decrypted event content to `fields`.
+fn apply_decrypted_content(fields: &mut DecryptedEventFields, decrypted: &str) {
+    let trimmed = decrypted.trim();
+    // Old format: content was a JSON payload with "title" and "description"
+    if let Ok(json_content) = serde_json::from_str::<serde_json::Value>(trimmed) {
+        if let Some(t) = json_content["title"].as_str() {
+            fields.title = Some(t.to_string());
+        }
+        if let Some(d) = json_content["description"].as_str() {
+            fields.description = Some(d.to_string());
+        }
+    } else {
+        // New format: content is just the encrypted description
+        fields.description = Some(trimmed.to_string());
+    }
+}
+
 pub async fn decrypt_private_events_core(
     key: &str,
     relays: &[String],
     events: Vec<DecryptEventRequest>,
     client_nsec: Option<&str>,
 ) -> Result<Vec<DecryptedEventFields>, String> {
+    use futures::stream::{self, StreamExt};
+
     if events.is_empty() {
         return Ok(Vec::new());
     }
@@ -732,106 +773,83 @@ pub async fn decrypt_private_events_core(
     })?;
 
     let mut results = Vec::with_capacity(events.len());
+    // Jobs are queued per event in title, content, location order and applied
+    // in that same order, so old-format JSON content still overrides the title.
+    let mut jobs: Vec<(usize, EncryptedField, PublicKey, String)> = Vec::new();
+
+    for event in events {
+        let index = results.len();
+        let mut fields = DecryptedEventFields {
+            id: event.id,
+            title: None,
+            description: None,
+            location: None,
+        };
+        let pubkey = match PublicKey::from_hex(&event.pubkey) {
+            Ok(pk) => pk,
+            Err(_) => {
+                eprintln!("[bunker] decrypt: invalid pubkey for event {}", fields.id);
+                results.push(fields);
+                continue;
+            }
+        };
+
+        if let Some(title) = event.encrypted_title.filter(|t| !t.is_empty()) {
+            jobs.push((index, EncryptedField::Title, pubkey, title));
+        }
+        match event.encrypted_content {
+            Some(content) if !content.is_empty() => {
+                jobs.push((index, EncryptedField::Content, pubkey, content));
+            }
+            Some(_) => {}
+            None => fields.description = Some(String::new()),
+        }
+        if let Some(location) = event.encrypted_location.filter(|l| !l.is_empty()) {
+            jobs.push((index, EncryptedField::Location, pubkey, location));
+        }
+        results.push(fields);
+    }
+
+    let signer = &signer;
+    let outcomes: Vec<_> = stream::iter(jobs)
+        .map(|(index, field, pubkey, ciphertext)| async move {
+            let outcome = signer.nip44_decrypt(&pubkey, &ciphertext).await;
+            (index, field, outcome)
+        })
+        .buffered(DECRYPT_CONCURRENCY)
+        .collect()
+        .await;
+
     // Signer failures are only reported when nothing could be decrypted, so a
     // single bad ciphertext does not hide the events that did decrypt.
     let mut decrypted_fields = 0usize;
     let mut first_signer_error: Option<String> = None;
 
-    for event in events {
-        let pubkey = match PublicKey::from_hex(&event.pubkey) {
-            Ok(pk) => pk,
-            Err(_) => {
-                eprintln!("[bunker] decrypt: invalid pubkey for event {}", event.id);
-                results.push(DecryptedEventFields {
-                    id: event.id,
-                    title: None,
-                    description: None,
-                    location: None,
-                });
-                continue;
+    for (index, field, outcome) in outcomes {
+        let fields = &mut results[index];
+        match outcome {
+            Ok(decrypted) => {
+                eprintln!(
+                    "[bunker] nip44_decrypt {} OK for event {}",
+                    field.label(),
+                    fields.id
+                );
+                decrypted_fields += 1;
+                match field {
+                    EncryptedField::Title => fields.title = Some(decrypted.trim().to_string()),
+                    EncryptedField::Content => apply_decrypted_content(fields, &decrypted),
+                    EncryptedField::Location => fields.location = Some(decrypted),
+                }
             }
-        };
-
-        let mut title: Option<String> = None;
-        let mut description: Option<String> = None;
-        let mut location: Option<String> = None;
-
-        // Decrypt title tag
-        if let Some(ref encrypted_title) = event.encrypted_title
-            && !encrypted_title.is_empty()
-        {
-            eprintln!("[bunker] nip44_decrypt title for event {}...", event.id);
-            match signer.nip44_decrypt(&pubkey, encrypted_title).await {
-                Ok(decrypted) => {
-                    eprintln!("[bunker] nip44_decrypt title OK");
-                    decrypted_fields += 1;
-                    title = Some(decrypted.trim().to_string());
-                }
-                Err(e) => {
-                    eprintln!("[bunker] nip44_decrypt title FAILED: {e}");
-                    first_signer_error.get_or_insert_with(|| e.to_string());
-                }
+            Err(e) => {
+                eprintln!(
+                    "[bunker] nip44_decrypt {} FAILED for event {}: {e}",
+                    field.label(),
+                    fields.id
+                );
+                first_signer_error.get_or_insert_with(|| e.to_string());
             }
         }
-
-        // Decrypt content (description)
-        if let Some(ref encrypted_content) = event.encrypted_content {
-            if !encrypted_content.is_empty() {
-                eprintln!("[bunker] nip44_decrypt content for event {}...", event.id);
-                match signer.nip44_decrypt(&pubkey, encrypted_content).await {
-                    Ok(decrypted) => {
-                        eprintln!("[bunker] nip44_decrypt content OK");
-                        decrypted_fields += 1;
-                        let trimmed = decrypted.trim().to_string();
-                        // Old format: content was a JSON payload with "title" and "description"
-                        if let Ok(json_content) =
-                            serde_json::from_str::<serde_json::Value>(&trimmed)
-                        {
-                            if let Some(t) = json_content["title"].as_str() {
-                                title = Some(t.to_string());
-                            }
-                            if let Some(d) = json_content["description"].as_str() {
-                                description = Some(d.to_string());
-                            }
-                        } else {
-                            // New format: content is just the encrypted description
-                            description = Some(trimmed);
-                        }
-                    }
-                    Err(e) => {
-                        eprintln!("[bunker] nip44_decrypt content FAILED: {e}");
-                        first_signer_error.get_or_insert_with(|| e.to_string());
-                    }
-                }
-            }
-        } else {
-            description = Some(String::new());
-        }
-
-        // Decrypt location tag
-        if let Some(ref encrypted_loc) = event.encrypted_location
-            && !encrypted_loc.is_empty()
-        {
-            eprintln!("[bunker] nip44_decrypt location for event {}...", event.id);
-            match signer.nip44_decrypt(&pubkey, encrypted_loc).await {
-                Ok(decrypted) => {
-                    eprintln!("[bunker] nip44_decrypt location OK");
-                    decrypted_fields += 1;
-                    location = Some(decrypted);
-                }
-                Err(e) => {
-                    eprintln!("[bunker] nip44_decrypt location FAILED: {e}");
-                    first_signer_error.get_or_insert_with(|| e.to_string());
-                }
-            }
-        }
-
-        results.push(DecryptedEventFields {
-            id: event.id,
-            title,
-            description,
-            location,
-        });
     }
 
     if decrypted_fields == 0
@@ -909,6 +927,87 @@ mod tests {
         assert_eq!(decrypted[0].title.as_deref(), Some("Secret meeting"));
         assert_eq!(decrypted[1].id, "bad");
         assert_eq!(decrypted[1].title, None);
+    }
+
+    #[tokio::test]
+    async fn decrypt_many_events_concurrently_keeps_order_and_fields() {
+        let keys = Keys::generate();
+        let nsec = keys.secret_key().to_bech32().unwrap();
+        let count = DECRYPT_CONCURRENCY * 5 + 3;
+        let requests = (0..count)
+            .map(|i| {
+                let mut req = request(
+                    &format!("event-{i}"),
+                    &keys,
+                    &encrypt_to_self(&keys, &format!("Title {i}")),
+                );
+                // Odd events use the old JSON content format, whose title wins.
+                let content = if i % 2 == 1 {
+                    format!(r#"{{"title":"Json title {i}","description":"Json desc {i}"}}"#)
+                } else {
+                    format!("Description {i}")
+                };
+                req.encrypted_content = Some(encrypt_to_self(&keys, &content));
+                req.encrypted_location = Some(encrypt_to_self(&keys, &format!("Room {i}")));
+                req
+            })
+            .collect();
+
+        let decrypted = decrypt_private_events_core(&nsec, &[], requests, None)
+            .await
+            .expect("all events decrypt");
+
+        assert_eq!(decrypted.len(), count);
+        for (i, fields) in decrypted.iter().enumerate() {
+            assert_eq!(fields.id, format!("event-{i}"));
+            let (title, description) = if i % 2 == 1 {
+                (format!("Json title {i}"), format!("Json desc {i}"))
+            } else {
+                (format!("Title {i}"), format!("Description {i}"))
+            };
+            assert_eq!(fields.title.as_deref(), Some(title.as_str()));
+            assert_eq!(fields.description.as_deref(), Some(description.as_str()));
+            assert_eq!(fields.location, Some(format!("Room {i}")));
+        }
+    }
+
+    #[tokio::test]
+    async fn decrypt_many_events_keeps_partial_successes_and_invalid_pubkeys() {
+        let keys = Keys::generate();
+        let nsec = keys.secret_key().to_bech32().unwrap();
+        let count = DECRYPT_CONCURRENCY * 3;
+        let requests = (0..count)
+            .map(|i| {
+                if i % 3 == 0 {
+                    request(&format!("event-{i}"), &keys, "not-a-ciphertext")
+                } else if i % 3 == 1 {
+                    let mut req = request(
+                        &format!("event-{i}"),
+                        &keys,
+                        &encrypt_to_self(&keys, &format!("Title {i}")),
+                    );
+                    req.pubkey = "not-a-pubkey".to_string();
+                    req
+                } else {
+                    request(
+                        &format!("event-{i}"),
+                        &keys,
+                        &encrypt_to_self(&keys, &format!("Title {i}")),
+                    )
+                }
+            })
+            .collect();
+
+        let decrypted = decrypt_private_events_core(&nsec, &[], requests, None)
+            .await
+            .expect("some events decrypt");
+
+        assert_eq!(decrypted.len(), count);
+        for (i, fields) in decrypted.iter().enumerate() {
+            assert_eq!(fields.id, format!("event-{i}"));
+            let expected = (i % 3 == 2).then(|| format!("Title {i}"));
+            assert_eq!(fields.title, expected, "event-{i}");
+        }
     }
 
     #[tokio::test]
